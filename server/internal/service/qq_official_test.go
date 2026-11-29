@@ -3,10 +3,10 @@ package service
 import (
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/service/internal/qqapi"
+	"amiya-eden/internal/testutil"
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,7 +14,6 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -312,22 +311,15 @@ func TestQQOfficialGatewayEventCommitsAndDeduplicates(t *testing.T) {
 	}
 }
 
-// Set QQ_TEST_POSTGRES_DSN only to a disposable PostgreSQL database created for
-// this package. This test writes a unique application and requires a clean schema.
-func TestQQOfficialPostgresParallelLoad(t *testing.T) {
-	dsn := os.Getenv("QQ_TEST_POSTGRES_DSN")
-	if dsn == "" {
-		t.Skip("set QQ_TEST_POSTGRES_DSN to a disposable test database")
-	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var database string
-	if err = db.Raw("SELECT current_database()").Scan(&database).Error; err != nil || database != "qq_official_test" {
-		t.Fatalf("not the disposable test database: %v", err)
-	}
+func qqPostgresFixture(t *testing.T) *gorm.DB {
+	t.Helper()
+	db := testutil.PostgresFromEnv(t, "QQ_TEST_POSTGRES_DSN", "qq_official_test")
 	qqMigrateFixture(t, db)
+	return db
+}
+
+func TestQQOfficialPostgresParallelLoad(t *testing.T) {
+	db := qqPostgresFixture(t)
 	s := NewQQOfficialService(db, "12345", "sample-secret", true)
 	other := NewQQOfficialService(db, "12345", "sample-secret", true)
 	qqEnable(t, s)
@@ -361,7 +353,7 @@ func TestQQOfficialPostgresParallelLoad(t *testing.T) {
 	}
 	wg.Wait()
 	close(errs)
-	for err = range errs {
+	for err := range errs {
 		t.Error(err)
 	}
 	if t.Failed() {

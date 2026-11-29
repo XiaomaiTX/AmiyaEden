@@ -1,7 +1,6 @@
 package service
 
 import (
-	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/testutil"
 	"bytes"
@@ -17,15 +16,17 @@ import (
 
 func admissionApplicationDB(t *testing.T, postgres bool) *gorm.DB {
 	t.Helper()
-	db := admissionServiceTestDB(t)
+	var db *gorm.DB
 	if postgres {
 		db = testutil.Postgres(t)
-		global.DB = db
-		if err := db.AutoMigrate(&model.User{}, &model.EveCharacter{}, &model.UserRole{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}); err != nil {
+		if err := db.AutoMigrate(admissionServiceTestModels()...); err != nil {
 			t.Fatal(err)
 		}
+		installAdmissionServiceState(t, db)
+	} else {
+		db = admissionServiceTestDB(t)
 	}
-	if err := db.AutoMigrate(&model.AdmissionApplication{}, &model.AdmissionCharacter{}, &model.AdmissionCharacterClaim{}, &model.AdmissionEvidence{}, &model.AdmissionProcessingEvent{}, &model.AdmissionSalary{}, &model.SystemWallet{}, &model.WalletTransaction{}, &model.AuditEvent{}); err != nil {
+	if err := db.AutoMigrate(&model.AdmissionApplication{}, &model.AdmissionCharacter{}, &model.AdmissionCharacterClaim{}, &model.AdmissionEvidence{}, &model.AdmissionProcessingEvent{}, &model.AdmissionSalary{}, &model.SystemWallet{}, &model.WalletTransaction{}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(clearCorpPolicyCache)

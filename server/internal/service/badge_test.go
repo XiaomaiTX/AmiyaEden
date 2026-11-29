@@ -35,14 +35,12 @@ func TestBadgeServiceGetBadgeCountsReturnsOnlyPermittedNonZeroFields(t *testing.
 	}
 
 	requestedUserID := uint(999)
-	if err := db.Create(&model.WelfareApplication{
-		WelfareID:     welfare.ID,
-		UserID:        &requestedUserID,
-		CharacterID:   7001,
-		CharacterName: "Other Pilot",
-		Status:        model.WelfareAppStatusRequested,
+	if err := db.Create(&[]model.WelfareApplication{
+		{WelfareID: welfare.ID, UserID: &requestedUserID, CharacterID: 7001, Status: model.WelfareAppStatusRequested},
+		{WelfareID: welfare.ID, UserID: &requestedUserID, CharacterID: 7002, Status: model.WelfareAppStatusDelivered},
+		{WelfareID: welfare.ID, UserID: &requestedUserID, CharacterID: 7003, Status: model.WelfareAppStatusDelivered},
 	}).Error; err != nil {
-		t.Fatalf("create welfare application: %v", err)
+		t.Fatalf("create welfare applications: %v", err)
 	}
 
 	if err := db.Create(&model.SrpApplication{
@@ -76,20 +74,14 @@ func TestBadgeServiceGetBadgeCountsReturnsOnlyPermittedNonZeroFields(t *testing.
 		t.Fatalf("create approved srp application: %v", err)
 	}
 
-	if err := db.Create(&model.ShopOrder{
-		OrderNo:           "ORDER-1",
-		UserID:            user.ID,
-		MainCharacterName: "Pilot One",
-		Nickname:          "Pilot One",
-		ProductID:         1,
-		ProductName:       "Item",
-		ProductType:       model.ProductTypeNormal,
-		Quantity:          1,
-		UnitPrice:         1,
-		TotalPrice:        1,
-		Status:            model.OrderStatusRequested,
-	}).Error; err != nil {
-		t.Fatalf("create shop order: %v", err)
+	for i, status := range []string{model.OrderStatusRequested, model.OrderStatusDelivered, model.OrderStatusDelivered} {
+		if err := db.Create(&model.ShopOrder{
+			OrderNo: fmt.Sprintf("ORDER-%d", i+1), UserID: user.ID, ProductID: 1,
+			ProductName: "Item", ProductType: model.ProductTypeNormal,
+			Quantity: 1, UnitPrice: 1, TotalPrice: 1, Status: status,
+		}).Error; err != nil {
+			t.Fatalf("create shop order: %v", err)
+		}
 	}
 
 	if err := db.Create(&model.MentorMenteeRelationship{

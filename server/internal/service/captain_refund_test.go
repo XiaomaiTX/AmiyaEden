@@ -3,10 +3,13 @@ package service
 import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
+	"amiya-eden/internal/testutil"
 	"encoding/json"
-	"gorm.io/gorm"
+	"fmt"
 	"testing"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 func TestUnifiedNewbroBoundariesAndMissingData(t *testing.T) {
@@ -64,7 +67,17 @@ func TestRefundMatchingAndTimeBoundaries(t *testing.T) {
 }
 func refundTestDB(t *testing.T) (*gorm.DB, *CaptainRefundService, CaptainRefundRequest) {
 	t.Helper()
-	db := newServiceTestDB(t, "captain_refund", &model.User{}, &model.UserRole{}, &model.EveCharacter{}, &model.EveCharacterSkill{}, &model.EVECharacterWallet{}, &model.EVECharacterWalletJournal{}, &model.SystemConfig{}, &model.CaptainRefund{}, &model.CaptainRefundClaim{}, &model.SystemWallet{}, &model.WalletTransaction{}, &model.AuditEvent{})
+	db := newServiceTestDB(t, "captain_refund")
+	svc, req := seedRefundTestDB(t, db)
+	return db, svc, req
+}
+
+func seedRefundTestDB(t *testing.T, db *gorm.DB) (*CaptainRefundService, CaptainRefundRequest) {
+	t.Helper()
+	if err := db.AutoMigrate(&model.User{}, &model.UserRole{}, &model.EveCharacter{}, &model.EveCharacterSkill{}, &model.EVECharacterWallet{}, &model.EVECharacterWalletJournal{}, &model.SystemConfig{}, &model.CaptainRefund{}, &model.CaptainRefundClaim{}, &model.SystemWallet{}, &model.WalletTransaction{}, &model.AuditEvent{}); err != nil {
+		t.Fatal(err)
+	}
+	clearCorpPolicyCache()
 	oldDB, oldRedis := global.DB, global.Redis
 	global.DB = db
 	global.Redis = nil
@@ -99,7 +112,7 @@ func refundTestDB(t *testing.T) (*gorm.DB, *CaptainRefundService, CaptainRefundR
 			t.Fatal(err)
 		}
 	}
-	return db, svc, CaptainRefundRequest{CaptainCharacterID: 1, MemberNames: []string{"new member", "NEW MEMBER", "Missing", "Captain"}, SystemID: 30000001, Start: start, End: end}
+	return svc, CaptainRefundRequest{CaptainCharacterID: 1, MemberNames: []string{"new member", "NEW MEMBER", "Missing", "Captain"}, SystemID: 30000001, Start: start, End: end}
 }
 func TestRefundSubmissionDedupRejectReleaseAndApproval(t *testing.T) {
 	db, svc, req := refundTestDB(t)
@@ -209,57 +222,82 @@ func TestRefundInvalidInputsAndSettingsZero(t *testing.T) {
 	}
 }
 
-func TestRefundConcurrentClaimsAndApproval(t *testing.T) {
-	db, svc, _ := refundTestDB(t)
-	sqlDB, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
+func TestRefundCompetingCaptainsAndApprovalsPostgres(t *testing.T) {
+	db := testutil.Postgres(t)
+	svc, req := seedRefundTestDB(t, db)
+	// Both captains include the same new member and compete for that member's
+	// bounty, using the full service path and a multi-connection PostgreSQL pool.
+	req.MemberNames = []string{"New Member"}
+	other := req
+	other.CaptainCharacterID = 3
+	type submission struct {
+		application *CaptainRefundView
+		err         error
 	}
-	sqlDB.SetMaxOpenConns(1)
-	// Two transactions race to reserve the same globally identified bounty.
-	results := make(chan error, 2)
 	start := make(chan struct{})
-	for i := 0; i < 2; i++ {
+	submissions := make(chan submission, 2)
+	requests := []CaptainRefundRequest{req, other}
+	for _, request := range requests {
+		preview, err := svc.Calculate(uint(request.CaptainCharacterID), request, time.Now())
+		if err != nil || !preview.CanSubmit || preview.Reward != 0.6 {
+			t.Fatalf("captain %d must be eligible before racing, preview=%+v err=%v", request.CaptainCharacterID, preview, err)
+		}
+	}
+	for _, request := range requests {
 		go func() {
 			<-start
-			results <- svc.repo.Transaction(func(tx *gorm.DB) error {
-				row := model.CaptainRefund{UserID: 1, Status: "pending", Snapshot: `{}`, Reward: 1}
-				return svc.repo.Create(tx, &row, []model.CaptainRefundClaim{{CharacterID: 100, JournalID: 500}})
-			})
+			app, err := svc.Create(uint(request.CaptainCharacterID), request)
+			submissions <- submission{app, err}
 		}()
 	}
 	close(start)
-	successes := 0
-	for i := 0; i < 2; i++ {
-		if <-results == nil {
-			successes++
+	first, second := <-submissions, <-submissions
+	if first.err != nil {
+		first, second = second, first
+	}
+	if first.err != nil || first.application == nil || second.err == nil || second.application != nil {
+		t.Fatalf("expected one submitted application and one conflict, got %+v and %+v", first, second)
+	}
+	id, owner := first.application.ID, first.application.UserID
+	var claims []model.CaptainRefundClaim
+	if err := db.Order("character_id").Find(&claims).Error; err != nil || len(claims) != 2 {
+		t.Fatalf("claims = %+v, err=%v; want only the winning application claims", claims, err)
+	}
+	for _, claim := range claims {
+		if claim.RefundID != id {
+			t.Errorf("claim from a losing application persisted: %+v", claim)
 		}
 	}
-	if successes != 1 {
-		t.Fatalf("concurrent claims succeeded %d times", successes)
+
+	approvals := make(chan error, 2)
+	approve := make(chan struct{})
+	for range 2 {
+		go func() { <-approve; approvals <- svc.Review(9, id, true, "") }()
 	}
-	var row model.CaptainRefund
-	if err = db.First(&row).Error; err != nil {
-		t.Fatal(err)
+	close(approve)
+	approved, duplicate := <-approvals, <-approvals
+	if approved != nil {
+		approved, duplicate = duplicate, approved
 	}
-	start = make(chan struct{})
-	for i := 0; i < 2; i++ {
-		go func() { <-start; results <- svc.Review(9, row.ID, true, "") }()
+	if approved != nil || duplicate == nil || duplicate.Error() != "application already reviewed" {
+		t.Fatalf("concurrent approval = %v / %v; want success and already-reviewed conflict", approved, duplicate)
 	}
-	close(start)
-	successes = 0
-	for i := 0; i < 2; i++ {
-		if <-results == nil {
-			successes++
-		}
+	var rows []model.CaptainRefund
+	if err := db.Find(&rows).Error; err != nil || len(rows) != 1 || rows[0].ID != id || rows[0].Status != "approved" {
+		t.Fatalf("persisted applications = %+v, err=%v; want one approved application", rows, err)
 	}
-	if successes != 1 {
-		t.Fatalf("concurrent approval succeeded %d times", successes)
+	walletRef := fmt.Sprintf("captain_refund:%d", id)
+	var txs []model.WalletTransaction
+	if err := db.Find(&txs).Error; err != nil || len(txs) != 1 || txs[0].UserID != owner || txs[0].Amount != 0.6 || txs[0].RefID != walletRef || txs[0].RefType != "captain_refund" {
+		t.Fatalf("refund ledger = %+v, err=%v; want a single 0.6 payment to winner %d", txs, err, owner)
 	}
-	var count int64
-	db.Model(&model.WalletTransaction{}).Where("ref_type = ?", model.WalletRefCaptainRefund).Count(&count)
-	if count != 1 {
-		t.Fatalf("paid %d times", count)
+	var wallet model.SystemWallet
+	if err := db.First(&wallet, "user_id = ?", owner).Error; err != nil || wallet.Balance != 0.6 {
+		t.Errorf("winning wallet = %+v, err=%v; want 0.6", wallet, err)
+	}
+	var audits int64
+	if err := db.Model(&model.AuditEvent{}).Where("category = ? AND action = ? AND resource_id = ?", "captain_refund", "approved", fmt.Sprint(id)).Count(&audits).Error; err != nil || audits != 1 {
+		t.Errorf("approval audit records = %d, err=%v; want one", audits, err)
 	}
 }
 

@@ -14,24 +14,36 @@ import (
 	"gorm.io/gorm"
 )
 
+func admissionServiceTestModels() []any {
+	return []any{
+		&model.User{}, &model.EveCharacter{}, &model.UserRole{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{},
+		&model.EsiRoleMapping{}, &model.EsiTitleMapping{}, &model.EveCharacterTitle{}, &model.AuditEvent{}, &model.BlacklistEntry{},
+	}
+}
+
 func admissionServiceTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db := newServiceTestDB(t, "admission", &model.User{}, &model.EveCharacter{}, &model.UserRole{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}, &model.EsiRoleMapping{}, &model.EsiTitleMapping{}, &model.EveCharacterTitle{}, &model.AuditEvent{}, &model.BlacklistEntry{})
+	db := newServiceTestDB(t, "admission", admissionServiceTestModels()...)
+	installAdmissionServiceState(t, db)
+	return db
+}
+
+func installAdmissionServiceState(t *testing.T, db *gorm.DB) {
+	t.Helper()
 	oldDB, oldRedis, oldLogger := global.DB, global.Redis, global.Logger
-	global.DB = db
-	global.Redis = redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
-	global.SetLogger(zap.NewNop())
+	redisClient := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 	t.Cleanup(func() {
-		_ = global.Redis.Close()
 		global.DB, global.Redis = oldDB, oldRedis
 		global.SetLogger(oldLogger)
 		utils.InvalidateAllowCorporationsCache()
+		_ = redisClient.Close()
 	})
+	global.DB, global.Redis = db, redisClient
+	global.SetLogger(zap.NewNop())
 	utils.InvalidateAllowCorporationsCache()
 	if err := repository.NewSysConfigRepository().SetInt64Slice(model.SysConfigAllowCorporations, []int64{model.SystemCorporationID, model.AdmissionFMACorporationID}, "test"); err != nil {
 		t.Fatal(err)
 	}
-	return db
 }
 
 func seedAdmissionUser(t *testing.T, db *gorm.DB, id uint, corporationID int64, role string) model.EveCharacter {

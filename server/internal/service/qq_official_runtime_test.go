@@ -6,14 +6,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 const qqDeploymentKeyFixture = "test-deployment-secret-not-for-production"
@@ -214,24 +211,7 @@ func TestQQOfficialRuntimeDisablingApprovalCancelsQueuedAndFencesRetries(t *test
 }
 
 func TestQQOfficialPostgresManagedRuntime(t *testing.T) {
-	dsn := os.Getenv("QQ_TEST_POSTGRES_DSN")
-	if dsn == "" {
-		t.Skip("set QQ_TEST_POSTGRES_DSN to a disposable test database")
-	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var name string
-	if err = db.Raw("SELECT current_database()").Scan(&name).Error; err != nil || name != "qq_official_test" {
-		t.Fatalf("not the disposable test database: %v", err)
-	}
-	conn, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	qqMigrateFixture(t, db)
+	db := qqPostgresFixture(t)
 	checkQQRotation(t, db)
 
 	rt := NewQQOfficialRuntime(db, qqDeploymentKeyFixture)
@@ -252,7 +232,7 @@ func TestQQOfficialPostgresManagedRuntime(t *testing.T) {
 	}
 	deadline, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
 	secret := "candidate-secret"
-	_, err = rt.UpdateSettings(deadline, 7, QQOfficialSettingsUpdate{AppSecret: &secret})
+	_, err := rt.UpdateSettings(deadline, 7, QQOfficialSettingsUpdate{AppSecret: &secret})
 	cancel()
 	close(release)
 	if waitErr := <-done; waitErr != nil {

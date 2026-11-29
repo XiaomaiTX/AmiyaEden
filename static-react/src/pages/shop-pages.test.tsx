@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import type { ShopBuyInput, ShopOrder, ShopProduct } from '@/api/generated/client'
 import { appRoutes } from '@/app/router'
 import { usePreferenceStore, useSessionStore } from '@/stores'
 
@@ -55,133 +56,93 @@ describe('shop pages', () => {
     vi.restoreAllMocks()
   })
 
-  test('shop browse page loads products and submits a purchase', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch')
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          id: 1,
-          user_id: 1001,
-          balance: 12345,
-          updated_at: '2026-05-01T00:00:00Z',
-          character_name: 'Amiya',
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          list: [
-            {
-              id: 11,
-              name: 'Pilot Pack',
-              description: 'Starter goods',
-              image: '',
-              price: 1200,
-              stock: 10,
-              max_per_user: 2,
-              limit_period: 'weekly',
-              type: 'normal',
-              status: 1,
-              sort_order: 1,
-              created_at: '2026-05-01T00:00:00Z',
-              updated_at: '2026-05-01T00:00:00Z',
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 12,
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          id: 88,
-          order_no: 'ORD-1001',
-          user_id: 1001,
-          main_character_name: 'Amiya',
-          nickname: 'Amiya',
-          qq: '',
-          discord_id: '',
-          product_id: 11,
-          product_name: 'Pilot Pack',
-          product_type: 'normal',
-          quantity: 2,
-          unit_price: 1200,
-          total_price: 2400,
-          status: 'requested',
-          transaction_id: null,
-          remark: 'gift',
-          reviewed_by: null,
-          reviewed_at: null,
-          reviewer_name: '',
-          review_remark: '',
-          created_at: '2026-05-01T00:00:00Z',
-          updated_at: '2026-05-01T00:00:00Z',
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          id: 1,
-          user_id: 1001,
-          balance: 10000,
-          updated_at: '2026-05-01T00:10:00Z',
-          character_name: 'Amiya',
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          list: [
-            {
-              id: 11,
-              name: 'Pilot Pack',
-              description: 'Starter goods',
-              image: '',
-              price: 1200,
-              stock: 8,
-              max_per_user: 2,
-              limit_period: 'weekly',
-              type: 'normal',
-              status: 1,
-              sort_order: 1,
-              created_at: '2026-05-01T00:00:00Z',
-              updated_at: '2026-05-01T00:10:00Z',
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 12,
-        })
-      )
-
-    const router = createMemoryRouter(appRoutes, {
-      initialEntries: ['/shop/browse'],
+  test('shop browse page purchases once and refreshes stock and wallet balance', async () => {
+    const createdAt = '2026-05-01T00:00:00Z'
+    const updatedAt = '2026-05-01T00:10:00Z'
+    const product: ShopProduct = {
+      id: 11,
+      name: 'Pilot Pack',
+      description: 'Starter goods',
+      image: '',
+      price: 1200,
+      stock: 10,
+      max_per_user: 2,
+      limit_period: 'weekly',
+      type: 'normal',
+      status: 1,
+      sort_order: 1,
+      created_at: createdAt,
+      updated_at: createdAt,
+    }
+    const order: ShopOrder = {
+      id: 88,
+      order_no: 'ORD-1001',
+      user_id: 1001,
+      main_character_name: 'Amiya',
+      nickname: 'Amiya',
+      qq: '',
+      discord_id: '',
+      product_id: 11,
+      product_name: 'Pilot Pack',
+      product_type: 'normal',
+      quantity: 2,
+      unit_price: 1200,
+      total_price: 2400,
+      status: 'requested',
+      transaction_id: null,
+      remark: 'gift',
+      reviewed_by: null,
+      reviewed_at: null,
+      review_remark: '',
+      created_at: updatedAt,
+      updated_at: updatedAt,
+    }
+    const purchases: ShopBuyInput[] = []
+    const unexpected: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const route = `${init?.method} ${String(input)}`
+      const purchased = purchases.length > 0
+      switch (route) {
+        case 'POST /api/v1/shop/wallet/my':
+          return jsonResponse({
+            id: 1,
+            user_id: 1001,
+            balance: purchased ? 9945 : 12345,
+            updated_at: purchased ? updatedAt : createdAt,
+          })
+        case 'POST /api/v1/shop/products':
+          return jsonResponse({
+            list: [purchased ? { ...product, stock: 8, updated_at: updatedAt } : product],
+            total: 1,
+            page: 1,
+            pageSize: 12,
+          })
+        case 'POST /api/v1/shop/buy':
+          purchases.push(JSON.parse(String(init?.body)))
+          return jsonResponse(order)
+        default:
+          unexpected.push(route)
+          throw new Error(`Unexpected shop fixture request: ${route}`)
+      }
     })
-
+    const router = createMemoryRouter(appRoutes, { initialEntries: ['/shop/browse'] })
     render(<RouterProvider router={router} />)
 
-    await screen.findByText('Pilot Pack')
-    expect(screen.getByText('12,345 伏羲币')).toBeInTheDocument()
+    expect(await screen.findByText('Pilot Pack')).toBeInTheDocument()
+    expect(await screen.findByText('12,345 伏羲币')).toBeInTheDocument()
+    expect(screen.getByText('剩余 10 件')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '购买' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '购买商品' }))
+    fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '2' } })
+    fireEvent.change(dialog.getByPlaceholderText('备注信息（可选）'), { target: { value: 'gift' } })
+    fireEvent.click(dialog.getByRole('button', { name: '确认购买' }))
 
-    const dialog = await screen.findByRole('dialog', { name: '购买商品' })
-    fireEvent.change(within(dialog).getByRole('spinbutton'), {
-      target: { value: '2' },
-    })
-    fireEvent.change(within(dialog).getByPlaceholderText('备注信息（可选）'), {
-      target: { value: 'gift' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: '确认购买' }))
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(5)
-    })
-
-    const buyCall = fetchMock.mock.calls[2]
-    expect(String(buyCall[0])).toContain('/api/v1/shop/buy')
-    expect(JSON.parse(String(buyCall[1]?.body))).toEqual({
-      product_id: 11,
-      quantity: 2,
-      remark: 'gift',
-    })
+    expect(await screen.findByText('9,945 伏羲币')).toBeInTheDocument()
+    expect(await screen.findByText('剩余 8 件')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '购买商品' })).not.toBeInTheDocument()
+    expect(purchases).toEqual([{ product_id: 11, quantity: 2, remark: 'gift' }])
+    expect(unexpected).toEqual([])
   })
 
   test('shop manage page creates a product', async () => {

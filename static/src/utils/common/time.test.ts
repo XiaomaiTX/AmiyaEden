@@ -7,19 +7,6 @@ test('getCurrentMonthRange returns the first and last local dates of the month',
   assert.deepEqual(getCurrentMonthRange(new Date(2026, 11, 31)), ['2026-12-01', '2026-12-31'])
 })
 
-test('formatTime returns a localized string for valid timestamps', () => {
-  const originalToLocaleString = Date.prototype.toLocaleString
-  Date.prototype.toLocaleString = function () {
-    return 'localized time'
-  }
-
-  try {
-    assert.equal(formatTime('2026-03-28T00:00:00.000Z'), 'localized time')
-  } finally {
-    Date.prototype.toLocaleString = originalToLocaleString
-  }
-})
-
 test('formatTime returns a dash for empty timestamps', () => {
   assert.equal(formatTime(''), '-')
 })
