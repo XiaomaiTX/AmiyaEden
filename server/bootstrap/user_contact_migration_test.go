@@ -1,42 +1,35 @@
 package bootstrap
 
 import (
-	"amiya-eden/internal/model"
 	"fmt"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
+	"amiya-eden/internal/model"
+	"amiya-eden/internal/testutil"
+
 	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-func contactMigrationTestDB(t *testing.T, postgresDSN string) *gorm.DB {
+func contactMigrationTestDB(t *testing.T, usePostgres bool) *gorm.DB {
 	t.Helper()
-	cfg := &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)}
 	var db *gorm.DB
-	var err error
-	if postgresDSN != "" {
-		base, openErr := gorm.Open(postgres.Open(postgresDSN), cfg)
-		if openErr != nil {
-			t.Fatal(openErr)
-		}
-		name := fmt.Sprintf("contact_migration_test_%d", time.Now().UnixNano())
-		if err := base.Exec("CREATE SCHEMA " + name).Error; err != nil {
+	if usePostgres {
+		db = testutil.PostgresFromEnv(t, "AMIYA_CONTACT_TEST_DSN", "")
+	} else {
+		var err error
+		db, err = gorm.Open(sqlite.Open(fmt.Sprintf("file:contact_migration_%d?mode=memory&cache=shared", time.Now().UnixNano())), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { base.Exec("DROP SCHEMA " + name + " CASCADE"); sqlDB, _ := base.DB(); _ = sqlDB.Close() })
-		db, err = gorm.Open(postgres.Open(postgresDSN+" search_path="+name), cfg)
-	} else {
-		db, err = gorm.Open(sqlite.Open(fmt.Sprintf("file:contact_migration_%d?mode=memory&cache=shared", time.Now().UnixNano())), cfg)
+		sqlDB, err := db.DB()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = sqlDB.Close() })
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { sqlDB, _ := db.DB(); _ = sqlDB.Close() })
 	if err := db.AutoMigrate(&model.User{}, &model.EveCharacter{}, &model.UserRole{}); err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +102,11 @@ func testContactCleanup(t *testing.T, db *gorm.DB) {
 }
 
 func TestRequiredUserContactCleanup(t *testing.T) {
-	testContactCleanup(t, contactMigrationTestDB(t, ""))
+	testContactCleanup(t, contactMigrationTestDB(t, false))
 }
 
 func TestRequiredUserContactRollback(t *testing.T) {
-	db := contactMigrationTestDB(t, "")
+	db := contactMigrationTestDB(t, false)
 	if err := db.Create(&model.User{BaseModel: model.BaseModel{ID: 1}}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +130,7 @@ func TestRequiredUserContactRollback(t *testing.T) {
 }
 
 func TestRequiredUserContactToleratesLegacyDuplicateContacts(t *testing.T) {
-	db := contactMigrationTestDB(t, "")
+	db := contactMigrationTestDB(t, false)
 	for _, user := range []model.User{{BaseModel: model.BaseModel{ID: 1}}, {DiscordID: "duplicate"}, {DiscordID: "duplicate"}} {
 		if err := db.Create(&user).Error; err != nil {
 			t.Fatal(err)
@@ -154,11 +147,7 @@ func TestRequiredUserContactToleratesLegacyDuplicateContacts(t *testing.T) {
 }
 
 func TestRequiredUserContactPostgres(t *testing.T) {
-	dsn := os.Getenv("AMIYA_CONTACT_TEST_DSN")
-	if strings.TrimSpace(dsn) == "" {
-		t.Skip("set AMIYA_CONTACT_TEST_DSN for isolated PostgreSQL schema integration")
-	}
-	db := contactMigrationTestDB(t, dsn)
+	db := contactMigrationTestDB(t, true)
 	testContactCleanup(t, db)
 	for _, value := range []string{"", " \t\r\n", "\u3000"} {
 		if err := db.Create(&model.User{QQ: value}).Error; err == nil {

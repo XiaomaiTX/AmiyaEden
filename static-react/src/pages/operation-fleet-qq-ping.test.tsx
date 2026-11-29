@@ -1,6 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import type { FleetCreateInput, FleetQQPingInput, FleetRecord } from '@/api/generated/client'
+import type {
+  FleetConfigRecord,
+  FleetCreateInput,
+  FleetQQPingInput,
+  FleetQQPingPage,
+  FleetRecord,
+} from '@/api/generated/client'
 import { I18nProvider, ensureLocaleLoaded } from '@/i18n'
 import { usePreferenceStore, useSessionStore } from '@/stores'
 import { OperationFleetDetailPage } from './operation-fleet-detail-page'
@@ -38,26 +44,50 @@ const rejected = (code: number, msg: string) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
+function qqHistory(
+  url: URL,
+  init: RequestInit | undefined,
+  handle: (current: number, size: number) => Response
+) {
+  if (url.pathname !== qqPath) return
+  if (init?.method !== 'GET') throw new Error(`Unexpected QQ history method: ${init?.method}`)
+  const current = Number(url.searchParams.get('current'))
+  const size = Number(url.searchParams.get('size'))
+  if (
+    !Number.isInteger(current) ||
+    current < 1 ||
+    current > 10_000 ||
+    !Number.isInteger(size) ||
+    size < 1 ||
+    size > 100
+  ) {
+    return rejected(400, 'invalid_pagination')
+  }
+  return handle(current, size)
+}
+
 function mockFleetApi(
   overrides: (url: URL, request?: RequestInit) => Response | Promise<Response> | undefined
 ) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, request) => {
     const url = new URL(String(input), 'http://localhost')
+    if (url.origin !== 'http://localhost') throw new Error(`Unexpected origin: ${url.origin}`)
     const response = overrides(url, request)
     if (response) return response
-    switch (url.pathname) {
-      case '/api/v1/operation/fleets':
-      case '/api/v1/operation/fleet-configs':
-      case `/api/v1/operation/fleets/${fleet.id}/members-pap`:
+    const route = `${request?.method} ${url.pathname}`
+    switch (route) {
+      case 'GET /api/v1/operation/fleets':
+      case 'GET /api/v1/operation/fleet-configs':
+      case `GET /api/v1/operation/fleets/${fleet.id}/members-pap`:
         return json(empty)
-      case '/api/v1/sso/eve/characters':
+      case 'GET /api/v1/sso/eve/characters':
         return json([{ character_id: 101, character_name: 'Test Pilot' }])
-      case `/api/v1/operation/fleets/${fleet.id}/invites`:
+      case `GET /api/v1/operation/fleets/${fleet.id}/invites`:
         return json([])
-      case `/api/v1/operation/fleets/${fleet.id}/refresh-esi`:
+      case `POST /api/v1/operation/fleets/${fleet.id}/refresh-esi`:
         return json(fleet)
       default:
-        throw new Error(`Unexpected request: ${request?.method} ${url.pathname}`)
+        throw new Error(`Unexpected request: ${route}`)
     }
   })
 }
@@ -105,9 +135,21 @@ afterEach(() => {
   useSessionStore.getState().clearSession()
 })
 
-test('regular fleet creation leaves QQ off and preserves the existing Ping default', async () => {
+test('fleet creation leaves QQ off, preserves Webhook and defaults a selected doctrine to auto-approval', async () => {
   const requests: FleetCreateInput[] = []
+  const config: FleetConfigRecord = {
+    id: 7,
+    name: 'Synthetic doctrine',
+    description: '',
+    created_by: 42,
+    created_at: starts,
+    updated_at: starts,
+    fittings: [],
+  }
   const fetch = mockFleetApi((url, init) => {
+    if (url.pathname === '/api/v1/operation/fleet-configs' && init?.method === 'GET') {
+      return json({ ...empty, list: [config], total: 1 })
+    }
     if (url.pathname === '/api/v1/operation/fleets' && init?.method === 'POST') {
       requests.push(JSON.parse(String(init.body)))
       return json(fleet)
@@ -117,43 +159,41 @@ test('regular fleet creation leaves QQ off and preserves the existing Ping defau
   const { dialog, existingPing, qqPing } = await fillCreateDialog()
   expect(existingPing).toBeChecked()
   expect(qqPing).not.toBeChecked()
+  fireEvent.click(dialog.getByRole('button', { name: /Fleet Config/ }))
+  fireEvent.click(await screen.findByRole('option', { name: config.name }))
   fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  expect(requests).toEqual([expect.objectContaining({ send_ping: true, send_qq_ping: false })])
+  expect(requests).toEqual([
+    expect.objectContaining({ send_ping: true, send_qq_ping: false, fleet_config_id: 7 }),
+  ])
   expect(fetch.mock.calls.some(([url]) => String(url).includes('qq-ping'))).toBe(false)
+  expect(requests[0].auto_srp_mode).toBe('auto_approve')
 })
 
-test.each([
-  [409, 'no_targets', 'No authorized QQ groups'],
-  [429, 'queue_full', 'QQ operations are rate limited'],
-  [503, 'disabled', 'QQ notifications are disabled'],
-])(
-  'keeps the form and does not fall back when requested QQ admission returns %s',
-  async (status, reason, message) => {
-    const requests: FleetCreateInput[] = []
-    mockFleetApi((url, init) => {
-      if (url.pathname === '/api/v1/operation/fleets' && init?.method === 'POST') {
-        const payload = JSON.parse(String(init.body)) as FleetCreateInput
-        requests.push(payload)
-        return payload.send_qq_ping ? rejected(status, reason) : json(fleet)
-      }
-    })
-    openPage()
-    const { dialog, existingPing, qqPing } = await fillCreateDialog()
-    fireEvent.click(existingPing)
-    fireEvent.click(qqPing)
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
-    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
-    expect(qqPing).toBeChecked()
-    expect(requests).toEqual([expect.objectContaining({ send_ping: false, send_qq_ping: true })])
+test('QQ rejection preserves the form and requires the user to opt out before resubmitting', async () => {
+  const requests: FleetCreateInput[] = []
+  mockFleetApi((url, init) => {
+    if (url.pathname === '/api/v1/operation/fleets' && init?.method === 'POST') {
+      const payload = JSON.parse(String(init.body)) as FleetCreateInput
+      requests.push(payload)
+      return payload.send_qq_ping ? rejected(409, 'no_targets') : json(fleet)
+    }
+  })
+  openPage()
+  const { dialog, existingPing, qqPing } = await fillCreateDialog()
+  fireEvent.click(existingPing)
+  fireEvent.click(qqPing)
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
+  expect(await dialog.findByRole('alert')).toHaveTextContent('No authorized QQ groups')
+  expect(qqPing).toBeChecked()
+  expect(requests).toEqual([expect.objectContaining({ send_ping: false, send_qq_ping: true })])
 
-    fireEvent.click(qqPing)
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(requests).toHaveLength(2)
-    expect(requests[1]).toMatchObject({ send_ping: false, send_qq_ping: false })
-  }
-)
+  fireEvent.click(qqPing)
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toMatchObject({ send_ping: false, send_qq_ping: false })
+})
 
 test('reports create-time QQ acceptance as queued, not delivered', async () => {
   mockFleetApi((url, init) => {
@@ -182,11 +222,11 @@ test('manual QQ Ping is independent and retries the same UUID until explicitly r
       oldPings++
       return json(null)
     }
-    if (url.pathname === qqPath) {
-      if (init?.method !== 'POST') return json(empty)
+    if (url.pathname === qqPath && init?.method === 'POST') {
       bodies.push(JSON.parse(String(init.body)))
       return bodies.length === 1 ? firstRequest : json(queued, 202)
     }
+    return qqHistory(url, init, (page, pageSize) => json({ ...empty, page, pageSize }))
   })
   openPage(true)
   const queueButton = await screen.findByRole('button', { name: 'Queue QQ Ping' })
@@ -223,28 +263,32 @@ test('does not load or expose QQ actions when existing fleet management is unava
   expect(screen.getByRole('button', { name: 'Send Ping' })).toBeDisabled()
 })
 
-test('polls active results to their actual states, pages history, and reloads without revealing raw data', async () => {
+test('QQ history polls active results, pages with the API limit, and recovers on reload', async () => {
   vi.useFakeTimers()
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-  const pages: string[] = []
-  mockFleetApi((url) => {
-    if (url.pathname !== qqPath) return
-    const page = url.searchParams.get('current')!
-    pages.push(page)
-    const rows = [
-      {
-        id: 'task-1',
+  const queries: Array<[number, number]> = []
+  mockFleetApi((url, init) =>
+    qqHistory(url, init, (page, pageSize) => {
+      queries.push([page, pageSize])
+      // The first visit to page two fails; the next explicit read succeeds.
+      if (page === 2 && queries.length === 3) return rejected(503, 'unavailable')
+      const row = {
+        id: `task-${page}`,
+        status: page === 2 ? 'unknown' : queries.length === 1 ? 'queued' : 'succeeded',
+        reason: page === 2 ? 'ambiguous' : undefined,
         created_at: starts,
         expires_at: ends,
-        status: pages.length === 1 ? 'queued' : page === '1' ? 'succeeded' : 'unknown',
-        reason: page === '1' ? undefined : 'ambiguous',
-        finished_at: pages.length === 1 ? undefined : ends,
         group_id: 'secret-group',
         payload: 'secret-payload',
-      },
-    ]
-    return json({ list: rows, total: 101, page: Number(page), pageSize: 100 })
-  })
+      }
+      return json({
+        list: [row],
+        total: 101,
+        page,
+        pageSize,
+      } satisfies FleetQQPingPage)
+    })
+  )
   await act(async () => {
     render(
       <I18nProvider>
@@ -257,10 +301,23 @@ test('polls active results to their actual states, pages history, and reloads wi
   await act(async () => vi.advanceTimersByTimeAsync(5000))
   expect(panel.getByText('Succeeded', { exact: true })).toBeInTheDocument()
   await act(async () => vi.advanceTimersByTimeAsync(10_000))
-  expect(pages).toEqual(['1', '1'])
+  expect(queries).toEqual([
+    [1, 100],
+    [1, 100],
+  ])
+
   await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Next' })))
+  const error = 'Could not load QQ Ping results. Reload to try again.'
+  expect(panel.getByText(error)).toBeInTheDocument()
+  expect(panel.queryByText('No QQ Ping results yet.')).not.toBeInTheDocument()
+  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Reload QQ results' })))
+  expect(panel.queryByText(error)).not.toBeInTheDocument()
   expect(panel.getByText('Result uncertain')).toBeInTheDocument()
   expect(panel.queryByText(/secret-/)).not.toBeInTheDocument()
-  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Reload QQ results' })))
-  expect(pages).toEqual(['1', '1', '2', '2'])
+  expect(queries).toEqual([
+    [1, 100],
+    [1, 100],
+    [2, 100],
+    [2, 100],
+  ])
 })

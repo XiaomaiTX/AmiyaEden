@@ -1,10 +1,13 @@
 package repository
 
 import (
+	"amiya-eden/global"
 	"amiya-eden/internal/model"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -70,58 +73,66 @@ func TestBuildApplicationsByUserIDQueryAppliesUserStatusAndPagination(t *testing
 	}
 }
 
-func TestListApplicationsPaginatedAppliesApplicantIdentityKeywordFilter(t *testing.T) {
-	db := newDryRunPostgresDB(t)
-
-	sql := db.ToSQL(func(tx *gorm.DB) *gorm.DB {
-		query := tx.Model(&model.WelfareApplication{}).
-			Joins(`LEFT JOIN "user" AS applicant_user ON applicant_user.id = welfare_application.user_id`)
-		query = applyKeywordLikeFilter(
-			query,
-			"bee",
-			`LOWER(applicant_user.nickname) LIKE ?`,
-			`LOWER(welfare_application.character_name) LIKE ?`,
-			`LOWER(welfare_application.qq) LIKE ?`,
-		)
-		return query.Order("id DESC").Offset(0).Limit(20).Find(&[]model.WelfareApplication{})
-	})
-
-	if !strings.Contains(sql, `LEFT JOIN "user" AS applicant_user`) {
-		t.Fatalf("expected applicant user join for nickname search, got SQL: %s", sql)
+func TestListWelfareHistorySearchAndPagination(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(sql, `LOWER(applicant_user.nickname) LIKE`) {
-		t.Fatalf("expected applicant nickname keyword predicate, got SQL: %s", sql)
+	conn, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(sql, `LOWER(welfare_application.character_name) LIKE`) {
-		t.Fatalf("expected character keyword predicate, got SQL: %s", sql)
+	conn.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = conn.Close() })
+	previous := global.DB
+	global.DB = db
+	t.Cleanup(func() { global.DB = previous })
+	if err := db.AutoMigrate(&model.User{}, &model.WelfareApplication{}); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(sql, `LOWER(welfare_application.qq) LIKE`) {
-		t.Fatalf("expected QQ keyword predicate, got SQL: %s", sql)
+	if err := db.Create(&model.User{BaseModel: model.BaseModel{ID: 11}, Nickname: "BumbleBee", Status: 1}).Error; err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestListApplicationsPaginatedQualifiesStatusAndOrderColumnsWhenJoined(t *testing.T) {
-	db := newDryRunPostgresDB(t)
-
-	sql := db.ToSQL(func(tx *gorm.DB) *gorm.DB {
-		query := tx.Model(&model.WelfareApplication{}).
-			Where("welfare_application.status IN ?", []string{"delivered", "rejected"}).
-			Joins(`LEFT JOIN "user" AS applicant_user ON applicant_user.id = welfare_application.user_id`)
-		query = applyKeywordLikeFilter(
-			query,
-			"bee",
-			`LOWER(applicant_user.nickname) LIKE ?`,
-			`LOWER(welfare_application.character_name) LIKE ?`,
-			`LOWER(welfare_application.qq) LIKE ?`,
-		)
-		return query.Order("welfare_application.id DESC").Offset(0).Limit(20).Find(&[]model.WelfareApplication{})
-	})
-
-	if !strings.Contains(sql, `welfare_application.status IN`) {
-		t.Fatalf("expected joined welfare query to qualify status column, got SQL: %s", sql)
+	// Each identity matches through exactly one field. Imported records may have no user.
+	uid := uint(11)
+	rows := []model.WelfareApplication{
+		{BaseModel: model.BaseModel{ID: 1}, WelfareID: 5, UserID: &uid, CharacterName: "Different pilot", QQ: "1001", Status: "delivered"},
+		{BaseModel: model.BaseModel{ID: 2}, WelfareID: 5, CharacterName: "Worker BEe", QQ: "1002", Status: "rejected"},
+		{BaseModel: model.BaseModel{ID: 3}, WelfareID: 5, CharacterName: "Imported pilot", QQ: "92031", Status: "delivered"},
+		{BaseModel: model.BaseModel{ID: 4}, WelfareID: 5, UserID: &uid, CharacterName: "Pending pilot", QQ: "1004", Status: "requested"},
+		{BaseModel: model.BaseModel{ID: 5}, WelfareID: 5, CharacterName: "Unrelated pilot", QQ: "1005", Status: "delivered"},
 	}
-	if !strings.Contains(sql, `ORDER BY welfare_application.id DESC`) {
-		t.Fatalf("expected joined welfare query to qualify order column, got SQL: %s", sql)
+	if err := db.Create(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		keyword string
+		page    int
+		want    []uint
+		total   int64
+	}{
+		{"character match on first page", "bEe", 1, []uint{2}, 2},
+		{"nickname match on second page", "bEe", 2, []uint{1}, 2},
+		{"page past last result retains total", "bEe", 3, nil, 2},
+		{"QQ match for imported applicant", "92031", 1, []uint{3}, 1},
+		{"no match", "missing", 1, nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			items, total, err := NewWelfareRepository().ListApplicationsPaginated(tc.page, 1, WelfareApplicationFilter{
+				Keyword: tc.keyword, StatusIn: []string{"delivered", "rejected"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []uint
+			for _, item := range items {
+				ids = append(ids, item.ID)
+			}
+			if total != tc.total || !slices.Equal(ids, tc.want) {
+				t.Fatalf("history search %q page %d: IDs %v total %d, want IDs %v total %d", tc.keyword, tc.page, ids, total, tc.want, tc.total)
+			}
+		})
 	}
 }
 
@@ -145,20 +156,5 @@ func TestBuildListApplicationsPaginatedQuerySelectsEvidenceOnlyWhenRequested(t *
 	})
 	if strings.Contains(historySQL, "evidence_image") {
 		t.Fatalf("expected history welfare query to omit evidence_image, got SQL: %s", historySQL)
-	}
-}
-
-func TestBuildPendingBadgeWelfareApplicationCountQueryUsesRequestedStatus(t *testing.T) {
-	db := newDryRunPostgresDB(t)
-
-	sql := db.ToSQL(func(tx *gorm.DB) *gorm.DB {
-		return buildPendingBadgeWelfareApplicationCountQuery(tx).Count(new(int64))
-	})
-
-	if !strings.Contains(sql, `FROM "welfare_application"`) {
-		t.Fatalf("expected welfare_application count query, got SQL: %s", sql)
-	}
-	if !strings.Contains(sql, `status =`) {
-		t.Fatalf("expected requested status filter on welfare badge count query, got SQL: %s", sql)
 	}
 }

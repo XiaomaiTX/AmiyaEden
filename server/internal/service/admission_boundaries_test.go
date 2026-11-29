@@ -1,13 +1,15 @@
 package service
 
 import (
-	"amiya-eden/internal/model"
 	"errors"
-	"gorm.io/gorm"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"amiya-eden/internal/model"
+
+	"gorm.io/gorm"
 )
 
 // A target change must not replace private materials between authorization and
@@ -30,7 +32,7 @@ func TestAdmissionPrivateReadTargetChangePostgres(t *testing.T) {
 			locked, release := make(chan struct{}), make(chan struct{})
 			var releaseOnce sync.Once
 			unlock := func() { releaseOnce.Do(func() { close(release) }) }
-			t.Cleanup(unlock)
+			var requests sync.WaitGroup
 			var paused atomic.Bool
 			if err := db.Callback().Query().Before("gorm:preload").Register("pause_private_read", func(tx *gorm.DB) {
 				_, locking := tx.Statement.Clauses["FOR"]
@@ -41,9 +43,15 @@ func TestAdmissionPrivateReadTargetChangePostgres(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = db.Callback().Query().Remove("pause_private_read") })
+			t.Cleanup(func() {
+				unlock()
+				requests.Wait()
+				if err := db.Callback().Query().Remove("pause_private_read"); err != nil {
+					t.Error(err)
+				}
+			})
 			readDone := make(chan error, 1)
-			go func() {
+			requests.Go(func() {
 				switch kind {
 				case "list":
 					rows, _, err := svc.List(2, true, "pending", "", 0, 1, 20)
@@ -61,9 +69,11 @@ func TestAdmissionPrivateReadTargetChangePostgres(t *testing.T) {
 					_, err := svc.Evidence(2, app.ID, model.AdmissionEvidenceSeatProfile)
 					readDone <- err
 				}
-			}()
+			})
 			select {
 			case <-locked:
+			case err := <-readDone:
+				t.Fatalf("private read returned before reaching application lock: %v", err)
 			case <-time.After(5 * time.Second):
 				t.Fatal("private read did not reach application lock")
 			}
@@ -71,12 +81,15 @@ func TestAdmissionPrivateReadTargetChangePostgres(t *testing.T) {
 			input.TargetCorporationID = model.AdmissionFMACorporationID
 			images := admissionImages(t)
 			editDone := make(chan error, 1)
-			go func() { _, err := svc.Edit(1, app.ID, input, images, false); editDone <- err }()
-			// Observe a real PostgreSQL lock wait rather than relying on goroutine timing.
+			requests.Go(func() { _, err := svc.Edit(1, app.ID, input, images, false); editDone <- err })
+			// Only count locks in this fixture, even if another test process shares the database.
 			deadline := time.Now().Add(5 * time.Second)
 			for {
 				var waiting int64
-				if err := db.Raw("SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE '%admission_application%'").Scan(&waiting).Error; err != nil {
+				if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
+					WHERE pid <> pg_backend_pid() AND datname = current_database()
+					AND application_name = current_setting('application_name')
+					AND wait_event_type = 'Lock' AND query LIKE '%admission_application%'`).Scan(&waiting).Error; err != nil {
 					t.Fatal(err)
 				}
 				if waiting > 0 {
@@ -218,50 +231,79 @@ func TestAdmissionReviewScopeMatrix(t *testing.T) {
 }
 
 func TestAdmissionInvitedInjectedFailureRollbackPostgres(t *testing.T) {
-	for _, table := range []string{"wallet_transaction", "admission_salary", "admission_processing_event", "audit_event"} {
-		t.Run(table, func(t *testing.T) {
+	for _, tc := range []struct{ name, table, auditAction string }{
+		{name: "wallet_transaction", table: "wallet_transaction"},
+		{name: "admission_salary", table: "admission_salary"},
+		{name: "admission_processing_event", table: "admission_processing_event"},
+		{name: "audit_event", table: "audit_event", auditAction: "apply_wallet_delta"},
+		{name: "admission_audit_event", table: "audit_event", auditAction: "invited"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			db := admissionApplicationDB(t, true)
 			char := seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 			seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
+			setWalletCapabilityPolicy(t, db, model.SystemCorporationID, true)
+			if err := db.Create(&model.SystemWallet{UserID: 2, Balance: 25}).Error; err != nil {
+				t.Fatal(err)
+			}
 			svc := NewAdmissionService()
 			app, err := svc.Create(1, newAdmissionInput(char.CharacterID), admissionImages(t))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = db.Callback().Create().Before("gorm:create").Register("admission_failure", func(tx *gorm.DB) {
-				if tx.Statement.Table == table {
-					_ = tx.AddError(errors.New("injected failure"))
+			hits := 0
+			create := db.Callback().Create()
+			if err := create.Before("gorm:create").Register("admission_failure", func(tx *gorm.DB) {
+				if tx.Statement.Table != tc.table {
+					return
 				}
+				if tc.auditAction != "" {
+					event, ok := tx.Statement.Dest.(*model.AuditEvent)
+					if !ok || event.Action != tc.auditAction {
+						return
+					}
+				}
+				hits++
+				_ = tx.AddError(errors.New("injected admission write failure"))
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = svc.Process(2, app.ID, 1, true, ""); !errors.Is(err, ErrAdmissionInternal) {
-				t.Fatalf("injected %s: %v", table, err)
-			}
-			if err := db.Callback().Create().Remove("admission_failure"); err != nil {
+			_, processErr := svc.Process(2, app.ID, 1, true, "")
+			if err := create.Remove("admission_failure"); err != nil {
 				t.Fatal(err)
 			}
-			var stored model.AdmissionApplication
-			db.First(&stored, app.ID)
-			if stored.Status != model.AdmissionStatusPending || stored.Version != 1 {
-				t.Fatal("closure escaped rollback")
+			if hits != 1 || !errors.Is(processErr, ErrAdmissionInternal) {
+				t.Fatalf("%s: injected %d times, process returned %v", tc.name, hits, processErr)
 			}
-			for _, m := range []interface{}{&model.WalletTransaction{}, &model.AdmissionSalary{}} {
-				var count int64
-				db.Model(m).Count(&count)
-				if count != 0 {
-					t.Fatalf("partial payment %s", table)
+
+			assertStored := func(status string, version uint, balance float64, claims, events, audits, payments int64) {
+				t.Helper()
+				var stored model.AdmissionApplication
+				if err := db.First(&stored, app.ID).Error; err != nil || stored.Status != status || stored.Version != version {
+					t.Fatalf("application: status=%s version=%d, want %s v%d, err=%v", stored.Status, stored.Version, status, version, err)
+				}
+				var wallet model.SystemWallet
+				if err := db.First(&wallet, "user_id = ?", 2).Error; err != nil || wallet.Balance != balance {
+					t.Fatalf("reviewer wallet: balance=%v, want %v, err=%v", wallet.Balance, balance, err)
+				}
+				for _, row := range []struct {
+					model any
+					want  int64
+				}{
+					{&model.WalletTransaction{}, payments}, {&model.AdmissionSalary{}, payments},
+					{&model.AdmissionCharacterClaim{}, claims}, {&model.AdmissionProcessingEvent{}, events}, {&model.AuditEvent{}, audits},
+				} {
+					var count int64
+					if err := db.Model(row.model).Count(&count).Error; err != nil || count != row.want {
+						t.Fatalf("count %T = %d, want %d, err=%v", row.model, count, row.want, err)
+					}
 				}
 			}
-			var claims, events int64
-			db.Model(&model.AdmissionCharacterClaim{}).Count(&claims)
-			db.Model(&model.AdmissionProcessingEvent{}).Count(&events)
-			if claims != 1 || events != 1 {
-				t.Fatal("claims/history changed after failed process")
-			}
-			if _, err = svc.Process(2, app.ID, 1, true, ""); err != nil {
+			assertStored(model.AdmissionStatusPending, 1, 25, 1, 1, 1, 0)
+			if _, err := svc.Process(2, app.ID, 1, true, ""); err != nil {
 				t.Fatalf("retry: %v", err)
 			}
+			assertStored(model.AdmissionStatusInvited, 2, 35, 0, 2, 3, 1)
 		})
 	}
 }
