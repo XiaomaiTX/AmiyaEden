@@ -592,7 +592,7 @@ const enUS = {
       tenure: 'Main character total time in Fuxi',
       duration: '{years} years {months} months',
       unknown: 'No record yet',
-      editMine: 'Edit my nickname and bio',
+      editMine: 'Edit my card',
       retry: 'Retry',
       floorIndex: 'Browse floors',
       memberCount: '{count} members',
@@ -660,6 +660,7 @@ const enUS = {
       titleRequired: 'Page title is required',
       requiredFields:
         'Enter a nickname and main character; current management also requires a title',
+      ownRequiredFields: 'Enter a nickname; current management also requires a title',
       deleteConfirm: 'Delete this card?',
       saveSuccess: 'Saved successfully',
       saveFailed: 'Save failed',

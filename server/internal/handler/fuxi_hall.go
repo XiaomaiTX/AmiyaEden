@@ -74,7 +74,14 @@ func (h *FuxiHallHandler) updateHallOwnCard(userID, id uint, req *apicontract.Ha
 	if req == nil {
 		return nil, errHallOwnCardBody
 	}
-	card, err := h.svc.UpdateOwnCard(userID, id, &service.FuxiHallOwnCardRequest{Nickname: req.Nickname, DescriptionHTML: req.DescriptionHtml})
+	card, err := h.svc.UpdateOwnCard(userID, id, &service.FuxiHallOwnCardRequest{
+		Nickname:        req.Nickname,
+		DescriptionHTML: req.DescriptionHtml,
+		TitleTags:       req.TitleTags,
+		AccentColor:     req.AccentColor,
+		AvatarShape:     string(req.AvatarShape),
+		FontScale:       req.FontScale,
+	})
 	return mapHallObject(card, err, hallCardDTO)
 }
 

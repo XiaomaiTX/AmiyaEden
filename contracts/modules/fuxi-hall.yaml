@@ -255,10 +255,14 @@ components:
         cards: {"type": "array", "items": {"$ref": "#/components/schemas/HallCard"}}
     HallOwnCardInput:
       type: "object"
-      required: ["nickname", "description_html"]
+      required: ["nickname", "description_html", "title_tags", "accent_color", "avatar_shape", "font_scale"]
       properties:
         nickname: {"type": "string"}
         description_html: {"type": "string"}
+        title_tags: {"type": "array", "items": {"type": "string"}}
+        accent_color: {"type": "string"}
+        avatar_shape: {"$ref": "#/components/schemas/HallAvatarShape"}
+        font_scale: {"type": "integer"}
     HallPageInput:
       type: "object"
       properties:

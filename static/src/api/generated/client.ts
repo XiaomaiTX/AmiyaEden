@@ -2955,6 +2955,10 @@ export interface HallPublic {
 export interface HallOwnCardInput {
   nickname: string;
   description_html: string;
+  title_tags: string[];
+  accent_color: string;
+  avatar_shape: HallAvatarShape;
+  font_scale: number;
 }
 
 export interface HallPageInput {

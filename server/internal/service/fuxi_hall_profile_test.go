@@ -101,7 +101,7 @@ func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 		}
 	}
 	var req FuxiHallOwnCardRequest
-	if err := json.Unmarshal([]byte(`{"nickname":" After ","description_html":"<p>Bio</p><script>evil()</script>","floor_key":"top","visible":false,"is_current_management":false,"main_character_id":123}`), &req); err != nil {
+	if err := json.Unmarshal([]byte(`{"nickname":" After ","description_html":"<p>Bio</p><script>evil()</script>","title_tags":[" Commander ","Commander"],"accent_color":"#ff0000","avatar_shape":"square","font_scale":16,"floor_key":"top","visible":false,"is_current_management":false,"main_character_id":123}`), &req); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = svc.UpdateOwnCard(43, card.ID, &req); err == nil {
@@ -116,6 +116,19 @@ func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 	}
 	if saved.Contributions.Fleets != 7 || !saved.CanEdit || saved.TenureMonths == nil || *saved.TenureMonths != 26 {
 		t.Fatalf("UpdateOwnCard should return enriched card, got: %+v", saved)
+	}
+	if len(saved.TitleTags) != 1 || saved.TitleTags[0] != "Commander" || saved.AccentColor != "#ff0000" || saved.AvatarShape != "square" || saved.FontScale != 16 {
+		t.Fatalf("self edit should update presentation fields, got: %+v", saved)
+	}
+	for name, invalid := range map[string]FuxiHallOwnCardRequest{
+		"management without title": {Nickname: "After", AccentColor: "#ff0000", AvatarShape: "square", FontScale: 16},
+		"font scale":               {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "square", FontScale: 21},
+		"accent color":             {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "red", AvatarShape: "square", FontScale: 16},
+		"avatar shape":             {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "hexagon", FontScale: 16},
+	} {
+		if _, err := svc.UpdateOwnCard(42, card.ID, &invalid); err == nil {
+			t.Fatalf("%s: invalid self edit accepted", name)
+		}
 	}
 	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Update("user_id", 43).Error; err != nil {
 		t.Fatal(err)

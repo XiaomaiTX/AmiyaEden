@@ -162,7 +162,7 @@ test('card offset input truncates decimals and blocks empty submission before AP
   fireEvent.change(fleetsInput, { target: { value: '' } })
   await user.click(within(dialog).getByRole('button', { name: '保存' }))
   expect(createCard).not.toHaveBeenCalled()
-  expect(notifyError).toHaveBeenCalledWith('历史补录次数须为0至10亿的整数')
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('历史补录次数须为0至10亿的整数')
 })
 
 test('font scale input supports multi-digit typing like 16 and blocks out-of-range values on save', async () => {

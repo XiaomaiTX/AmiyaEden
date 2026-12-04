@@ -2,7 +2,7 @@
 status: active
 doc_type: feature
 owner: engineering
-last_reviewed: 2026-11-23
+last_reviewed: 2026-12-04
 source_of_truth:
   - server/internal/service/fuxi_hall.go
   - server/internal/service/fuxi_hall_profile.go
@@ -11,19 +11,29 @@ source_of_truth:
   - static-react/src/pages/fuxi-hall-page.tsx
   - static-react/src/pages/fuxi-hall-public-page.tsx
   - static-react/src/pages/fuxi-hall-manage-page.tsx
+  - static-react/src/pages/fuxi-hall-card-editor.tsx
 ---
 
 # 伏羲名人堂
 
 管理层与重大贡献成员统一在 `/fuxi-hall` 展示。两套前端的侧栏均为顶层直达入口，点击默认展示名人堂；`admin` / `super_admin` 可在页内切换名人堂与管理 tab，其他用户不显示管理 tab，也不挂载管理组件或请求管理接口。切回展示 tab 时重新加载展示数据；Vue 端用 `KeepAlive` 缓存两个 tab，切换时不重新挂载、不显示加载遮罩，切回名人堂时静默刷新展示数据，切回管理时只静默刷新卡片列表（保留未保存的页面设置）。旧 `/fuxi-hall/hall-of-fame` 与 `/fuxi-hall/manage` 前端路由已移除，不保留重定向。两套前端共用原有 API。
 
+## 卡片编辑入口
+
+两套前端的展示页与管理 tab 共用同一个卡片编辑器（Vue `FuxiHallCardEditor.vue`、React `fuxi-hall-card-editor.tsx`），按模式显示字段并调用不同接口：
+
+- `admin` / `super_admin` 在名人堂展示页的每张卡片底部看到“编辑”，打开与管理 tab “编辑”相同的完整编辑器（楼层、在职管理、主角色、显隐、历史补录等全部字段），保存走管理端 `PUT /system/fuxi-hall/cards/:id`。展示接口不返回补录 offset，打开前先读取管理端卡片列表取得该卡完整数据，避免保存时把 offset 归零；卡片已被删除时提示卡片不存在。管理员的展示页只显示“编辑”，不再重复显示本人编辑按钮。
+- 其他成员只在自己的卡片上看到“编辑我的卡片”，可修改昵称、头衔、强调色、头像形状、字体大小和简介。
+
+任一入口保存成功后关闭编辑器并静默刷新当前页。前端角色判断只决定提供哪种编辑器，管理接口仍由后端路由校验管理员角色。
+
 ## 路由与权限
 
 - `GET /api/v1/fuxi-hall/hall-of-fame`：登录且具有 `menu.fuxi_hall` 能力，返回页面、楼层、可见卡片及查看者的 `can_edit`。
-- `PUT /api/v1/fuxi-hall/cards/:id/profile`：相同入口权限，服务层额外核验卡片主人物当前绑定的用户。请求仅包含 `nickname`、`description_html`，无法修改人物、头衔、楼层、排序、显隐或管理状态。
+- `PUT /api/v1/fuxi-hall/cards/:id/profile`：相同入口权限，服务层额外核验卡片主人物当前绑定的用户。请求包含 `nickname`、`description_html`、`title_tags`、`accent_color`、`avatar_shape`、`font_scale`（均必填，整体覆盖），无法修改人物、楼层、排序、显隐、在职管理状态或贡献补录。
 - 管理端保留 `/api/v1/system/fuxi-hall/pages/:page_key`（GET/PUT）、`cards/:page_key`（GET）、`cards`（POST）、`cards/:id`（PUT/DELETE）、`cards/reorder`（PUT），要求管理员。`page_key` 仅接受 `hall-of-fame`。
 
-本人编辑以未删除的 `eve_character.user_id` 为依据，不使用主角色历史关联或管理员角色绕过所有权。转绑或解绑后立即失去编辑权；页面按钮只是提示，保存时重新校验。昵称不能为空，最长256字符；简介最多64000字节，服务层按既有富文本白名单清洗。
+本人编辑以未删除的 `eve_character.user_id` 为依据，不使用主角色历史关联或管理员角色绕过所有权。转绑或解绑后立即失去编辑权；页面按钮只是提示，保存时重新校验。昵称不能为空，最长256字符；简介最多64000字节，服务层按既有富文本白名单清洗。头衔、强调色、头像形状和字号沿用管理端的校验：头衔去重、每个最长32字、最多12个，强调色为十六进制颜色，头像形状为 `circle`／`rounded`／`square`，字号12至20。在职管理由管理员维护，因此在职管理卡片的主人不能清空最后一个头衔。
 
 ## 展厅与楼层导览
 
@@ -41,7 +51,7 @@ source_of_truth:
 
 卡片必填昵称和主人物名称。管理员输入主人物名称，由 ESI 解析保存 `main_character_id`；头像由该 ID 生成。`is_current_management` 由管理员维护，新建卡片表单默认开启（接口省略该字段时仍为 false），在职管理至少需要一个 `title_tags` 头衔，公开卡片同时显示绿灯和“在职管理”文字。其他成员的头衔可为空。强调色、头像形状、字号继续使用既有受控范围。
 
-Vue 管理端的卡片编辑对话框限制在视口高度内，内容区滚动，底部保存按钮始终可见。点击遮罩不会关闭对话框；表单有未保存修改时，点击右上角关闭或取消需先确认放弃。
+Vue 的卡片编辑对话框（管理与本人编辑共用）限制在视口高度内，内容区滚动，底部保存按钮始终可见。点击遮罩不会关闭对话框；表单有未保存修改时，点击右上角关闭或取消需先确认放弃。React 编辑器把校验和保存错误显示在对话框内，失败时保留草稿。
 
 ## 累计在团时长
 

@@ -39,8 +39,18 @@
         :style="{ maxWidth: `${Math.max(1, floorCards(floor.key).length) * 396 - 16}px` }"
       >
         <FuxiHallMemberCard v-for="card in floorCards(floor.key)" :key="card.id" :card="card">
-          <template v-if="card.can_edit" #action>
-            <ElButton size="small" @click="edit(card)">{{ t('fuxiHall.fame.editMine') }}</ElButton>
+          <template v-if="canManage || card.can_edit" #action>
+            <ElButton
+              v-if="canManage"
+              size="small"
+              :loading="opening === card.id"
+              :disabled="opening !== null"
+              @click="void editAsAdmin(card)"
+              >{{ t('common.edit') }}</ElButton
+            >
+            <ElButton v-else size="small" @click="editMine(card)">{{
+              t('fuxiHall.fame.editMine')
+            }}</ElButton>
           </template>
         </FuxiHallMemberCard>
       </div>
@@ -48,47 +58,28 @@
     <p v-if="!loading && !error && cards.length === 0" class="hall-empty">{{
       t('fuxiHall.public.emptyTitle')
     }}</p>
-    <ElDialog
-      :model-value="!!editing"
-      :title="t('fuxiHall.fame.editMine')"
-      width="min(720px, 94vw)"
-      :close-on-click-modal="!saving"
-      :close-on-press-escape="!saving"
-      :show-close="!saving"
-      @close="editing = null"
-    >
-      <ElForm label-position="top" @submit.prevent="save">
-        <ElFormItem :label="t('fuxiHall.manage.nickname')" required
-          ><ElInput
-            v-model="nickname"
-            :maxlength="256"
-            :disabled="saving"
-            :aria-label="t('fuxiHall.manage.nickname')"
-        /></ElFormItem>
-        <ElFormItem :label="t('fuxiHall.manage.cardDescription')"
-          ><ArtWangEditor v-model="description" height="240px"
-        /></ElFormItem>
-        <p v-if="editError" role="alert" class="hall-error">{{ editError }}</p>
-        <ElButton :disabled="saving" @click="editing = null">{{ t('common.cancel') }}</ElButton>
-        <ElButton
-          type="primary"
-          native-type="submit"
-          :loading="saving"
-          :disabled="saving || !nickname.trim()"
-          >{{ t('common.save') }}</ElButton
-        >
-      </ElForm>
-    </ElDialog>
+    <FuxiHallCardEditor
+      ref="cardEditor"
+      v-model:open="editorOpen"
+      :mode="editorMode"
+      page-key="hall-of-fame"
+      :floors="page?.floors ?? []"
+      @saved="void loadPage(true)"
+    />
   </div>
 </template>
 <script setup lang="ts">
   import type { HallPage } from '@/api/generated/client'
   import { onActivated, onMounted, ref } from 'vue'
+  import { ElMessage } from 'element-plus'
   import { useI18n } from 'vue-i18n'
-  import { getHall, updateHallOwnCard } from '@/api/generated/client'
+  import { getHall, listHallCards } from '@/api/generated/client'
   import { unwrapContract } from '@/api/response'
   import FuxiHallMemberCard from '../components/FuxiHallMemberCard.vue'
   import FuxiHallBanner from '../components/FuxiHallBanner.vue'
+  import FuxiHallCardEditor from '../components/FuxiHallCardEditor.vue'
+  // Admin routes are enforced server-side; this flag only decides which editor to offer.
+  defineProps<{ canManage: boolean }>()
   const { t } = useI18n()
   function showFloor(key: string) {
     const section = document.getElementById(`fx-floor-${key}`)
@@ -102,11 +93,10 @@
   const cards = ref<Api.FuxiHall.Card[]>([])
   const loading = ref(false)
   const error = ref('')
-  const editing = ref<Api.FuxiHall.Card | null>(null)
-  const nickname = ref('')
-  const description = ref('')
-  const saving = ref(false)
-  const editError = ref('')
+  const editorOpen = ref(false)
+  const editorMode = ref<'admin' | 'self'>('self')
+  const cardEditor = ref<InstanceType<typeof FuxiHallCardEditor> | null>(null)
+  const opening = ref<number | null>(null)
   function message(caught: unknown) {
     const value = caught instanceof Error ? caught.message : 'fuxiHall.errors.load'
     return value.startsWith('fuxiHall.') ? t(value) : value
@@ -128,37 +118,26 @@
       loading.value = false
     }
   }
-  function edit(card: Api.FuxiHall.Card) {
-    editing.value = card
-    nickname.value = card.nickname
-    description.value = card.description_html
-    editError.value = ''
+  function editMine(card: Api.FuxiHall.Card) {
+    editorMode.value = 'self'
+    cardEditor.value?.openEdit(card)
   }
-  async function save() {
-    if (!editing.value || saving.value) return
-    saving.value = true
-    editError.value = ''
+  // The public payload omits contribution offsets, so the admin editor loads the management
+  // copy of the card; saving the public copy would reset its offsets to zero.
+  async function editAsAdmin(card: Api.FuxiHall.Card) {
+    opening.value = card.id
     try {
-      const updated = await unwrapContract(
-        updateHallOwnCard(
-          editing.value.id,
-          {
-            nickname: nickname.value,
-            description_html: description.value
-          },
-          { showErrorMessage: false }
-        )
+      const manageCards = await unwrapContract(
+        listHallCards('hall-of-fame', { showErrorMessage: false })
       )
-      cards.value = cards.value.map((card) =>
-        card.id === updated.id
-          ? { ...card, nickname: updated.nickname, description_html: updated.description_html }
-          : card
-      )
-      editing.value = null
+      const full = manageCards.find((item) => item.id === card.id)
+      if (!full) throw new Error('fuxiHall.errors.cardNotFound')
+      editorMode.value = 'admin'
+      cardEditor.value?.openEdit(full)
     } catch (caught) {
-      editError.value = message(caught)
+      ElMessage.error(message(caught))
     } finally {
-      saving.value = false
+      opening.value = null
     }
   }
   onMounted(() => void loadPage())

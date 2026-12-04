@@ -7,7 +7,7 @@
     <!-- Keep both tabs mounted so switching does not refetch and flash a loading state. -->
     <KeepAlive>
       <FuxiHallManage v-if="canManage && activeTab === 'manage'" />
-      <FuxiHallPublic v-else />
+      <FuxiHallPublic v-else :can-manage="canManage" />
     </KeepAlive>
   </div>
 </template>

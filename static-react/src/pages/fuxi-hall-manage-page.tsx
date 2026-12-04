@@ -1,19 +1,10 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   refreshContributions,
-  createCard,
   deleteHallCard,
   listHallCards,
   getHallPageConfig,
   reorderCards,
-  updateHallCard,
   updateHallPageConfig,
 } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
@@ -21,71 +12,39 @@ import { FuxiHallMemberCard } from '@/components/fuxi-hall-member-card'
 import { FuxiHallBanner } from '@/components/fuxi-hall-banner'
 import { RichTextEditor } from '@/components/rich-text-editor'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { confirmAction, notifyError, notifySuccess } from '@/feedback'
 import { useI18n } from '@/i18n'
 import type { FuxiHallContributions, FuxiHallCard } from '@/types/api/fuxi-hall'
 import type {
-  HallCardCreate as FuxiHallCardCreate,
   HallPage as FuxiHallPageConfig,
   HallPageKey as FuxiHallPageKey,
 } from '@/api/generated/client'
+import { FuxiHallCardEditor } from './fuxi-hall-card-editor'
 import {
   CONTRIBUTION_KEYS,
-  CONTRIBUTION_OFFSET_MAX,
-  CONTRIBUTION_OFFSET_MIN,
   FLOOR_CAPACITY_MAX,
   FLOOR_CAPACITY_MIN,
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
+  cardToForm,
+  emptyCardForm,
   normalizeOffsetDraftsForPreview,
   parseIntegerInput,
   validateBoundedInteger,
-  validateContributionOffsets,
   validateFloorDrafts,
   withPreviewCard,
-  type ContributionOffsetDrafts,
-  type NumericInputDraft,
+  type FuxiHallCardForm,
   type PageFloorDraft,
 } from './fuxi-hall-manage-helpers'
-import { ShopDialog } from './shop-page-utils'
 
 type PageDraft = Omit<FuxiHallPageConfig, 'floors'> & {
   floors: PageFloorDraft[]
 }
 
-type CardForm = {
-  id: number
-  nickname: string
-  main_character_name: string
-  title_tags: string[]
-  description_html: string
-  accent_color: string
-  avatar_shape: 'circle' | 'rounded' | 'square'
-  font_scale: NumericInputDraft
-  visible: boolean
-  floor_key: string
-  is_current_management: boolean
-  contribution_offsets: ContributionOffsetDrafts
-}
-const emptyForm = (): CardForm => ({
-  id: 0,
-  nickname: '',
-  main_character_name: '',
-  title_tags: [],
-  description_html: '',
-  accent_color: '#3b82f6',
-  avatar_shape: 'circle',
-  font_scale: 14,
-  visible: true,
-  floor_key: 'first',
-  is_current_management: true,
-  contribution_offsets: { fleets: 0, welfare: 0, srp: 0, recruitment: 0, mentoring: 0 },
-})
 const contributionKeys = CONTRIBUTION_KEYS
 const asPreview = (
-  form: CardForm,
+  form: FuxiHallCardForm,
   pageKey: FuxiHallPageKey,
   existing?: FuxiHallCard
 ): FuxiHallCard => {
@@ -130,9 +89,8 @@ export function FuxiHallManagePage() {
   const [refreshing, setRefreshing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState<CardForm>(emptyForm)
+  const [form, setForm] = useState<FuxiHallCardForm>(emptyCardForm)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [tag, setTag] = useState('')
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -202,72 +160,12 @@ export function FuxiHallManagePage() {
     }
   }
   const openCreate = () => {
-    setForm({ ...emptyForm(), floor_key: page?.floors.at(-1)?.key ?? 'first' })
-    setTag('')
+    setForm({ ...emptyCardForm(), floor_key: page?.floors.at(-1)?.key ?? 'first' })
     setDialogOpen(true)
   }
   const openEdit = (card: FuxiHallCard) => {
-    setForm({
-      id: card.id,
-      nickname: card.nickname,
-      main_character_name: card.main_character_name,
-      title_tags: [...card.title_tags],
-      description_html: card.description_html,
-      accent_color: card.accent_color,
-      avatar_shape: card.avatar_shape,
-      font_scale: card.font_scale,
-      visible: card.visible,
-      floor_key: card.floor_key,
-      is_current_management: card.is_current_management,
-      contribution_offsets: { ...emptyForm().contribution_offsets, ...card.contribution_offsets },
-    })
-    setTag('')
+    setForm(cardToForm(card))
     setDialogOpen(true)
-  }
-  const submitCard = async () => {
-    if (
-      !form.nickname.trim() ||
-      !form.main_character_name.trim() ||
-      (form.is_current_management && !form.title_tags.length)
-    )
-      return notifyError(t('fuxiHall.manage.requiredFields'))
-    const fontScale = validateBoundedInteger(form.font_scale, FONT_SCALE_MIN, FONT_SCALE_MAX)
-    if (fontScale === null) return notifyError(t('fuxiHall.errors.invalid'))
-    const contributionOffsets = validateContributionOffsets(form.contribution_offsets)
-    if (!contributionOffsets) return notifyError(t('fuxiHall.errors.offsets'))
-    setSaving(true)
-    try {
-      const payload: FuxiHallCardCreate = {
-        page_key: pageKey,
-        nickname: form.nickname.trim(),
-        main_character_name: form.main_character_name.trim(),
-        title_tags: form.title_tags,
-        description_html: form.description_html,
-        accent_color: form.accent_color,
-        avatar_shape: form.avatar_shape,
-        font_scale: fontScale,
-        contribution_offsets: contributionOffsets,
-        visible: form.visible,
-        floor_key: form.floor_key,
-        is_current_management: form.is_current_management,
-      }
-      if (form.id) {
-        await unwrapContract(updateHallCard(form.id, payload), 'Failed to save card')
-      } else await unwrapContract(createCard(payload), 'Failed to create card')
-      setDialogOpen(false)
-      await load()
-      notifySuccess(t('fuxiHall.manage.saveSuccess'))
-    } catch (caught) {
-      notifyError(
-        caught instanceof Error
-          ? caught.message.startsWith('fuxiHall.')
-            ? t(caught.message)
-            : caught.message
-          : t('fuxiHall.manage.saveFailed')
-      )
-    } finally {
-      setSaving(false)
-    }
   }
   const removeCard = async (card: FuxiHallCard) => {
     if (
@@ -332,12 +230,6 @@ export function FuxiHallManagePage() {
     } finally {
       setRefreshing(false)
     }
-  }
-  const addTag = () => {
-    const next = tag.trim()
-    if (next && !form.title_tags.includes(next))
-      setForm((current) => ({ ...current, title_tags: [...current.title_tags, next] }))
-    setTag('')
   }
   return (
     <section className="space-y-4">
@@ -608,195 +500,20 @@ export function FuxiHallManagePage() {
           </div>
         </div>
       ) : null}
-      {dialogOpen ? (
-        <ShopDialog
-          open={dialogOpen}
-          title={form.id ? t('fuxiHall.manage.editCard') : t('fuxiHall.manage.addCard')}
+      {dialogOpen && page ? (
+        <FuxiHallCardEditor
+          mode="admin"
+          pageKey={pageKey}
+          floors={page.floors}
+          form={form}
+          onFormChange={setForm}
           onClose={() => setDialogOpen(false)}
-          closeLabel={t('common.close')}
-          widthClass="w-full sm:max-w-3xl"
-        >
-          <div className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2">
-                <span>{t('fuxiHall.fame.floor')}</span>
-                <Select
-                  selectedKey={form.floor_key}
-                  onSelectionChange={(key) => setForm({ ...form, floor_key: String(key) })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {page?.floors.map((floor) => (
-                      <SelectItem key={floor.key} id={floor.key}>
-                        {floor.name || t(`fuxiHall.fame.floors.${floor.key}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </label>
-              <label className="flex items-center gap-2">
-                <Checkbox
-                  isSelected={form.is_current_management}
-                  onChange={(value) => setForm({ ...form, is_current_management: value })}
-                />
-                {t('fuxiHall.fame.current')}
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm">{t('fuxiHall.manage.nickname')}</span>
-                <Input
-                  value={form.nickname}
-                  onChange={(event) => setForm({ ...form, nickname: event.target.value })}
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm">{t('fuxiHall.manage.mainCharacterName')}</span>
-                <Input
-                  value={form.main_character_name}
-                  onChange={(event) =>
-                    setForm({ ...form, main_character_name: event.target.value })
-                  }
-                />
-              </label>
-              <div className="space-y-2 md:col-span-2">
-                <span className="text-sm">{t('fuxiHall.manage.title')}</span>
-                <div className="flex gap-2">
-                  <Input
-                    value={tag}
-                    placeholder={t('fuxiHall.manage.titleTagPlaceholder')}
-                    onChange={(event) => setTag(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        addTag()
-                      }
-                    }}
-                  />
-                  <Button type="button" onClick={addTag}>
-                    {t('fuxiHall.manage.addTitleTag')}
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {form.title_tags.map((item) => (
-                    <Button
-                      key={item}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          title_tags: form.title_tags.filter((value) => value !== item),
-                        })
-                      }
-                    >
-                      {item} ×
-                    </Button>
-                  ))}
-                </div>
-              </div>
-              <label className="space-y-2">
-                <span className="text-sm">{t('fuxiHall.manage.avatarShape')}</span>
-                <Select
-                  selectedKey={String(form.avatar_shape ?? '')}
-                  onSelectionChange={(key) =>
-                    ((value) =>
-                      setForm({
-                        ...form,
-                        avatar_shape: value as CardForm['avatar_shape'],
-                      }))(String(key))
-                  }
-                >
-                  <SelectTrigger className="h-10 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem id="circle">{t('fuxiHall.manage.avatarShapeCircle')}</SelectItem>
-                    <SelectItem id="rounded">{t('fuxiHall.manage.avatarShapeRounded')}</SelectItem>
-                    <SelectItem id="square">{t('fuxiHall.manage.avatarShapeSquare')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm">{t('fuxiHall.manage.accentColor')}</span>
-                <Input
-                  type="color"
-                  value={form.accent_color}
-                  onChange={(event) => setForm({ ...form, accent_color: event.target.value })}
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm">{t('fuxiHall.manage.fontScale')}</span>
-                <Input
-                  type="number"
-                  min={FONT_SCALE_MIN}
-                  max={FONT_SCALE_MAX}
-                  step={1}
-                  value={form.font_scale}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      font_scale: parseIntegerInput(event.target.value, FONT_SCALE_MAX),
-                    })
-                  }
-                />
-              </label>
-              <label className="flex items-center gap-2 pt-7">
-                <Checkbox
-                  isSelected={form.visible}
-                  onChange={(visible) => setForm({ ...form, visible: visible === true })}
-                />
-                {t('fuxiHall.manage.visible')}
-              </label>
-              <fieldset className="space-y-3 md:col-span-2">
-                <legend className="font-medium">{t('fuxiHall.contributions.offsets')}</legend>
-                <p className="text-xs text-muted-foreground">
-                  {t('fuxiHall.contributions.offsetHint')}
-                </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {contributionKeys.map((key) => (
-                    <label key={key} className="space-y-1">
-                      <span className="text-sm">{t(`fuxiHall.contributions.${key}`)}</span>
-                      <Input
-                        type="number"
-                        min={CONTRIBUTION_OFFSET_MIN}
-                        max={CONTRIBUTION_OFFSET_MAX}
-                        step={1}
-                        value={form.contribution_offsets[key]}
-                        onChange={(event) =>
-                          setForm({
-                            ...form,
-                            contribution_offsets: {
-                              ...form.contribution_offsets,
-                              [key]: parseIntegerInput(event.target.value, CONTRIBUTION_OFFSET_MAX),
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="space-y-2 md:col-span-2">
-                <span className="text-sm">{t('fuxiHall.manage.cardDescription')}</span>
-                <RichTextEditor
-                  ariaLabel={t('fuxiHall.manage.cardDescription')}
-                  value={form.description_html ?? ''}
-                  onChange={(value) => setForm({ ...form, description_html: value })}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="button" isDisabled={saving} onClick={() => void submitCard()}>
-                {t('common.save')}
-              </Button>
-            </div>
-          </div>
-        </ShopDialog>
+          onSaved={async () => {
+            setDialogOpen(false)
+            await load()
+            notifySuccess(t('fuxiHall.manage.saveSuccess'))
+          }}
+        />
       ) : null}
     </section>
   )
