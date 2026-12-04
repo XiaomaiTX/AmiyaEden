@@ -31,6 +31,15 @@ const fleet: FleetRecord = {
   auto_srp_mode: 'disabled',
 }
 const empty = { list: [], total: 0, page: 1, pageSize: 20 }
+const doctrine: FleetConfigRecord = {
+  id: 7,
+  name: 'Synthetic doctrine',
+  description: '',
+  created_by: 42,
+  created_at: starts,
+  updated_at: starts,
+  fittings: [],
+}
 const qqPath = `/api/v1/operation/fleets/${fleet.id}/qq-ping`
 const queued = { tasks: [{ task_id: 'task-1', status: 'queued', expires_at: ends }] }
 const json = (data: unknown, httpStatus = 200) =>
@@ -137,18 +146,9 @@ afterEach(() => {
 
 test('fleet creation leaves QQ off, preserves Webhook and defaults a selected doctrine to auto-approval', async () => {
   const requests: FleetCreateInput[] = []
-  const config: FleetConfigRecord = {
-    id: 7,
-    name: 'Synthetic doctrine',
-    description: '',
-    created_by: 42,
-    created_at: starts,
-    updated_at: starts,
-    fittings: [],
-  }
   const fetch = mockFleetApi((url, init) => {
     if (url.pathname === '/api/v1/operation/fleet-configs' && init?.method === 'GET') {
-      return json({ ...empty, list: [config], total: 1 })
+      return json({ ...empty, list: [doctrine], total: 1 })
     }
     if (url.pathname === '/api/v1/operation/fleets' && init?.method === 'POST') {
       requests.push(JSON.parse(String(init.body)))
@@ -160,7 +160,7 @@ test('fleet creation leaves QQ off, preserves Webhook and defaults a selected do
   expect(existingPing).toBeChecked()
   expect(qqPing).not.toBeChecked()
   fireEvent.click(dialog.getByRole('button', { name: /Fleet Config/ }))
-  fireEvent.click(await screen.findByRole('option', { name: config.name }))
+  fireEvent.click(await screen.findByRole('option', { name: doctrine.name }))
   fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(requests).toEqual([
@@ -168,6 +168,32 @@ test('fleet creation leaves QQ off, preserves Webhook and defaults a selected do
   ])
   expect(fetch.mock.calls.some(([url]) => String(url).includes('qq-ping'))).toBe(false)
   expect(requests[0].auto_srp_mode).toBe('auto_approve')
+})
+
+test('fleet creation keeps an Auto-SRP mode chosen before the doctrine', async () => {
+  const requests: FleetCreateInput[] = []
+  mockFleetApi((url, init) => {
+    if (url.pathname === '/api/v1/operation/fleet-configs' && init?.method === 'GET') {
+      return json({ ...empty, list: [doctrine], total: 1 })
+    }
+    if (url.pathname === '/api/v1/operation/fleets' && init?.method === 'POST') {
+      requests.push(JSON.parse(String(init.body)))
+      return json(fleet)
+    }
+  })
+  openPage()
+  const { dialog } = await fillCreateDialog()
+  for (const mode of ['Submit Only', 'Disabled']) {
+    fireEvent.click(dialog.getByRole('button', { name: /Auto SRP Mode/ }))
+    fireEvent.click(await screen.findByRole('option', { name: mode }))
+  }
+  fireEvent.click(dialog.getByRole('button', { name: /Fleet Config/ }))
+  fireEvent.click(await screen.findByRole('option', { name: doctrine.name }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(requests).toHaveLength(1))
+  expect(requests[0]).toEqual(
+    expect.objectContaining({ fleet_config_id: 7, auto_srp_mode: 'disabled' })
+  )
 })
 
 test('QQ rejection preserves the form and requires the user to opt out before resubmitting', async () => {

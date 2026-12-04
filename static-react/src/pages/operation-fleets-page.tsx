@@ -116,6 +116,7 @@ export function OperationFleetsPage() {
   const [editingFleet, setEditingFleet] = useState<FleetListItem | null>(null)
   const [papFleetId, setPapFleetId] = useState<string | null>(null)
   const [form, setForm] = useState<FleetFormState>(defaultFormState)
+  const [autoSrpModeTouched, setAutoSrpModeTouched] = useState(false)
 
   const canManageFleet = roles.some((role) =>
     ['super_admin', 'admin', 'fc', 'senior_fc'].includes(role)
@@ -189,6 +190,7 @@ export function OperationFleetsPage() {
   const openCreateDialog = useCallback(() => {
     setEditingFleet(null)
     setForm(defaultFormState)
+    setAutoSrpModeTouched(false)
     setSubmitError('')
     setQueuedCount(null)
     setDialogOpen(true)
@@ -211,6 +213,7 @@ export function OperationFleetsPage() {
       send_qq_ping: false,
       auto_srp_mode: fleet.auto_srp_mode,
     })
+    setAutoSrpModeTouched(false)
     setDialogOpen(true)
   }, [])
 
@@ -662,6 +665,14 @@ export function OperationFleetsPage() {
                   setForm((current) => ({
                     ...current,
                     fleet_config_id: value ? Number(value) : '',
+                    // A new fleet with a doctrine defaults to auto-approval unless a mode was chosen.
+                    auto_srp_mode:
+                      !editingFleet &&
+                      value &&
+                      !autoSrpModeTouched &&
+                      current.auto_srp_mode === 'disabled'
+                        ? 'auto_approve'
+                        : current.auto_srp_mode,
                   })))(String(key))
               }
             >
@@ -683,13 +694,13 @@ export function OperationFleetsPage() {
             <Select
               aria-label={t('fleet.fields.autoSrpMode')}
               selectedKey={String(form.auto_srp_mode ?? '')}
-              onSelectionChange={(key) =>
-                ((value) =>
-                  setForm((current) => ({
-                    ...current,
-                    auto_srp_mode: value as FleetAutoSrpMode,
-                  })))(String(key))
-              }
+              onSelectionChange={(key) => {
+                setAutoSrpModeTouched(true)
+                setForm((current) => ({
+                  ...current,
+                  auto_srp_mode: String(key) as FleetAutoSrpMode,
+                }))
+              }}
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
