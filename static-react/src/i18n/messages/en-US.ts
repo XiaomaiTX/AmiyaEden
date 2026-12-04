@@ -248,6 +248,9 @@ const enUS = {
     rejectAction: 'Reject',
     confirmInvited: 'Have all characters in this application been invited in game?',
     confirmReject: 'Reject this application?',
+    submitConfirmHint:
+      'Apply to the target corporation in game first, then submit this application.',
+    submitConfirm: 'Have you already applied to {corporation} in game?',
     manual: 'Invite every character in game first, then mark the application as invited here.',
     reviewEvidence:
       'Compare the character counts in the launcher and alliance SeAT screenshots, and check that every character matches. Ask the applicant to bind any missing characters. You may reject the application if many characters are missing or the applicant is unwilling to complete binding.',
