@@ -6,6 +6,7 @@ import (
 	"amiya-eden/internal/repository"
 	"amiya-eden/pkg/eve/esi"
 	"context"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
@@ -15,9 +16,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// FuxiHallOwnCardRequest is the owner's self-service subset; floor, visibility, management
+// status, main character and contribution offsets stay admin-only.
 type FuxiHallOwnCardRequest struct {
-	Nickname        string `json:"nickname"`
-	DescriptionHTML string `json:"description_html"`
+	Nickname        string   `json:"nickname"`
+	DescriptionHTML string   `json:"description_html"`
+	TitleTags       []string `json:"title_tags"`
+	AccentColor     string   `json:"accent_color"`
+	AvatarShape     string   `json:"avatar_shape"`
+	FontScale       int      `json:"font_scale"`
 }
 
 var hallFloorKey = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -292,8 +299,28 @@ func (s *FuxiHallService) UpdateOwnCard(userID, id uint, req *FuxiHallOwnCardReq
 	if err := validateHallProfile(req.Nickname, req.DescriptionHTML); err != nil {
 		return nil, err
 	}
+	tags, err := normalizeFuxiHallTitleTags(req.TitleTags)
+	if err != nil {
+		return nil, err
+	}
+	rawTags, err := json.Marshal(tags)
+	if err != nil {
+		return nil, err
+	}
+	accentColor, err := normalizeFuxiHallColor(req.AccentColor, "", "强调色")
+	if err != nil {
+		return nil, err
+	}
+	avatarShape, err := normalizeFuxiHallEnum(req.AvatarShape, "", fuxiHallAvatarShapes, "头像形状")
+	if err != nil {
+		return nil, err
+	}
+	fontScale, err := normalizeFuxiHallNumber(&req.FontScale, 0, 12, 20, "字体大小")
+	if err != nil {
+		return nil, err
+	}
 	var result *model.FuxiHallCard
-	err := s.withHallLock(func(scoped *FuxiHallService, page *model.FuxiHallPage) error {
+	err = s.withHallLock(func(scoped *FuxiHallService, page *model.FuxiHallPage) error {
 		card, err := scoped.repo.GetCardByID(id)
 		if err != nil {
 			return NewUserVisibleError("fuxiHall.errors.denied")
@@ -305,7 +332,18 @@ func (s *FuxiHallService) UpdateOwnCard(userID, id uint, req *FuxiHallOwnCardReq
 		if !owned || card.PageKey != page.PageKey {
 			return NewUserVisibleError("fuxiHall.errors.denied")
 		}
-		if err := scoped.repo.UpdateCardFields(id, map[string]any{"nickname": strings.TrimSpace(req.Nickname), "description_html": sanitizeRichTextHTML(req.DescriptionHTML)}); err != nil {
+		// Management status is admin-owned, so the owner cannot drop the last title it requires.
+		if card.IsCurrentManagement && len(tags) == 0 {
+			return NewUserVisibleError("fuxiHall.errors.titleRequired")
+		}
+		if err := scoped.repo.UpdateCardFields(id, map[string]any{
+			"nickname":         strings.TrimSpace(req.Nickname),
+			"description_html": sanitizeRichTextHTML(req.DescriptionHTML),
+			"title_tags":       string(rawTags),
+			"accent_color":     accentColor,
+			"avatar_shape":     avatarShape,
+			"font_scale":       fontScale,
+		}); err != nil {
 			return err
 		}
 		result, err = scoped.repo.GetCardByID(id)

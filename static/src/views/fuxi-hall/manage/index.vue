@@ -79,7 +79,7 @@
             <div
               ><ElButton
                 :loading="refreshing"
-                :disabled="refreshing || savingCard"
+                :disabled="refreshing"
                 @click="refreshContributions"
                 >{{ t('fuxiHall.contributions.refresh') }}</ElButton
               ><ElButton type="success" @click="openCreateCard">
@@ -192,178 +192,53 @@
       </ElCard>
     </section>
 
-    <ElDialog
-      v-model="cardDialogOpen"
-      :title="cardDialogTitle"
-      width="min(1180px, 94vw)"
-      top="4vh"
-      class="fuxi-hall-card-dialog"
-      :close-on-click-modal="false"
-      :before-close="requestCloseCard"
-      destroy-on-close
-      @opened="snapshotCardForm"
-    >
-      <ElForm label-position="top">
-        <div class="fuxi-hall-manage__dialog-grid">
-          <ElFormItem :label="t('fuxiHall.fame.floor')"
-            ><ElSelect v-model="cardForm.floor_key"
-              ><ElOption
-                v-for="floor in pageForm.floors"
-                :key="floor.key"
-                :value="floor.key"
-                :label="floor.name || t(`fuxiHall.fame.floors.${floor.key}`)" /></ElSelect
-          ></ElFormItem>
-          <ElFormItem :label="t('fuxiHall.fame.current')"
-            ><ElSwitch v-model="cardForm.is_current_management"
-          /></ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.nickname')" required>
-            <ElInput v-model="cardForm.nickname" />
-          </ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.mainCharacterName')" required>
-            <ElInput v-model="cardForm.main_character_name" />
-          </ElFormItem>
-          <ElFormItem
-            :label="t('fuxiHall.manage.title')"
-            :required="cardForm.is_current_management"
-          >
-            <div class="fuxi-hall-manage__tag-editor">
-              <ElInput
-                v-model="titleTagInput"
-                :placeholder="t('fuxiHall.manage.titleTagPlaceholder')"
-                @keyup.enter="addTitleTag"
-              />
-              <ElButton type="primary" plain @click="addTitleTag">
-                {{ t('fuxiHall.manage.addTitleTag') }}
-              </ElButton>
-            </div>
-            <div class="fuxi-hall-manage__title-tags fuxi-hall-manage__title-tags--editor">
-              <ElTag
-                v-for="tag in cardForm.title_tags"
-                :key="`form-${tag}`"
-                size="small"
-                effect="plain"
-                closable
-                round
-                :style="getTagStyle(cardForm.accent_color)"
-                @close="removeTitleTag(tag)"
-              >
-                {{ tag }}
-              </ElTag>
-            </div>
-          </ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.avatarShape')">
-            <ElSelect v-model="cardForm.avatar_shape">
-              <ElOption
-                v-for="option in avatarShapeOptions"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-            </ElSelect>
-          </ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.accentColor')">
-            <ElColorPicker v-model="cardForm.accent_color" :show-alpha="false" />
-          </ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.fontScale')">
-            <ElInputNumber v-model="cardForm.font_scale" :min="12" :max="20" />
-          </ElFormItem>
-          <ElFormItem :label="t('fuxiHall.manage.visible')">
-            <ElSwitch v-model="cardForm.visible" />
-          </ElFormItem>
-          <fieldset class="hall-offsets">
-            <legend>{{ t('fuxiHall.contributions.offsets') }}</legend>
-            <p>{{ t('fuxiHall.contributions.offsetHint') }}</p>
-            <div
-              ><ElFormItem
-                v-for="key in contributionKeys"
-                :key="key"
-                :label="t(`fuxiHall.contributions.${key}`)"
-                ><ElInputNumber
-                  v-model="cardForm.contribution_offsets[key]"
-                  :min="0"
-                  :max="1000000000"
-                  :precision="0" /></ElFormItem
-            ></div>
-          </fieldset>
-        </div>
-
-        <ElFormItem :label="t('fuxiHall.manage.cardDescription')">
-          <ArtWangEditor v-model="cardForm.description_html" height="220px" />
-        </ElFormItem>
-      </ElForm>
-
-      <template #footer>
-        <ElButton @click="void requestCloseCard()">{{ t('common.cancel') }}</ElButton>
-        <ElButton type="primary" :loading="savingCard" @click="void submitCard()">
-          {{ t('common.save') }}
-        </ElButton>
-      </template>
-    </ElDialog>
+    <FuxiHallCardEditor
+      ref="cardEditor"
+      v-model:open="cardDialogOpen"
+      mode="admin"
+      :page-key="currentPageKey"
+      :floors="pageForm.floors"
+      @saved="void reloadCards()"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-  import type {
-    HallAvatarShape,
-    HallCardCreate,
-    HallCardUpdate,
-    HallFloor,
-    HallPage,
-    HallPageKey
-  } from '@/api/generated/client'
+  import type { HallFloor, HallPage, HallPageKey } from '@/api/generated/client'
   import { computed, onActivated, onMounted, reactive, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { useI18n } from 'vue-i18n'
 
   import {
-    createCard,
     deleteHallCard,
     getHallPageConfig,
     listHallCards,
     refreshContributions as refreshHallContributions,
     reorderCards,
-    updateHallCard,
     updateHallPageConfig
   } from '@/api/generated/client'
   import { unwrapContract } from '@/api/response'
   import FuxiHallMemberCard from '../components/FuxiHallMemberCard.vue'
   import FuxiHallBanner from '../components/FuxiHallBanner.vue'
+  import FuxiHallCardEditor from '../components/FuxiHallCardEditor.vue'
 
   const { t } = useI18n()
 
-  const contributionKeys = ['fleets', 'welfare', 'srp', 'recruitment', 'mentoring'] as const
   const refreshing = ref(false)
   const loading = ref(false)
   const savingPage = ref(false)
-  const savingCard = ref(false)
   const currentPageKey = ref<HallPageKey>('hall-of-fame')
   const pageConfig = ref<HallPage | null>(null)
   const cards = ref<Api.FuxiHall.Card[]>([])
 
   const cardDialogOpen = ref(false)
-  const editingCardId = ref<number | null>(null)
-  const titleTagInput = ref('')
+  const cardEditor = ref<InstanceType<typeof FuxiHallCardEditor> | null>(null)
 
   type PageFormState = {
     title: string
     subtitle: string
     description_html: string
     floors: HallFloor[]
-  }
-
-  type CardFormState = {
-    page_key: HallPageKey
-    nickname: string
-    main_character_name: string
-    title_tags: string[]
-    description_html: string
-    accent_color: string
-    avatar_shape: HallAvatarShape
-    font_scale: number
-    visible: boolean
-    floor_key: string
-    is_current_management: boolean
-    contribution_offsets: Api.FuxiHall.Contributions
   }
 
   const pageForm = reactive<PageFormState>({
@@ -373,99 +248,31 @@
     floors: []
   })
 
-  const cardForm = reactive<CardFormState>({
-    page_key: 'hall-of-fame',
-    nickname: '',
-    main_character_name: '',
-    title_tags: [],
-    description_html: '',
-    accent_color: '#3b82f6',
-    avatar_shape: 'circle',
-    font_scale: 14,
-    visible: true,
-    floor_key: 'first',
-    is_current_management: true,
-    contribution_offsets: { fleets: 0, welfare: 0, srp: 0, recruitment: 0, mentoring: 0 }
-  })
-
-  const cardDialogTitle = computed(() =>
-    t(editingCardId.value ? 'fuxiHall.manage.editCard' : 'fuxiHall.manage.addCard')
-  )
-  const avatarShapeOptions = computed(() =>
-    ['circle', 'rounded', 'square'].map((value) => ({
-      value,
-      label: t(`fuxiHall.manage.avatarShape${value.charAt(0).toUpperCase() + value.slice(1)}`)
-    }))
-  )
-
   const previewPage = computed(() => ({
     title: pageForm.title.trim(),
     subtitle: pageForm.subtitle.trim(),
     description_html: pageForm.description_html
   }))
 
+  // While the editor is open its live draft replaces the edited card (or joins as a new one).
   const previewCards = computed(() => {
     const visibleCards = cards.value.filter((card) => card.visible).map((card) => ({ ...card }))
-    if (!cardDialogOpen.value) {
+    const previewCard = cardEditor.value?.previewCard
+    if (!cardDialogOpen.value || !previewCard) {
       return visibleCards
     }
-
-    const previewCard = {
-      id: editingCardId.value ?? -1,
-      page_key: currentPageKey.value,
-      nickname: cardForm.nickname.trim(),
-      main_character_id: 0,
-      main_character_name: cardForm.main_character_name.trim(),
-      title_tags: [...cardForm.title_tags],
-      description_html: cardForm.description_html,
-      accent_color: cardForm.accent_color,
-      avatar_shape: cardForm.avatar_shape,
-      font_scale: cardForm.font_scale,
-      floor_key: cardForm.floor_key,
-      is_current_management: cardForm.is_current_management,
-      visible: cardForm.visible,
-      contribution_offsets: { ...cardForm.contribution_offsets },
-      qq: cards.value.find((card) => card.id === editingCardId.value)?.qq ?? '',
-      contributions: contributionKeys.reduce<Api.FuxiHall.Contributions>(
-        (totals, key) => {
-          const existing = cards.value.find((card) => card.id === editingCardId.value)
-          totals[key] =
-            Math.max(
-              0,
-              (existing?.contributions?.[key] ?? 0) - (existing?.contribution_offsets?.[key] ?? 0)
-            ) + cardForm.contribution_offsets[key]
-          return totals
-        },
-        {
-          corp_pap:
-            cards.value.find((card) => card.id === editingCardId.value)?.contributions?.corp_pap ??
-            0,
-          fleets: 0,
-          welfare: 0,
-          srp: 0,
-          recruitment: 0,
-          mentoring: 0
-        }
-      ),
-      contributions_updated_at: cards.value.find((card) => card.id === editingCardId.value)
-        ?.contributions_updated_at,
-      sort_order: editingCardId.value ? 0 : visibleCards.length + 1,
-      created_at: '',
-      updated_at: ''
-    } as Api.FuxiHall.Card
+    const editingCardId = previewCard.id > 0 ? previewCard.id : null
 
     if (!previewCard.visible) {
-      return editingCardId.value
-        ? visibleCards.filter((card) => card.id !== editingCardId.value)
-        : visibleCards
+      return editingCardId ? visibleCards.filter((card) => card.id !== editingCardId) : visibleCards
     }
 
-    if (!editingCardId.value) {
+    if (!editingCardId) {
       return [...visibleCards, previewCard]
     }
 
-    const nextCards = visibleCards.filter((card) => card.id !== editingCardId.value)
-    const existingIndex = cards.value.findIndex((card) => card.id === editingCardId.value)
+    const nextCards = visibleCards.filter((card) => card.id !== editingCardId)
+    const existingIndex = cards.value.findIndex((card) => card.id === editingCardId)
     if (existingIndex < 0) {
       return [...nextCards, previewCard]
     }
@@ -545,102 +352,25 @@
     }
   }
 
-  function resetCardForm() {
-    cardForm.page_key = currentPageKey.value
-    cardForm.floor_key = pageForm.floors.at(-1)?.key ?? 'first'
-    cardForm.is_current_management = true
-    cardForm.nickname = ''
-    cardForm.main_character_name = ''
-    cardForm.title_tags = []
-    cardForm.description_html = ''
-    cardForm.accent_color = '#3b82f6'
-    cardForm.avatar_shape = 'circle'
-    cardForm.font_scale = 14
-    cardForm.visible = true
-    cardForm.contribution_offsets = { fleets: 0, welfare: 0, srp: 0, recruitment: 0, mentoring: 0 }
-    titleTagInput.value = ''
-  }
-
   function openCreateCard() {
-    editingCardId.value = null
-    resetCardForm()
-    cardDialogOpen.value = true
+    cardEditor.value?.openCreate(pageForm.floors.at(-1)?.key ?? 'first')
   }
 
   function openEditCard(card: Api.FuxiHall.Card) {
-    editingCardId.value = card.id
-    cardForm.page_key = card.page_key
-    cardForm.floor_key = card.floor_key
-    cardForm.is_current_management = card.is_current_management
-    cardForm.nickname = card.nickname
-    cardForm.main_character_name = card.main_character_name
-    cardForm.title_tags = [...card.title_tags]
-    cardForm.description_html = card.description_html
-    cardForm.accent_color = card.accent_color
-    cardForm.avatar_shape = card.avatar_shape
-    cardForm.font_scale = card.font_scale
-    cardForm.visible = card.visible
-    cardForm.contribution_offsets = {
-      fleets: 0,
-      welfare: 0,
-      srp: 0,
-      recruitment: 0,
-      mentoring: 0,
-      ...card.contribution_offsets
-    }
-    titleTagInput.value = ''
-    cardDialogOpen.value = true
+    cardEditor.value?.openEdit(card)
   }
 
-  async function submitCard() {
-    if (
-      !cardForm.nickname.trim() ||
-      !cardForm.main_character_name.trim() ||
-      (cardForm.is_current_management && cardForm.title_tags.length === 0)
-    ) {
-      ElMessage.warning(t('fuxiHall.manage.requiredFields'))
-      return
-    }
-
-    const payload: HallCardCreate = {
-      page_key: currentPageKey.value,
-      nickname: cardForm.nickname.trim(),
-      main_character_name: cardForm.main_character_name.trim(),
-      title_tags: [...cardForm.title_tags],
-      description_html: cardForm.description_html || '',
-      accent_color: cardForm.accent_color,
-      avatar_shape: cardForm.avatar_shape,
-      font_scale: cardForm.font_scale,
-      floor_key: cardForm.floor_key,
-      is_current_management: cardForm.is_current_management,
-      contribution_offsets: { ...cardForm.contribution_offsets },
-      visible: cardForm.visible
-    }
-
-    savingCard.value = true
+  async function reloadCards() {
     try {
-      if (editingCardId.value) {
-        const updatePayload: HallCardUpdate = { ...payload }
-        await unwrapContract(
-          updateHallCard(editingCardId.value, updatePayload, { showErrorMessage: false })
-        )
-      } else {
-        await unwrapContract(createCard(payload, { showErrorMessage: false }))
-      }
       await loadCards()
-      cardFormSnapshot = ''
-      cardDialogOpen.value = false
-      ElMessage.success(t('fuxiHall.manage.saveSuccess'))
     } catch (error) {
       ElMessage.error(
         error instanceof Error
           ? error.message.startsWith('fuxiHall.')
             ? t(error.message)
             : error.message
-          : t('fuxiHall.manage.saveFailed')
+          : t('fuxiHall.manage.loadFailed')
       )
-    } finally {
-      savingCard.value = false
     }
   }
 
@@ -737,45 +467,6 @@
     ;[floors[index], floors[index + delta]] = [floors[index + delta], floors[index]]
   }
 
-  // Snapshot after the dialog has opened: the rich-text editor normalizes its HTML on creation,
-  // so an earlier snapshot would make every untouched card look modified.
-  let cardFormSnapshot = ''
-  const serializeCardForm = () => JSON.stringify([cardForm, titleTagInput.value])
-  function snapshotCardForm() {
-    cardFormSnapshot = serializeCardForm()
-  }
-  async function requestCloseCard(done: () => void = () => (cardDialogOpen.value = false)) {
-    if (savingCard.value) return
-    if (cardFormSnapshot && serializeCardForm() !== cardFormSnapshot) {
-      try {
-        await ElMessageBox.confirm(t('fuxiHall.manage.discardConfirm'), t('common.tips'), {
-          type: 'warning',
-          confirmButtonText: t('common.confirm'),
-          cancelButtonText: t('common.cancel')
-        })
-      } catch {
-        return
-      }
-    }
-    cardFormSnapshot = ''
-    done()
-  }
-
-  function addTitleTag() {
-    const nextTag = titleTagInput.value.trim()
-    if (!nextTag) {
-      return
-    }
-    if (!cardForm.title_tags.includes(nextTag)) {
-      cardForm.title_tags.push(nextTag)
-    }
-    titleTagInput.value = ''
-  }
-
-  function removeTitleTag(tag: string) {
-    cardForm.title_tags = cardForm.title_tags.filter((item) => item !== tag)
-  }
-
   function getTagStyle(accentColor: string) {
     return {
       color: accentColor,
@@ -786,19 +477,6 @@
 </script>
 
 <style scoped>
-  .hall-offsets {
-    grid-column: 1 / -1;
-  }
-  .hall-offsets > p {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    margin: 8px 0 12px;
-  }
-  .hall-offsets > div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
   .hall-floors {
     margin-bottom: 20px;
   }
@@ -856,22 +534,6 @@
     gap: 4px;
   }
 
-  .fuxi-hall-manage__title-tags--editor {
-    margin-top: 8px;
-  }
-
-  .fuxi-hall-manage__dialog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 0 16px;
-  }
-
-  .fuxi-hall-manage__tag-editor {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
   .fuxi-hall-manage__stats {
     display: flex;
     flex-direction: column;
@@ -915,26 +577,5 @@
     .fuxi-hall-manage {
       padding: 14px;
     }
-
-    .fuxi-hall-manage__tag-editor {
-      flex-direction: column;
-      align-items: stretch;
-    }
-  }
-</style>
-
-<style>
-  /* The dialog is teleported to <body>, so this block is unscoped. It keeps the whole dialog
-     within one screen and scrolls only the form, leaving the save button always visible. */
-  .fuxi-hall-card-dialog {
-    display: flex;
-    flex-direction: column;
-    max-height: 92vh;
-    margin-bottom: 0;
-  }
-  .fuxi-hall-card-dialog .el-dialog__body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
   }
 </style>

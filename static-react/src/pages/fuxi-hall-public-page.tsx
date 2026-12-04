@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getHall, updateHallOwnCard } from '@/api/generated/client'
+import { getHall, listHallCards } from '@/api/generated/client'
+import type { HallPageKey } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
 import { FuxiHallMemberCard } from '@/components/fuxi-hall-member-card'
 import { FuxiHallBanner } from '@/components/fuxi-hall-banner'
-import { RichTextEditor } from '@/components/rich-text-editor'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { useRole } from '@/hooks/use-permission'
 import { useI18n } from '@/i18n'
-import { ShopDialog } from './shop-page-utils'
+import { FuxiHallCardEditor, type FuxiHallCardEditorMode } from './fuxi-hall-card-editor'
+import { cardToForm, emptyCardForm, type FuxiHallCardForm } from './fuxi-hall-manage-helpers'
 import type { FuxiHallCard, FuxiHallPublicPageResponse } from '@/types/api/fuxi-hall'
+
+const pageKey: HallPageKey = 'hall-of-fame'
 
 export function FuxiHallPublicPage() {
   const { t } = useI18n()
+  // Server-side admin routes enforce this; the role check only decides which editor to offer.
+  const canManage = useRole(['super_admin', 'admin'])
   const [data, setData] = useState<FuxiHallPublicPageResponse | null>(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<FuxiHallCard | null>(null)
-  const [nickname, setNickname] = useState('')
-  const [description, setDescription] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [editError, setEditError] = useState('')
+  const [editorMode, setEditorMode] = useState<FuxiHallCardEditorMode | null>(null)
+  const [form, setForm] = useState<FuxiHallCardForm>(emptyCardForm)
+  const [opening, setOpening] = useState(false)
   const message = useCallback(
     (caught: unknown) => {
       const value = caught instanceof Error ? caught.message : 'fuxiHall.errors.load'
@@ -40,41 +43,24 @@ export function FuxiHallPublicPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [load])
-  const edit = (card: FuxiHallCard) => {
-    setEditing(card)
-    setNickname(card.nickname)
-    setDescription(card.description_html)
-    setEditError('')
+  const openEditor = (mode: FuxiHallCardEditorMode, card: FuxiHallCard) => {
+    setForm(cardToForm(card))
+    setEditorMode(mode)
   }
-  const save = async () => {
-    if (!editing || saving) return
-    setSaving(true)
-    setEditError('')
+  // The public payload omits contribution offsets, so the admin editor loads the management
+  // copy of the card; saving the public copy would reset its offsets to zero.
+  const editAsAdmin = async (card: FuxiHallCard) => {
+    setOpening(true)
+    setError('')
     try {
-      const card = await unwrapContract(
-        updateHallOwnCard(editing.id, {
-          nickname,
-          description_html: description,
-        }),
-        'fuxiHall.errors.save'
-      )
-      setData((previous) =>
-        previous
-          ? {
-              ...previous,
-              cards: previous.cards.map((row) =>
-                row.id === card.id
-                  ? { ...row, nickname: card.nickname, description_html: card.description_html }
-                  : row
-              ),
-            }
-          : previous
-      )
-      setEditing(null)
+      const cards = await unwrapContract(listHallCards(pageKey), 'fuxiHall.errors.load')
+      const full = cards.find((item) => item.id === card.id)
+      if (!full) throw new Error('fuxiHall.errors.cardNotFound')
+      openEditor('admin', full)
     } catch (caught) {
-      setEditError(message(caught))
+      setError(message(caught))
     } finally {
-      setSaving(false)
+      setOpening(false)
     }
   }
   return (
@@ -141,15 +127,27 @@ export function FuxiHallPublicPage() {
                   key={card.id}
                   card={card}
                   action={
-                    card.can_edit && (
+                    canManage ? (
                       <Button
                         variant="outline"
                         size="sm"
                         className="w-full"
-                        onClick={() => edit(card)}
+                        isDisabled={opening}
+                        onClick={() => void editAsAdmin(card)}
                       >
-                        {t('fuxiHall.fame.editMine')}
+                        {t('common.edit')}
                       </Button>
+                    ) : (
+                      card.can_edit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => openEditor('self', card)}
+                        >
+                          {t('fuxiHall.fame.editMine')}
+                        </Button>
+                      )
                     )
                   }
                 />
@@ -158,55 +156,19 @@ export function FuxiHallPublicPage() {
           </section>
         )
       })}
-      {editing && (
-        <ShopDialog
-          open
-          title={t('fuxiHall.fame.editMine')}
-          onClose={() => {
-            if (!saving) setEditing(null)
+      {editorMode && data && (
+        <FuxiHallCardEditor
+          mode={editorMode}
+          pageKey={pageKey}
+          floors={data.page.floors}
+          form={form}
+          onFormChange={setForm}
+          onClose={() => setEditorMode(null)}
+          onSaved={async () => {
+            setEditorMode(null)
+            await load()
           }}
-          closeLabel={t('common.cancel')}
-        >
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <label className="block space-y-2">
-              <span>{t('fuxiHall.manage.nickname')}</span>
-              <Input
-                maxLength={256}
-                required
-                value={nickname}
-                disabled={saving}
-                onChange={(event) => setNickname(event.target.value)}
-              />
-            </label>
-            <div className="space-y-2">
-              <p>{t('fuxiHall.manage.cardDescription')}</p>
-              <RichTextEditor
-                ariaLabel={t('fuxiHall.manage.cardDescription')}
-                value={description}
-                onChange={setDescription}
-              />
-            </div>
-            {editError && (
-              <p role="alert" className="text-destructive">
-                {editError}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" isDisabled={saving} onClick={() => setEditing(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" isDisabled={saving || !nickname.trim()}>
-                {t('common.save')}
-              </Button>
-            </div>
-          </form>
-        </ShopDialog>
+        />
       )}
     </section>
   )
