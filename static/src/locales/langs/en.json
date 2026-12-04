@@ -828,6 +828,7 @@
       "occupiedFloor": "Move all cards out of this floor before removing it",
       "capacity": "Visible cards exceed the floor capacity",
       "titleRequired": "Current management must have at least one title",
+      "titleTags": "Up to 12 titles, each at most 32 characters",
       "profile": "Nickname is required (up to 256 characters); bio must not exceed 64000 bytes",
       "denied": "You can only edit a card for a main character currently bound to your account"
     }

@@ -45,12 +45,17 @@
               size="small"
               :loading="opening === card.id"
               :disabled="opening !== null"
-              @click="void editAsAdmin(card)"
+              @click="void openEditor('admin', card)"
               >{{ t('common.edit') }}</ElButton
             >
-            <ElButton v-else size="small" @click="editMine(card)">{{
-              t('fuxiHall.fame.editMine')
-            }}</ElButton>
+            <ElButton
+              v-else
+              size="small"
+              :loading="opening === card.id"
+              :disabled="opening !== null"
+              @click="void openEditor('self', card)"
+              >{{ t('fuxiHall.fame.editMine') }}</ElButton
+            >
           </template>
         </FuxiHallMemberCard>
       </div>
@@ -118,22 +123,29 @@
       loading.value = false
     }
   }
-  function editMine(card: Api.FuxiHall.Card) {
-    editorMode.value = 'self'
-    cardEditor.value?.openEdit(card)
-  }
-  // The public payload omits contribution offsets, so the admin editor loads the management
-  // copy of the card; saving the public copy would reset its offsets to zero.
-  async function editAsAdmin(card: Api.FuxiHall.Card) {
+  // Both editors start from a fresh copy of the card. The self editor rewrites every presentation
+  // field, so a copy loaded long ago would undo an admin's later title or colour change. The
+  // public payload omits contribution offsets, so the admin editor loads the management copy;
+  // saving the public copy would reset its offsets to zero.
+  async function openEditor(mode: 'admin' | 'self', card: Api.FuxiHall.Card) {
     opening.value = card.id
     try {
-      const manageCards = await unwrapContract(
-        listHallCards('hall-of-fame', { showErrorMessage: false })
-      )
-      const full = manageCards.find((item) => item.id === card.id)
-      if (!full) throw new Error('fuxiHall.errors.cardNotFound')
-      editorMode.value = 'admin'
-      cardEditor.value?.openEdit(full)
+      let fresh: Api.FuxiHall.Card | undefined
+      if (mode === 'admin') {
+        const manageCards = await unwrapContract(
+          listHallCards('hall-of-fame', { showErrorMessage: false })
+        )
+        fresh = manageCards.find((item) => item.id === card.id)
+      } else {
+        const result = await unwrapContract(getHall({ showErrorMessage: false }))
+        page.value = result.page
+        cards.value = result.cards
+        fresh = result.cards.find((item) => item.id === card.id)
+        if (fresh && !fresh.can_edit) throw new Error('fuxiHall.errors.denied')
+      }
+      if (!fresh) throw new Error('fuxiHall.errors.cardNotFound')
+      editorMode.value = mode
+      cardEditor.value?.openEdit(fresh)
     } catch (caught) {
       ElMessage.error(message(caught))
     } finally {
