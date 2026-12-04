@@ -63,6 +63,7 @@ export const FLOOR_CAPACITY_MIN = 1
 export const FLOOR_CAPACITY_MAX = 10000
 export const FONT_SCALE_MIN = 12
 export const FONT_SCALE_MAX = 20
+export const TITLE_TAG_MAX = 12
 export const CONTRIBUTION_OFFSET_MIN = 0
 export const CONTRIBUTION_OFFSET_MAX = 1_000_000_000
 
