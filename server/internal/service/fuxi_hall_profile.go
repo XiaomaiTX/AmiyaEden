@@ -299,9 +299,10 @@ func (s *FuxiHallService) UpdateOwnCard(userID, id uint, req *FuxiHallOwnCardReq
 	if err := validateHallProfile(req.Nickname, req.DescriptionHTML); err != nil {
 		return nil, err
 	}
+	// The shared normalizers return Chinese admin messages; members get localized i18n keys.
 	tags, err := normalizeFuxiHallTitleTags(req.TitleTags)
 	if err != nil {
-		return nil, err
+		return nil, NewUserVisibleError("fuxiHall.errors.titleTags")
 	}
 	rawTags, err := json.Marshal(tags)
 	if err != nil {
@@ -309,15 +310,15 @@ func (s *FuxiHallService) UpdateOwnCard(userID, id uint, req *FuxiHallOwnCardReq
 	}
 	accentColor, err := normalizeFuxiHallColor(req.AccentColor, "", "强调色")
 	if err != nil {
-		return nil, err
+		return nil, NewUserVisibleError("fuxiHall.errors.invalid")
 	}
 	avatarShape, err := normalizeFuxiHallEnum(req.AvatarShape, "", fuxiHallAvatarShapes, "头像形状")
 	if err != nil {
-		return nil, err
+		return nil, NewUserVisibleError("fuxiHall.errors.invalid")
 	}
 	fontScale, err := normalizeFuxiHallNumber(&req.FontScale, 0, 12, 20, "字体大小")
 	if err != nil {
-		return nil, err
+		return nil, NewUserVisibleError("fuxiHall.errors.invalid")
 	}
 	var result *model.FuxiHallCard
 	err = s.withHallLock(func(scoped *FuxiHallService, page *model.FuxiHallPage) error {

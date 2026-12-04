@@ -5,6 +5,7 @@ import (
 	"amiya-eden/internal/model"
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -120,14 +121,23 @@ func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 	if len(saved.TitleTags) != 1 || saved.TitleTags[0] != "Commander" || saved.AccentColor != "#ff0000" || saved.AvatarShape != "square" || saved.FontScale != 16 {
 		t.Fatalf("self edit should update presentation fields, got: %+v", saved)
 	}
-	for name, invalid := range map[string]FuxiHallOwnCardRequest{
-		"management without title": {Nickname: "After", AccentColor: "#ff0000", AvatarShape: "square", FontScale: 16},
-		"font scale":               {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "square", FontScale: 21},
-		"accent color":             {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "red", AvatarShape: "square", FontScale: 16},
-		"avatar shape":             {Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "hexagon", FontScale: 16},
+	tooManyTags := make([]string, 13)
+	for i := range tooManyTags {
+		tooManyTags[i] = fmt.Sprintf("Title %d", i)
+	}
+	// Members see these messages, so they must be i18n keys rather than the admin path's Chinese text.
+	for name, tc := range map[string]struct {
+		req  FuxiHallOwnCardRequest
+		want string
+	}{
+		"management without title": {FuxiHallOwnCardRequest{Nickname: "After", AccentColor: "#ff0000", AvatarShape: "square", FontScale: 16}, "fuxiHall.errors.titleRequired"},
+		"too many titles":          {FuxiHallOwnCardRequest{Nickname: "After", TitleTags: tooManyTags, AccentColor: "#ff0000", AvatarShape: "square", FontScale: 16}, "fuxiHall.errors.titleTags"},
+		"font scale":               {FuxiHallOwnCardRequest{Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "square", FontScale: 21}, "fuxiHall.errors.invalid"},
+		"accent color":             {FuxiHallOwnCardRequest{Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "red", AvatarShape: "square", FontScale: 16}, "fuxiHall.errors.invalid"},
+		"avatar shape":             {FuxiHallOwnCardRequest{Nickname: "After", TitleTags: []string{"Commander"}, AccentColor: "#ff0000", AvatarShape: "hexagon", FontScale: 16}, "fuxiHall.errors.invalid"},
 	} {
-		if _, err := svc.UpdateOwnCard(42, card.ID, &invalid); err == nil {
-			t.Fatalf("%s: invalid self edit accepted", name)
+		if _, err := svc.UpdateOwnCard(42, card.ID, &tc.req); err == nil || err.Error() != tc.want {
+			t.Fatalf("%s: want %q, got %v", name, tc.want, err)
 		}
 	}
 	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Update("user_id", 43).Error; err != nil {

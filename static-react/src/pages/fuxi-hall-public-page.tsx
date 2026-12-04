@@ -5,6 +5,7 @@ import { unwrapContract } from '@/api/response'
 import { FuxiHallMemberCard } from '@/components/fuxi-hall-member-card'
 import { FuxiHallBanner } from '@/components/fuxi-hall-banner'
 import { Button } from '@/components/ui/button'
+import { notifyError } from '@/feedback/service'
 import { useRole } from '@/hooks/use-permission'
 import { useI18n } from '@/i18n'
 import { FuxiHallCardEditor, type FuxiHallCardEditorMode } from './fuxi-hall-card-editor'
@@ -43,22 +44,29 @@ export function FuxiHallPublicPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [load])
-  const openEditor = (mode: FuxiHallCardEditorMode, card: FuxiHallCard) => {
-    setForm(cardToForm(card))
-    setEditorMode(mode)
-  }
-  // The public payload omits contribution offsets, so the admin editor loads the management
-  // copy of the card; saving the public copy would reset its offsets to zero.
-  const editAsAdmin = async (card: FuxiHallCard) => {
+  // Both editors start from a fresh copy of the card. The self editor rewrites every presentation
+  // field, so a copy loaded long ago would undo an admin's later title or colour change. The
+  // public payload omits contribution offsets, so the admin editor loads the management copy;
+  // saving the public copy would reset its offsets to zero.
+  const openEditor = async (mode: FuxiHallCardEditorMode, card: FuxiHallCard) => {
     setOpening(true)
-    setError('')
     try {
-      const cards = await unwrapContract(listHallCards(pageKey), 'fuxiHall.errors.load')
-      const full = cards.find((item) => item.id === card.id)
-      if (!full) throw new Error('fuxiHall.errors.cardNotFound')
-      openEditor('admin', full)
+      let fresh: FuxiHallCard | undefined
+      if (mode === 'admin') {
+        const cards = await unwrapContract(listHallCards(pageKey), 'fuxiHall.errors.load')
+        fresh = cards.find((item) => item.id === card.id)
+      } else {
+        const hall = await unwrapContract(getHall(), 'fuxiHall.errors.load')
+        setData(hall)
+        fresh = hall.cards.find((item) => item.id === card.id)
+        if (fresh && !fresh.can_edit) throw new Error('fuxiHall.errors.denied')
+      }
+      if (!fresh) throw new Error('fuxiHall.errors.cardNotFound')
+      setForm(cardToForm(fresh))
+      setEditorMode(mode)
     } catch (caught) {
-      setError(message(caught))
+      // A toast keeps the page-load banner, whose Retry reloads the hall, for load failures only.
+      notifyError(message(caught))
     } finally {
       setOpening(false)
     }
@@ -133,7 +141,7 @@ export function FuxiHallPublicPage() {
                         size="sm"
                         className="w-full"
                         isDisabled={opening}
-                        onClick={() => void editAsAdmin(card)}
+                        onClick={() => void openEditor('admin', card)}
                       >
                         {t('common.edit')}
                       </Button>
@@ -143,7 +151,8 @@ export function FuxiHallPublicPage() {
                           variant="outline"
                           size="sm"
                           className="w-full"
-                          onClick={() => openEditor('self', card)}
+                          isDisabled={opening}
+                          onClick={() => void openEditor('self', card)}
                         >
                           {t('fuxiHall.fame.editMine')}
                         </Button>

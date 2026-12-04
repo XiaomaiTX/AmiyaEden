@@ -76,7 +76,12 @@
           <ElColorPicker v-model="form.accent_color" :show-alpha="false" />
         </ElFormItem>
         <ElFormItem :label="t('fuxiHall.manage.fontScale')">
-          <ElInputNumber v-model="form.font_scale" :min="12" :max="20" />
+          <ElInputNumber
+            v-model="form.font_scale"
+            :min="FONT_SCALE_MIN"
+            :max="FONT_SCALE_MAX"
+            :precision="0"
+          />
         </ElFormItem>
         <template v-if="admin">
           <ElFormItem :label="t('fuxiHall.manage.visible')">
@@ -139,6 +144,9 @@
   const { t } = useI18n()
 
   const contributionKeys = ['fleets', 'welfare', 'srp', 'recruitment', 'mentoring'] as const
+  const FONT_SCALE_MIN = 12
+  const FONT_SCALE_MAX = 20
+  const TITLE_TAG_MAX = 12
   const admin = computed(() => props.mode === 'admin')
   const saving = ref(false)
   const source = ref<Api.FuxiHall.Card | null>(null)
@@ -322,6 +330,17 @@
       )
       return
     }
+    // ElInputNumber yields null when cleared; the server would reject or ignore it.
+    const fontScale = form.font_scale as number | null
+    if (
+      fontScale === null ||
+      !Number.isInteger(fontScale) ||
+      fontScale < FONT_SCALE_MIN ||
+      fontScale > FONT_SCALE_MAX
+    ) {
+      ElMessage.warning(t('fuxiHall.errors.invalid'))
+      return
+    }
     saving.value = true
     try {
       await save()
@@ -362,7 +381,13 @@
 
   function addTitleTag() {
     const nextTag = titleTagInput.value.trim()
-    if (nextTag && !form.title_tags.includes(nextTag)) form.title_tags.push(nextTag)
+    if (nextTag && !form.title_tags.includes(nextTag)) {
+      if (form.title_tags.length >= TITLE_TAG_MAX) {
+        ElMessage.warning(t('fuxiHall.errors.titleTags'))
+        return
+      }
+      form.title_tags.push(nextTag)
+    }
     titleTagInput.value = ''
   }
   function removeTitleTag(tag: string) {

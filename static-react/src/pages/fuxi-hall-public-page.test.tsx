@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useFeedbackStore } from '@/feedback/store'
 import { FuxiHallPublicPage } from '@/pages/fuxi-hall-public-page'
 import { I18nProvider } from '@/i18n'
 import { useSessionStore } from '@/stores'
@@ -75,6 +76,7 @@ const hall = (cards: HallCard[]) => ({
 })
 beforeEach(() => {
   vi.clearAllMocks()
+  useFeedbackStore.setState({ toasts: [] })
   useSessionStore.getState().setSessionSnapshot({ roles: ['user'] })
   vi.mocked(getHall).mockResolvedValue(
     hall([
@@ -142,7 +144,7 @@ test('self edit submits owner presentation fields and retains draft on failure',
     </I18nProvider>
   )
   await user.click(await screen.findByRole('button', { name: '编辑我的卡片' }))
-  const dialog = screen.getByRole('dialog')
+  const dialog = await screen.findByRole('dialog')
   await user.clear(within(dialog).getByLabelText('昵称'))
   await user.type(within(dialog).getByLabelText('昵称'), 'New name')
   await user.clear(within(dialog).getByRole('textbox', { name: '成员简介（富文本）' }))
@@ -170,6 +172,37 @@ test('self edit submits owner presentation fields and retains draft on failure',
   expect(await screen.findByText('New name')).toBeInTheDocument()
 })
 
+test('self edit reloads the card so it keeps titles an admin added after the page loaded', async () => {
+  const user = userEvent.setup()
+  render(
+    <I18nProvider>
+      <FuxiHallPublicPage />
+    </I18nProvider>
+  )
+  const edit = await screen.findByRole('button', { name: '编辑我的卡片' })
+  vi.mocked(getHall).mockResolvedValueOnce(hall([{ ...card, title_tags: ['Director', 'FC'] }]))
+  await user.click(edit)
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByRole('button', { name: 'FC ×' })).toBeInTheDocument()
+  expect(getHall).toHaveBeenCalledTimes(2)
+})
+
+test('owner cannot add more than 12 titles', async () => {
+  const user = userEvent.setup()
+  const titles = Array.from({ length: 12 }, (_, index) => `T${index}`)
+  vi.mocked(getHall).mockResolvedValue(hall([{ ...card, title_tags: titles }]))
+  render(
+    <I18nProvider>
+      <FuxiHallPublicPage />
+    </I18nProvider>
+  )
+  await user.click(await screen.findByRole('button', { name: '编辑我的卡片' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: '头衔' }), 'Extra{Enter}')
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('头衔最多 12 个')
+  expect(within(dialog).queryByRole('button', { name: 'Extra ×' })).not.toBeInTheDocument()
+})
+
 test('current management owner cannot remove the last title', async () => {
   const user = userEvent.setup()
   render(
@@ -178,7 +211,7 @@ test('current management owner cannot remove the last title', async () => {
     </I18nProvider>
   )
   await user.click(await screen.findByRole('button', { name: '编辑我的卡片' }))
-  const dialog = screen.getByRole('dialog')
+  const dialog = await screen.findByRole('dialog')
   await user.click(within(dialog).getByRole('button', { name: 'Director ×' }))
   await user.click(within(dialog).getByRole('button', { name: '保存' }))
   expect(within(dialog).getByRole('alert')).toHaveTextContent('在职管理至少需要一个头衔')
@@ -193,7 +226,7 @@ test('owner cancels the inline popup without saving or editing admin-only fields
     </I18nProvider>
   )
   await user.click(await screen.findByRole('button', { name: '编辑我的卡片' }))
-  const dialog = screen.getByRole('dialog')
+  const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByLabelText('强调色')).toHaveValue('#3b82f6')
   expect(within(dialog).getByLabelText('字体大小')).toHaveValue(14)
   expect(within(dialog).queryByLabelText('主角色名称')).not.toBeInTheDocument()
@@ -246,6 +279,8 @@ test('admins open the full editor on every card with the management copy', async
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByLabelText('主角色名称')).toHaveValue('Main')
   expect(within(dialog).getByLabelText('带队')).toHaveValue(3)
+  await user.type(within(dialog).getByLabelText('昵称'), '{Enter}')
+  expect(updateHallCard).not.toHaveBeenCalled()
   await user.click(within(dialog).getByRole('button', { name: '保存' }))
   await waitFor(() =>
     expect(updateHallCard).toHaveBeenCalledWith(
@@ -259,4 +294,24 @@ test('admins open the full editor on every card with the management copy', async
   )
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(updateHallOwnCard).not.toHaveBeenCalled()
+})
+
+test('admin edit load failure shows a toast instead of the page-load banner', async () => {
+  const user = userEvent.setup()
+  useSessionStore.getState().setSessionSnapshot({ roles: ['admin'] })
+  vi.mocked(listHallCards).mockResolvedValue({ code: 200, msg: 'ok', data: [] })
+  render(
+    <I18nProvider>
+      <FuxiHallPublicPage />
+    </I18nProvider>
+  )
+  const [edit] = await screen.findAllByRole('button', { name: '编辑' })
+  await user.click(edit)
+  await waitFor(() =>
+    expect(useFeedbackStore.getState().toasts).toEqual([
+      expect.objectContaining({ type: 'error', message: '卡片不存在，请刷新列表。' }),
+    ])
+  )
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

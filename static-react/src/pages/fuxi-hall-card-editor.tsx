@@ -21,6 +21,7 @@ import {
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
   parseIntegerInput,
+  TITLE_TAG_MAX,
   validateBoundedInteger,
   validateContributionOffsets,
   type FuxiHallCardForm,
@@ -57,7 +58,10 @@ export function FuxiHallCardEditor({
     onFormChange((current) => ({ ...current, ...patch }))
   const addTag = () => {
     const next = tag.trim()
-    if (next && !form.title_tags.includes(next)) update({ title_tags: [...form.title_tags, next] })
+    if (next && !form.title_tags.includes(next)) {
+      if (form.title_tags.length >= TITLE_TAG_MAX) return setError(t('fuxiHall.errors.titleTags'))
+      update({ title_tags: [...form.title_tags, next] })
+    }
     setTag('')
   }
   const submit = async () => {
@@ -139,6 +143,11 @@ export function FuxiHallCardEditor({
         onSubmit={(event) => {
           event.preventDefault()
           void submit()
+        }}
+        // Admins fill many fields in turn, so Enter in a field must not save a half-finished card.
+        onKeyDown={(event) => {
+          if (admin && event.key === 'Enter' && event.target instanceof HTMLInputElement)
+            event.preventDefault()
         }}
       >
         <div className="grid gap-4 md:grid-cols-2">
