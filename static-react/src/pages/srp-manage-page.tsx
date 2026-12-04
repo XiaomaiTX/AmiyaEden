@@ -6,7 +6,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   listSrpApplications,
   listSrpBatchPayoutSummary,
@@ -41,8 +41,11 @@ export function SrpManagePage() {
   const [items, setItems] = useState<Application[]>([])
   const [summary, setSummary] = useState<BatchPayoutSummary[]>([])
   const [actionId, setActionId] = useState<number | null>(null)
+  const latestLoad = useRef(0)
 
   const loadData = useCallback(async () => {
+    // Switching tabs starts a new load; a slower earlier response must not replace it.
+    const load = ++latestLoad.current
     setLoading(true)
     setError(null)
     try {
@@ -51,7 +54,8 @@ export function SrpManagePage() {
           listSrpApplications({
             current: 1,
             size: 200,
-            review_status: activeTab === 'pending' ? 'submitted' : filter.status || undefined,
+            tab: activeTab,
+            review_status: filter.status || undefined,
             keyword: filter.keyword.trim() || undefined,
           }),
           'fetch srp application list failed'
@@ -60,14 +64,16 @@ export function SrpManagePage() {
           (data) => data ?? []
         ),
       ])
+      if (load !== latestLoad.current) return
       setItems(applications.list ?? [])
       setSummary(batchSummary ?? [])
     } catch (caughtError) {
+      if (load !== latestLoad.current) return
       setError(getErrorMessage(caughtError, t('srpManage.loadFailed')))
       setItems([])
       setSummary([])
     } finally {
-      setLoading(false)
+      if (load === latestLoad.current) setLoading(false)
     }
   }, [activeTab, filter.keyword, filter.status, t])
 
@@ -77,13 +83,6 @@ export function SrpManagePage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [loadData])
-
-  const filteredItems = useMemo(() => {
-    if (activeTab === 'pending') {
-      return items.filter((item) => item.review_status === 'submitted')
-    }
-    return items.filter((item) => item.review_status !== 'submitted')
-  }, [activeTab, items])
 
   const approve = async (item: Application) => {
     setActionId(item.id)
@@ -127,6 +126,7 @@ export function SrpManagePage() {
       await unwrapContract(
         payoutSrpApplication(item.id, {
           final_amount: item.final_amount || item.recommended_amount,
+          mode: 'fuxi_coin',
         }),
         'payout srp application failed'
       )
@@ -257,7 +257,7 @@ export function SrpManagePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredItems.map((item) => (
+              {items.map((item) => (
                 <TableRow key={item.id} className="border-b">
                   <TableCell className="px-3 py-2">{item.killmail_id}</TableCell>
                   <TableCell className="px-3 py-2">
@@ -270,7 +270,7 @@ export function SrpManagePage() {
                     {item.final_amount || item.recommended_amount}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    {activeTab === 'pending' ? (
+                    {item.review_status === 'submitted' ? (
                       <div className="flex flex-wrap gap-2">
                         <Button
                           type="button"
@@ -290,7 +290,7 @@ export function SrpManagePage() {
                           {t('srpManage.rejectBtn')}
                         </Button>
                       </div>
-                    ) : (
+                    ) : item.review_status === 'approved' && item.payout_status === 'notpaid' ? (
                       <div className="flex flex-wrap gap-2">
                         <Button
                           type="button"
@@ -311,11 +311,11 @@ export function SrpManagePage() {
                           {t('srpManage.batchByUserBtn')}
                         </Button>
                       </div>
-                    )}
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}
-              {!loading && filteredItems.length === 0 ? (
+              {!loading && items.length === 0 ? (
                 <TableRow>
                   <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
                     {t('srpManage.empty')}
