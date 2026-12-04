@@ -238,6 +238,8 @@ const zhCN = {
     reasonHint: '拒绝申请时必须填写原因',
     confirmInvited: '确认本单全部人物都已在游戏内邀请？',
     confirmReject: '确认驳回此申请？',
+    submitConfirmHint: '请先在游戏内向目标军团提交入团申请，再提交本申请。',
+    submitConfirm: '确认你已经在游戏内向 {corporation} 提交入团申请？',
     manual: '请先在游戏内完成本单全部人物邀请，再点击“已邀请”登记。',
     reviewEvidence:
       '请核对登录器截图与联盟 SeAT 截图中的人物数量，并确认人物逐一对应。若有缺漏，请联系申请人补全绑定；缺漏较多或申请人不愿补全时，可拒绝申请。',

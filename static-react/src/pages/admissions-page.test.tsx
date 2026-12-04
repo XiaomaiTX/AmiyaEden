@@ -58,7 +58,7 @@ function context(member = false): AdmissionContext {
     reviewable_corporation_ids: [],
     targets: [
       { corporation_id: 98185110, name: 'Fuxi Legion' },
-      { corporation_id: 98824507, name: 'FMA' },
+      { corporation_id: 98824507, name: 'Fuxi Military Academy' },
     ],
     characters: [
       { character_id: 101, character_name: 'Pilot A', corporation_id: 1001 },
@@ -152,8 +152,20 @@ beforeEach(() => {
   mocks.evidence.mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }))
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:admissions-test')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 afterEach(() => vi.restoreAllMocks())
+
+test('new submission requires confirming the in-game application first', () => {
+  const confirm = vi.mocked(window.confirm).mockReturnValue(false)
+  open('/admissions/new')
+  fireEvent.click(screen.getAllByRole('checkbox')[0])
+  fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+  expect(confirm).toHaveBeenCalledWith(
+    '请先在游戏内向目标军团提交入团申请，再提交本申请。\n\n确认你已经在游戏内向 Fuxi Military Academy 提交入团申请？'
+  )
+  expect(mocks.save).not.toHaveBeenCalled()
+})
 
 test('unknown eligibility never opens a creation form or duplicates sidebar navigation', () => {
   mocks.context = null

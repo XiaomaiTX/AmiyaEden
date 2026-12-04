@@ -162,8 +162,18 @@ function AdmissionForm({
       setBusy(false)
     }
   }
+  const targetName =
+    context.targets.find((item) => item.corporation_id === target)?.name ?? String(target)
   const submit = async (resubmit: boolean) => {
     if (busy) return
+    // 首次提交与补正重提前确认申请人已在游戏内提交入团申请；修改待处理申请不再询问。
+    if (
+      (!application || resubmit) &&
+      !window.confirm(
+        `${t('admissions.submitConfirmHint')}\n\n${t('admissions.submitConfirm', { corporation: targetName })}`
+      )
+    )
+      return
     setBusy(true)
     setError('')
     try {

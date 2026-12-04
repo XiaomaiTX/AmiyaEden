@@ -45,7 +45,7 @@ type AdmissionContext struct {
 }
 
 func admissionTargets() []AdmissionTarget {
-	return []AdmissionTarget{{CorporationID: model.SystemCorporationID, Name: "Fuxi Legion"}, {CorporationID: model.AdmissionFMACorporationID, Name: "FMA"}}
+	return []AdmissionTarget{{CorporationID: model.SystemCorporationID, Name: "Fuxi Legion"}, {CorporationID: model.AdmissionFMACorporationID, Name: "Fuxi Military Academy"}}
 }
 
 func (s *AdmissionService) Context(userID uint) (*AdmissionContext, error) {

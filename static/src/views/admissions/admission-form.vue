@@ -122,8 +122,9 @@
   </form>
 </template>
 <script setup lang="ts">
-  import { ref, computed } from 'vue'
+  import { ref, computed, h } from 'vue'
   import { useI18n } from 'vue-i18n'
+  import { ElMessageBox } from 'element-plus'
   import { saveAdmission } from '@/api/admissions'
   import { canAccessAdmission, compressAdmissionImage } from '@/utils/admissions'
   import { buildEveCharacterPortraitUrl } from '@/utils/eve-image'
@@ -181,8 +182,39 @@
       busy.value = false
     }
   }
+  // 首次提交与补正重提前确认申请人已在游戏内提交入团申请；修改待处理申请不再询问。
+  async function confirmInGameApplication() {
+    try {
+      await ElMessageBox.confirm(
+        h('div', [
+          h('p', t('admissions.submitConfirmHint')),
+          h(
+            'p',
+            h(
+              'strong',
+              t('admissions.submitConfirm', {
+                corporation:
+                  props.context.targets.find((item) => item.corporation_id === target.value)
+                    ?.name ?? String(target.value)
+              })
+            )
+          )
+        ]),
+        t('admissions.submitConfirmTitle'),
+        {
+          type: 'warning',
+          confirmButtonText: t('admissions.submitConfirmOk'),
+          cancelButtonText: t('admissions.submitConfirmCancel')
+        }
+      )
+      return true
+    } catch {
+      return false
+    }
+  }
   async function submit(resubmit: boolean) {
     if (busy.value) return
+    if ((!props.application || resubmit) && !(await confirmInGameApplication())) return
     busy.value = true
     error.value = ''
     try {
