@@ -1,5 +1,5 @@
 import type { FuxiHallCard, FuxiHallContributions } from '@/types/api/fuxi-hall'
-import type { HallFloor as FuxiHallFloor } from '@/api/generated/client'
+import type { HallAvatarShape, HallFloor as FuxiHallFloor } from '@/api/generated/client'
 
 export const CONTRIBUTION_KEYS = [
   'fleets',
@@ -13,6 +13,51 @@ export type ContributionKey = (typeof CONTRIBUTION_KEYS)[number]
 export type NumericInputDraft = number | ''
 export type PageFloorDraft = Omit<FuxiHallFloor, 'capacity'> & { capacity: NumericInputDraft }
 export type ContributionOffsetDrafts = Record<ContributionKey, NumericInputDraft>
+
+export type FuxiHallCardForm = {
+  id: number
+  nickname: string
+  main_character_name: string
+  title_tags: string[]
+  description_html: string
+  accent_color: string
+  avatar_shape: HallAvatarShape
+  font_scale: NumericInputDraft
+  visible: boolean
+  floor_key: string
+  is_current_management: boolean
+  contribution_offsets: ContributionOffsetDrafts
+}
+
+export const emptyCardForm = (): FuxiHallCardForm => ({
+  id: 0,
+  nickname: '',
+  main_character_name: '',
+  title_tags: [],
+  description_html: '',
+  accent_color: '#3b82f6',
+  avatar_shape: 'circle',
+  font_scale: 14,
+  visible: true,
+  floor_key: 'first',
+  is_current_management: true,
+  contribution_offsets: { fleets: 0, welfare: 0, srp: 0, recruitment: 0, mentoring: 0 },
+})
+
+export const cardToForm = (card: FuxiHallCard): FuxiHallCardForm => ({
+  id: card.id,
+  nickname: card.nickname,
+  main_character_name: card.main_character_name,
+  title_tags: [...card.title_tags],
+  description_html: card.description_html,
+  accent_color: card.accent_color,
+  avatar_shape: card.avatar_shape,
+  font_scale: card.font_scale,
+  visible: card.visible,
+  floor_key: card.floor_key,
+  is_current_management: card.is_current_management,
+  contribution_offsets: { ...emptyCardForm().contribution_offsets, ...card.contribution_offsets },
+})
 
 export const FLOOR_CAPACITY_MIN = 1
 export const FLOOR_CAPACITY_MAX = 10000

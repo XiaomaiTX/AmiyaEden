@@ -4017,8 +4017,12 @@ type HallManageCards = []HallManageCard
 
 // HallOwnCardInput defines model for HallOwnCardInput.
 type HallOwnCardInput struct {
-	DescriptionHtml string `json:"description_html"`
-	Nickname        string `json:"nickname"`
+	AccentColor     string          `json:"accent_color"`
+	AvatarShape     HallAvatarShape `json:"avatar_shape"`
+	DescriptionHtml string          `json:"description_html"`
+	FontScale       int             `json:"font_scale"`
+	Nickname        string          `json:"nickname"`
+	TitleTags       []string        `json:"title_tags"`
 }
 
 // HallPage defines model for HallPage.
