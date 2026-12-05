@@ -389,7 +389,8 @@
     color: var(--reg-text);
   }
 
-  :global(.dark) .contact-registration {
+  /* Keep the ancestor in scoped CSS: :global(.dark) drops the trailing selector. */
+  .dark .contact-registration {
     --reg-surface: #1d2737;
     --reg-text: #e6edf7;
     --reg-muted: #a3b2c7;
@@ -465,10 +466,10 @@
     font-size: 12px;
   }
 
-  :global(.dark) .contact-registration .registration-submit {
+  .dark .contact-registration .registration-submit {
     color: #142039;
   }
-  :global(.dark) .contact-registration .registration-submit:hover:not(:disabled) {
+  .dark .contact-registration .registration-submit:hover:not(:disabled) {
     background: #9ab0ff;
   }
 </style>
