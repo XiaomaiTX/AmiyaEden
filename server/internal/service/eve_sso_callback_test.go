@@ -54,10 +54,11 @@ func buildTestEVEJWT(t *testing.T, characterID int64, name string, scopes []stri
 }
 
 type callbackTestEnv struct {
-	svc    *EveSSOService
-	db     *gorm.DB
-	mr     *miniredis.Miniredis
-	grants []string
+	svc     *EveSSOService
+	db      *gorm.DB
+	mr      *miniredis.Miniredis
+	grants  []string
+	refresh http.HandlerFunc
 }
 
 func newCallbackTestEnv(t *testing.T, grantedScopes []string) *callbackTestEnv {
@@ -95,6 +96,15 @@ func newCallbackTestEnv(t *testing.T, grantedScopes []string) *callbackTestEnv {
 
 	accessToken := buildTestEVEJWT(t, callbackTestCharacterID, "Director", grantedScopes)
 	tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.FormValue("grant_type") == "refresh_token" {
+			if env.refresh == nil {
+				t.Error("unexpected ESI token refresh")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			env.refresh(w, req)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w,
 			`{"access_token":%q,"token_type":"Bearer","expires_in":1199,"refresh_token":"rt-callback-new"}`,
@@ -172,7 +182,7 @@ func TestHandleCallbackReLoginMergesOptionalScopes(t *testing.T) {
 	env := newCallbackTestEnv(t, []string{"publicData", callbackTestRequiredScope})
 	env.seedUserAndCharacter(t, "publicData "+callbackTestRequiredScope+" "+callbackTestAssetsScope)
 
-	state := env.storeState(t, stateData{ScopeRefreshAttempted: true})
+	state := env.storeState(t, stateData{RedirectURL: "/auth/callback"})
 
 	result, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1")
 	if err != nil {
@@ -180,6 +190,9 @@ func TestHandleCallbackReLoginMergesOptionalScopes(t *testing.T) {
 	}
 	if result.Token == "" {
 		t.Fatal("expected platform JWT to be issued")
+	}
+	if result.ReauthURL != "" || result.RedirectURL != "/auth/callback" {
+		t.Fatal("expected first callback to return to the frontend without another EVE authorization")
 	}
 	if _, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1"); err == nil {
 		t.Fatal("expected consumed state to reject replay")
@@ -196,7 +209,61 @@ func TestHandleCallbackReLoginMergesOptionalScopes(t *testing.T) {
 	}
 }
 
-func TestHandleCallbackReLoginTriggersTransparentScopeReauth(t *testing.T) {
+func TestHandleCallbackReLoginWithBroaderESIGrant(t *testing.T) {
+	required := []string{"publicData", callbackTestRequiredScope}
+	broader := []string{"publicData", callbackTestRequiredScope, callbackTestAssetsScope}
+	for _, tc := range []struct {
+		name             string
+		refreshSucceeds  bool
+		renewedScopes    []string
+		wantRefreshToken string
+	}{
+		{"renewed broader grant", true, broader, "rt-rotated"},
+		{"revoked grant", false, nil, "rt-callback-new"},
+		{"renewed grant lost required scope", true, []string{callbackTestAssetsScope}, "rt-callback-new"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			replaceRegisteredScopes(t,
+				RegisteredScope{Scope: callbackTestRequiredScope, Required: true},
+				RegisteredScope{Scope: callbackTestAssetsScope},
+			)
+			env := newCallbackTestEnv(t, required)
+			env.seedUserAndCharacter(t, strings.Join(broader, " "))
+			oldToken := buildTestEVEJWT(t, callbackTestCharacterID, "Director", broader)
+			if err := env.db.Model(&model.EveCharacter{}).Where("character_id = ?", callbackTestCharacterID).Update("access_token", oldToken).Error; err != nil {
+				t.Fatal(err)
+			}
+			renewedToken := buildTestEVEJWT(t, callbackTestCharacterID, "Director", tc.renewedScopes)
+			var refreshCalls atomic.Int32
+			env.refresh = func(w http.ResponseWriter, req *http.Request) {
+				refreshCalls.Add(1)
+				if req.FormValue("refresh_token") != "rt-old" {
+					t.Error("expected to renew the stored grant")
+				}
+				if !tc.refreshSucceeds {
+					http.Error(w, "invalid_grant", http.StatusBadRequest)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(eve.TokenResponse{AccessToken: renewedToken, RefreshToken: "rt-rotated", ExpiresIn: 1200})
+			}
+
+			state := env.storeState(t, stateData{})
+			result, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Token == "" || result.ReauthURL != "" || refreshCalls.Load() != 1 {
+				t.Fatal("expected one callback to complete login after checking the stored grant")
+			}
+			got := env.reloadCharacter(t)
+			if got.RefreshToken != tc.wantRefreshToken || got.TokenInvalid || (got.AccessToken == renewedToken) != (tc.wantRefreshToken == "rt-rotated") {
+				t.Fatal("unexpected persisted ESI credentials")
+			}
+		})
+	}
+}
+
+func TestHandleCallbackBindTriggersTransparentScopeReauth(t *testing.T) {
 	replaceRegisteredScopes(t,
 		RegisteredScope{Module: "structures", Scope: callbackTestRequiredScope, Required: true},
 		RegisteredScope{Module: "structures", Scope: callbackTestAssetsScope, Required: false},
@@ -205,7 +272,7 @@ func TestHandleCallbackReLoginTriggersTransparentScopeReauth(t *testing.T) {
 	env := newCallbackTestEnv(t, []string{"publicData", callbackTestRequiredScope})
 	env.seedUserAndCharacter(t, "publicData "+callbackTestRequiredScope+" "+callbackTestAssetsScope)
 
-	state := env.storeState(t, stateData{})
+	state := env.storeState(t, stateData{BindToUserID: callbackTestUserID})
 
 	result, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1")
 	if err != nil {
@@ -255,7 +322,7 @@ func TestHandleCallbackReLoginTriggersTransparentScopeReauth(t *testing.T) {
 	}
 
 	// 已补授过（flag 置位）后不再二次跳转，正常颁发 JWT
-	state2 := env.storeState(t, stateData{ScopeRefreshAttempted: true})
+	state2 := parsed.Query().Get("state")
 	result2, err := env.svc.HandleCallback(context.Background(), "code", state2, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("HandleCallback second pass: %v", err)
@@ -295,7 +362,11 @@ func TestHandleCallbackStripsAdminOnlyScopeAfterDemotion(t *testing.T) {
 	env := newCallbackTestEnv(t, []string{"publicData", callbackTestRequiredScope})
 	env.seedUserAndCharacter(t, "publicData "+callbackTestRequiredScope+" "+corpKillmailScope)
 
-	state := env.storeState(t, stateData{ScopeRefreshAttempted: true})
+	oldToken := buildTestEVEJWT(t, callbackTestCharacterID, "Director", []string{"publicData", callbackTestRequiredScope, corpKillmailScope})
+	if err := env.db.Model(&model.EveCharacter{}).Where("character_id = ?", callbackTestCharacterID).Update("access_token", oldToken).Error; err != nil {
+		t.Fatal(err)
+	}
+	state := env.storeState(t, stateData{})
 
 	result, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1")
 	if err != nil {
@@ -329,7 +400,7 @@ func TestHandleCallbackRetainsAdminOnlyScopeForAdmin(t *testing.T) {
 		t.Fatalf("seed user role: %v", err)
 	}
 
-	state := env.storeState(t, stateData{ScopeRefreshAttempted: true})
+	state := env.storeState(t, stateData{})
 
 	if _, err := env.svc.HandleCallback(context.Background(), "code", state, "127.0.0.1"); err != nil {
 		t.Fatalf("HandleCallback: %v", err)

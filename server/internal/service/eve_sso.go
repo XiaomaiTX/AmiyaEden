@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -412,6 +413,46 @@ func applyCallbackTokenFields(char *model.EveCharacter, accessToken, refreshToke
 	char.TokenInvalid = false
 }
 
+// A scope snapshot may include past grants. Only keep a credential whose actual
+// scopes cover this login and whose extra scopes are still allowed for the owner.
+func broaderLoginGrant(accessToken string, login *eve.JWTClaims, allowed []string) bool {
+	stored, err := eve.ParseAccessToken(accessToken)
+	if err != nil || stored.Sub != login.Sub || stored.Owner != login.Owner || stored.Azp != login.Azp || stored.Iss != login.Iss {
+		return false
+	}
+	current := login.GetScopes()
+	previous := stored.GetScopes()
+	for _, scope := range current {
+		if !slices.Contains(previous, scope) {
+			return false
+		}
+	}
+	hasExtra := false
+	for _, scope := range previous {
+		if !slices.Contains(allowed, scope) {
+			return false
+		}
+		if !slices.Contains(current, scope) {
+			hasExtra = true
+		}
+	}
+	return hasExtra
+}
+
+// Called under the character token lock. Renew the broader ESI grant before
+// choosing it so a revoked refresh token cannot displace a successful login.
+func (s *EveSSOService) renewBroaderLoginGrant(ctx context.Context, char *model.EveCharacter, claims *eve.JWTClaims) *eve.TokenResponse {
+	allowed := strings.Fields(char.Scopes)
+	if char.TokenInvalid || char.RefreshToken == "" || !broaderLoginGrant(char.AccessToken, claims, allowed) {
+		return nil
+	}
+	renewed, err := s.eveClient.RefreshAccessToken(ctx, char.RefreshToken)
+	if err != nil || renewed.RefreshToken == "" || !broaderLoginGrant(renewed.AccessToken, claims, allowed) {
+		return nil
+	}
+	return renewed
+}
+
 // GetAuthURL 生成 EVE SSO 授权 URL，并将 state 存入 Redis
 //
 //	extraScopes: 额外需要的 scope，传 nil 则使用所有已注册 scope
@@ -758,19 +799,20 @@ func (s *EveSSOService) HandleCallback(ctx context.Context, code, state, clientI
 		applyAffiliationToCharacter(char, affiliation)
 		return s.beginRegistration(ctx, char, sd.RedirectURL)
 	}
-	var reauthScopes []string
 	char, err = s.updateExistingCharacterLocked(characterID, func(c *model.EveCharacter) error {
-		// 用合并前的库中快照计算缺失项，供本次回调后透明补授
-		reauthScopes = missingOptionalScopesForReauth(c.Scopes, grantedScopes)
+		if err := s.applyMergedScopes(ctx, c, grantedScopes); err != nil {
+			return err
+		}
+		if renewed := s.renewBroaderLoginGrant(ctx, c, claims); renewed != nil {
+			tokenResp = renewed
+			tokenExpiry = time.Now().Add(time.Duration(renewed.ExpiresIn) * time.Second)
+		}
 		applyCallbackTokenFields(c, tokenResp.AccessToken, tokenResp.RefreshToken, tokenExpiry, claims.Name)
 		applyAffiliationToCharacter(c, affiliation)
-		return s.applyMergedScopes(ctx, c, grantedScopes)
+		return nil
 	})
 	if err != nil {
 		return nil, err
-	}
-	if reauthURL, ok := s.scopeReauthResult(ctx, sd, reauthScopes); ok {
-		return &CallbackResult{ReauthURL: reauthURL}, nil
 	}
 
 	// 更新用户最后登录信息
@@ -835,7 +877,7 @@ func getCharacterLock(characterID int64) *sync.Mutex {
 // updateExistingCharacterLocked 在 per-character 锁内完成已有人物的读-改-写：
 // 重读最新行 → mutate → 整行写回。用于 SSO 回调路径，防止与 refreshCharacterToken
 // 的并发刷新互相覆盖对方刚写入的 refresh_token（EVE refresh token 为轮换式）。
-// mutate 内只允许内存修改与本地 DB/Redis 读取，禁止网络调用；
+// 登录时续用授权的 token 轮换也必须在锁内完成。
 // 返回更新后的行。调用方必须在拿回结果并释放锁之后才能执行 OnExistingCharacterSyncFunc
 // 等会经 GetValidToken 重入同一把锁的钩子。
 func (s *EveSSOService) updateExistingCharacterLocked(
