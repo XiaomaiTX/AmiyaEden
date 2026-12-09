@@ -1,0 +1,210 @@
+paths:
+  /system/corporation-ledger/summary:
+    get:
+      operationId: getCorporationLedgerSummary
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      responses:
+        '200':
+          description: Global and manager totals.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CorporationLedgerSummarySuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/corporation-ledger/debts:
+    get:
+      operationId: listCorporationDebts
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, default: 200 } }
+        - { name: user_id, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Paginated debt history, including reversals.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CorporationDebtPageSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createCorporationDebt
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/CorporationLedgerEntryInput'
+                - type: object
+                  required: [user_id]
+                  properties:
+                    user_id: { type: integer }
+      responses: &ledgerWriteResponses
+        '200':
+          description: Recorded or business error.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/NullSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/corporation-ledger/debts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getCorporationDebt
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, default: 200 } }
+      responses:
+        '200':
+          description: Debt and paginated repayment history.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CorporationDebtDetailSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/corporation-ledger/debts/{id}/repayments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: createCorporationRepayment
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporationLedgerEntryInput' }
+      responses: *ledgerWriteResponses
+  /system/corporation-ledger/debts/{id}/reverse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: reverseCorporationDebt
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      requestBody: &ledgerReverseBody
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses: *ledgerWriteResponses
+  /system/corporation-ledger/repayments/{id}/reverse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: reverseCorporationRepayment
+      x-gin-access: [jwt, login, 'role:admin,super_admin', 'cap:system.manage']
+      requestBody: *ledgerReverseBody
+      responses: *ledgerWriteResponses
+components:
+  schemas:
+    CorporationLedgerEntryInput:
+      type: object
+      required: [amount, reason, business_date, request_id]
+      properties:
+        amount: { type: number, format: double, exclusiveMinimum: true, minimum: 0, maximum: 1000000000000 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        business_date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        request_id: { type: string, minLength: 1, maxLength: 64 }
+    CorporationLedgerTotals:
+      type: object
+      required: [debt, repaid, outstanding]
+      properties:
+        debt: { type: number, format: double }
+        repaid: { type: number, format: double }
+        outstanding: { type: number, format: double }
+    CorporationLedgerManager:
+      allOf:
+        - $ref: '#/components/schemas/CorporationLedgerTotals'
+        - type: object
+          required: [user_id, manager_name]
+          properties:
+            user_id: { type: integer }
+            manager_name: { type: string }
+    CorporationLedgerRecord:
+      type: object
+      required: [id, amount, reason, business_date, operator_id, operator_name, created_at, reversal_reason, reversed_by, reversed_by_name]
+      properties:
+        id: { type: integer }
+        amount: { type: number, format: double }
+        reason: { type: string }
+        business_date: { type: string }
+        operator_id: { type: integer }
+        operator_name: { type: string }
+        created_at: { type: string, format: date-time }
+        reversed_at: { type: string, format: date-time }
+        reversal_reason: { type: string }
+        reversed_by: { type: integer }
+        reversed_by_name: { type: string }
+    CorporationDebt:
+      allOf:
+        - $ref: '#/components/schemas/CorporationLedgerRecord'
+        - type: object
+          required: [user_id, manager_name, repaid, outstanding]
+          properties:
+            user_id: { type: integer }
+            manager_name: { type: string }
+            repaid: { type: number, format: double }
+            outstanding: { type: number, format: double }
+    CorporationDebtPage:
+      type: object
+      required: [list, total, page, pageSize]
+      properties:
+        list: { type: array, items: { $ref: '#/components/schemas/CorporationDebt' } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        pageSize: { type: integer }
+    CorporationDebtDetail:
+      type: object
+      required: [debt, list, total, page, pageSize]
+      properties:
+        debt: { $ref: '#/components/schemas/CorporationDebt' }
+        list: { type: array, items: { $ref: '#/components/schemas/CorporationLedgerRecord' } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        pageSize: { type: integer }
+    CorporationLedgerSummary:
+      type: object
+      required: [totals, managers]
+      properties:
+        totals: { $ref: '#/components/schemas/CorporationLedgerTotals' }
+        managers: { type: array, items: { $ref: '#/components/schemas/CorporationLedgerManager' } }
+    CorporationLedgerSummarySuccess:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: { type: integer, enum: [200] }
+        msg: { type: string }
+        data: { $ref: '#/components/schemas/CorporationLedgerSummary' }
+    CorporationDebtPageSuccess:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: { type: integer, enum: [200] }
+        msg: { type: string }
+        data: { $ref: '#/components/schemas/CorporationDebtPage' }
+    CorporationDebtDetailSuccess:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: { type: integer, enum: [200] }
+        msg: { type: string }
+        data: { $ref: '#/components/schemas/CorporationDebtDetail' }

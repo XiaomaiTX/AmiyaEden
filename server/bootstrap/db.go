@@ -109,6 +109,7 @@ func autoMigrate(db *gorm.DB) {
 		&model.FleetPapLog{},
 		&model.FleetInvite{},
 		&model.SystemWallet{},
+		&model.CorporationDebt{}, &model.CorporationRepayment{},
 		&model.WalletTransaction{},
 		&model.WalletLog{},
 		// 商店相关表

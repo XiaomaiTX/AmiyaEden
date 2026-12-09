@@ -77,6 +77,8 @@ React 迁移侧对应职责：
 
 ## 常见任务落点
 
+军团往来账的 handler、service、repository、model 均以 `corporation_ledger.go` 命名；契约为 `contracts/modules/corporation-ledger.yaml`，双端页面及设计约束见[功能文档](../features/current/corporation-ledger.md)。
+
 ### 修改军团加入申请
 
 通常需要一起看：

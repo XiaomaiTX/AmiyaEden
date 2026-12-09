@@ -102,6 +102,8 @@ source_of_truth:
 - **验证与排查**：[完成清单](standards/pre-completion-checklist.md)、[测试与验证](standards/testing-and-verification.md)、[调试指南](guides/debugging-guide.md)。
 - **规划未落地设计**：查阅 `specs/draft/`；局部 `README.md` 用于补充模块实现细节。
 
+- [军团往来账](features/current/corporation-ledger.md)：登记管理代管款项、分次归还、冲销历史及按管理/全局汇总。
+
 ## 军团公告
 
 - [军团公告](features/current/announcements.md) 记录阅读版本、隐藏、图文存储和权限规则。
