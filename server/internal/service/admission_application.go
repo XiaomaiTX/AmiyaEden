@@ -3,7 +3,6 @@ package service
 import (
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,11 +151,7 @@ func (s *AdmissionService) validateSubmission(tx *gorm.DB, userID uint, in Admis
 	if err != nil {
 		return nil, nil, err
 	}
-	allowed := map[int64]struct{}{}
-	for _, id := range utils.GetAllowCorporations() {
-		allowed[id] = struct{}{}
-	}
-	member := hasAnyAllowedCharacter(bound, allowed)
+	member := hasAdmissionMemberCharacter(bound)
 	if (in.Kind == model.AdmissionKindAlt) != member {
 		return nil, nil, ErrAdmissionDenied
 	}
