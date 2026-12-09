@@ -106,7 +106,13 @@ test('left navigation projects the complete visible menu into ordered sections w
   )
   assert.deepEqual(
     childrenOf('sidebar:finance')?.map(({ path }) => path),
-    ['/system/salary', '/system/wallet', '/system/pap', '/system/pap-exchange']
+    [
+      '/system/salary',
+      '/system/corporation-ledger',
+      '/system/wallet',
+      '/system/pap',
+      '/system/pap-exchange'
+    ]
   )
   assert.deepEqual(
     visiblePages(sections.flatMap((section) => section.items))

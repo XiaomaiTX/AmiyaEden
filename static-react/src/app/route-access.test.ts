@@ -22,6 +22,28 @@ describe('hasRouteRolePermission', () => {
 })
 
 describe('route access evaluation', () => {
+  test('corporation ledger requires both an administrator role and system management capability', () => {
+    const route = appRouteSpecs.find((item) => item.path === 'system/corporation-ledger')
+    expect(route?.pageType).toBe('system-corporation-ledger')
+    expect(route?.meta).toBeDefined()
+    expect(
+      evaluateRouteAccess(route!.meta!, {
+        ...session,
+        roles: ['admin'],
+        corpCapabilities: ['system.manage'],
+      })
+    ).toBe('allow')
+    expect(
+      evaluateRouteAccess(route!.meta!, { ...session, roles: ['admin'], corpCapabilities: [] })
+    ).toBe('forbidden')
+    expect(
+      evaluateRouteAccess(route!.meta!, {
+        ...session,
+        roles: ['user'],
+        corpCapabilities: ['system.manage'],
+      })
+    ).toBe('forbidden')
+  })
   test('separates authentication, role, capability, and eligibility decisions', () => {
     expect(evaluateRouteAccess({ jwt: true }, { ...session, isLoggedIn: false })).toBe('login')
     expect(evaluateRouteAccess({ login: true }, { ...session, roles: ['guest'] })).toBe('forbidden')

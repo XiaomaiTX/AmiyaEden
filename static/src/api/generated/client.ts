@@ -1704,6 +1704,125 @@ export interface CorpStructureCatalogModule {
   fuel_category: CorpStructureCatalogModuleFuelCategory;
 }
 
+export interface CorporationLedgerEntryInput {
+  /**
+   * @minimum 0
+   * @maximum 1000000000000
+   * @exclusiveMinimum
+   */
+  amount: number;
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  business_date: string;
+  /**
+   * @minLength 1
+   * @maxLength 64
+   */
+  request_id: string;
+}
+
+export interface CorporationLedgerTotals {
+  debt: number;
+  repaid: number;
+  outstanding: number;
+}
+
+export type CorporationLedgerManagerAllOf = {
+  user_id: number;
+  manager_name: string;
+};
+
+export type CorporationLedgerManager = CorporationLedgerTotals & CorporationLedgerManagerAllOf;
+
+export interface CorporationLedgerRecord {
+  id: number;
+  amount: number;
+  reason: string;
+  business_date: string;
+  operator_id: number;
+  operator_name: string;
+  created_at: string;
+  reversed_at?: string;
+  reversal_reason: string;
+  reversed_by: number;
+  reversed_by_name: string;
+}
+
+export type CorporationDebtAllOf = {
+  user_id: number;
+  manager_name: string;
+  repaid: number;
+  outstanding: number;
+};
+
+export type CorporationDebt = CorporationLedgerRecord & CorporationDebtAllOf;
+
+export interface CorporationDebtPage {
+  list: CorporationDebt[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CorporationDebtDetail {
+  debt: CorporationDebt;
+  list: CorporationLedgerRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CorporationLedgerSummary {
+  totals: CorporationLedgerTotals;
+  managers: CorporationLedgerManager[];
+}
+
+export type CorporationLedgerSummarySuccessCode = typeof CorporationLedgerSummarySuccessCode[keyof typeof CorporationLedgerSummarySuccessCode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const CorporationLedgerSummarySuccessCode = {
+  NUMBER_200: 200,
+} as const;
+
+export interface CorporationLedgerSummarySuccess {
+  code: CorporationLedgerSummarySuccessCode;
+  msg: string;
+  data: CorporationLedgerSummary;
+}
+
+export type CorporationDebtPageSuccessCode = typeof CorporationDebtPageSuccessCode[keyof typeof CorporationDebtPageSuccessCode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const CorporationDebtPageSuccessCode = {
+  NUMBER_200: 200,
+} as const;
+
+export interface CorporationDebtPageSuccess {
+  code: CorporationDebtPageSuccessCode;
+  msg: string;
+  data: CorporationDebtPage;
+}
+
+export type CorporationDebtDetailSuccessCode = typeof CorporationDebtDetailSuccessCode[keyof typeof CorporationDebtDetailSuccessCode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const CorporationDebtDetailSuccessCode = {
+  NUMBER_200: 200,
+} as const;
+
+export interface CorporationDebtDetailSuccess {
+  code: CorporationDebtDetailSuccessCode;
+  msg: string;
+  data: CorporationDebtDetail;
+}
+
 export interface DashboardCards {
   eve_wallet_balance: number;
   eve_skill_points: number;
@@ -8609,6 +8728,53 @@ export type GetCorpStructureAssignmentsParams = {
 corporation_id?: number;
 };
 
+export type GetCorporationLedgerSummary200 = CorporationLedgerSummarySuccess | BusinessError;
+
+export type ListCorporationDebtsParams = {
+page?: number;
+page_size?: number;
+user_id?: number;
+};
+
+export type ListCorporationDebts200 = CorporationDebtPageSuccess | BusinessError;
+
+export type CreateCorporationDebtBodyAllOf = {
+  user_id: number;
+};
+
+export type CreateCorporationDebtBody = CorporationLedgerEntryInput & CreateCorporationDebtBodyAllOf;
+
+export type CreateCorporationDebt200 = NullSuccess | BusinessError;
+
+export type GetCorporationDebtParams = {
+page?: number;
+page_size?: number;
+};
+
+export type GetCorporationDebt200 = CorporationDebtDetailSuccess | BusinessError;
+
+export type CreateCorporationRepayment200 = NullSuccess | BusinessError;
+
+export type ReverseCorporationDebtBody = {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+};
+
+export type ReverseCorporationDebt200 = NullSuccess | BusinessError;
+
+export type ReverseCorporationRepaymentBody = {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+};
+
+export type ReverseCorporationRepayment200 = NullSuccess | BusinessError;
+
 export type GetDashboard200 = DashboardSuccess | BusinessError;
 
 export type GetSkillReadinessOptions200 = SkillReadinessOptionsSuccess | BusinessError;
@@ -10109,6 +10275,83 @@ export const listMyAssignedCorpStructures = (
       {url: `/api/v1/dashboard/corporation-structures/my-assigned-list`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: corpStructureListInput
+    },
+      options);
+    }
+  
+export const getCorporationLedgerSummary = (
+    
+ options?: SecondParameter<typeof contractRequest<GetCorporationLedgerSummary200>>,) => {
+      return contractRequest<GetCorporationLedgerSummary200>(
+      {url: `/api/v1/system/corporation-ledger/summary`, method: 'GET'
+    },
+      options);
+    }
+  
+export const listCorporationDebts = (
+    params?: ListCorporationDebtsParams,
+ options?: SecondParameter<typeof contractRequest<ListCorporationDebts200>>,) => {
+      return contractRequest<ListCorporationDebts200>(
+      {url: `/api/v1/system/corporation-ledger/debts`, method: 'GET',
+        params
+    },
+      options);
+    }
+  
+export const createCorporationDebt = (
+    createCorporationDebtBody: CreateCorporationDebtBody,
+ options?: SecondParameter<typeof contractRequest<CreateCorporationDebt200>>,) => {
+      return contractRequest<CreateCorporationDebt200>(
+      {url: `/api/v1/system/corporation-ledger/debts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createCorporationDebtBody
+    },
+      options);
+    }
+  
+export const getCorporationDebt = (
+    id: number,
+    params?: GetCorporationDebtParams,
+ options?: SecondParameter<typeof contractRequest<GetCorporationDebt200>>,) => {
+      return contractRequest<GetCorporationDebt200>(
+      {url: `/api/v1/system/corporation-ledger/debts/${id}`, method: 'GET',
+        params
+    },
+      options);
+    }
+  
+export const createCorporationRepayment = (
+    id: number,
+    corporationLedgerEntryInput: CorporationLedgerEntryInput,
+ options?: SecondParameter<typeof contractRequest<CreateCorporationRepayment200>>,) => {
+      return contractRequest<CreateCorporationRepayment200>(
+      {url: `/api/v1/system/corporation-ledger/debts/${id}/repayments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: corporationLedgerEntryInput
+    },
+      options);
+    }
+  
+export const reverseCorporationDebt = (
+    id: number,
+    reverseCorporationDebtBody: ReverseCorporationDebtBody,
+ options?: SecondParameter<typeof contractRequest<ReverseCorporationDebt200>>,) => {
+      return contractRequest<ReverseCorporationDebt200>(
+      {url: `/api/v1/system/corporation-ledger/debts/${id}/reverse`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reverseCorporationDebtBody
+    },
+      options);
+    }
+  
+export const reverseCorporationRepayment = (
+    id: number,
+    reverseCorporationRepaymentBody: ReverseCorporationRepaymentBody,
+ options?: SecondParameter<typeof contractRequest<ReverseCorporationRepayment200>>,) => {
+      return contractRequest<ReverseCorporationRepayment200>(
+      {url: `/api/v1/system/corporation-ledger/repayments/${id}/reverse`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reverseCorporationRepaymentBody
     },
       options);
     }
@@ -12972,6 +13215,13 @@ export type GetCorpStructureFuelSalarySettingsResult = NonNullable<Awaited<Retur
 export type UpdateCorpStructureFuelSalarySettingsResult = NonNullable<Awaited<ReturnType<typeof updateCorpStructureFuelSalarySettings>>>
 export type RunCorpStructureFuelSalaryPayoutResult = NonNullable<Awaited<ReturnType<typeof runCorpStructureFuelSalaryPayout>>>
 export type ListMyAssignedCorpStructuresResult = NonNullable<Awaited<ReturnType<typeof listMyAssignedCorpStructures>>>
+export type GetCorporationLedgerSummaryResult = NonNullable<Awaited<ReturnType<typeof getCorporationLedgerSummary>>>
+export type ListCorporationDebtsResult = NonNullable<Awaited<ReturnType<typeof listCorporationDebts>>>
+export type CreateCorporationDebtResult = NonNullable<Awaited<ReturnType<typeof createCorporationDebt>>>
+export type GetCorporationDebtResult = NonNullable<Awaited<ReturnType<typeof getCorporationDebt>>>
+export type CreateCorporationRepaymentResult = NonNullable<Awaited<ReturnType<typeof createCorporationRepayment>>>
+export type ReverseCorporationDebtResult = NonNullable<Awaited<ReturnType<typeof reverseCorporationDebt>>>
+export type ReverseCorporationRepaymentResult = NonNullable<Awaited<ReturnType<typeof reverseCorporationRepayment>>>
 export type GetDashboardResult = NonNullable<Awaited<ReturnType<typeof getDashboard>>>
 export type GetSkillReadinessOptionsResult = NonNullable<Awaited<ReturnType<typeof getSkillReadinessOptions>>>
 export type QuerySkillReadinessResult = NonNullable<Awaited<ReturnType<typeof querySkillReadiness>>>
