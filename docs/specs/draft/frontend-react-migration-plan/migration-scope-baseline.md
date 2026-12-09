@@ -117,6 +117,8 @@ source_of_truth:
 
 ## 当前进展
 
+- 军团往来账：双端同步增加 `/system/corporation-ledger`，归入财务菜单；仅 `admin` / `super_admin` 且具备 `system.manage` 的用户可访问。两端提供 ISK 欠款登记、分次还款、按管理与全局汇总，以及保留历史的冲销。API 统一使用 `contracts/modules/corporation-ledger.yaml`；货物估价由外部工具完成。
+
 - 2026-05-01：static-react 已完成批次 A 全部路由注册与占位页接入，且对关键角色门禁完成测试回归。
 - 2026-05-01 至 2026-05-10：批次 A/B/C/D 全部原计划路由完成 React 真实页迁移，壳层、i18n、SSO 登录闭环、暗色模式、API 类型本地化同步落地。
 - 2026-05-13：`/dashboard/corporation-structures` 增加 fuel officer 列展示（Vue/React 同步）。

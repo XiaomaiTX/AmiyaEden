@@ -22,6 +22,8 @@ source_of_truth:
 
 # 路由
 
+军团往来账在 Vue 与 React 同步注册 `/system/corporation-ledger`，归入财务菜单。两端均要求 `admin` / `super_admin` 及 `system.manage`，后端契约使用同一权限边界；操作和历史规则见[军团往来账](../features/current/corporation-ledger.md)。
+
 ## 前端路由模式
 
 系统使用前端静态路由模式，所有路由定义在前端代码中。

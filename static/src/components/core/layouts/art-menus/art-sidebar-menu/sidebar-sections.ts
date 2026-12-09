@@ -145,6 +145,7 @@ const sections: readonly {
         icon: 'ri:coins-line',
         children: [
           '/system/salary',
+          '/system/corporation-ledger',
           { path: '/system/wallet', title: 'menus.sidebar.fuxiWalletManagement' },
           '/system/pap',
           '/system/pap-exchange'
