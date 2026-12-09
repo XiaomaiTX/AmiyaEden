@@ -47,6 +47,7 @@ const defaultSearchDraft: AuditEventSearchParams = {
 const categoryOptions = [
   'permission',
   'fuxi_wallet',
+  'corporation_ledger',
   'config',
   'approval',
   'task_ops',

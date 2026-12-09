@@ -55,6 +55,7 @@ export type AppPageType =
   | 'shop-wallet'
   | 'system-audit'
   | 'system-salary'
+  | 'system-corporation-ledger'
   | 'system-blacklist'
   | 'system-pap-exchange'
   | 'system-pap'
@@ -590,6 +591,12 @@ const unorderedAppRouteSpecs: AppRouteSpec[] = [
     meta: { roles: ['super_admin', 'admin'], login: true, corpCapabilitiesAny: ['system.manage'] },
   },
   {
+    path: 'system/corporation-ledger',
+    titleKey: 'nav.system.corporationLedger',
+    pageType: 'system-corporation-ledger',
+    meta: { roles: ['super_admin', 'admin'], login: true, corpCapabilitiesAny: ['system.manage'] },
+  },
+  {
     path: 'system/blacklist',
     titleKey: 'nav.system.blacklist',
     pageType: 'system-blacklist',
@@ -796,6 +803,7 @@ const appRouteOrder = [
   'ticket/statistics',
   'ticket/admin-detail/:id',
   'system/salary',
+  'system/corporation-ledger',
   'system/blacklist',
   'system/user',
   'system/task-manager',

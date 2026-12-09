@@ -178,7 +178,13 @@ const sidebarSections: { labelKey: string; entries: MenuEntrySpec[] }[] = [
       {
         labelKey: 'nav.group.finance',
         icon: Coins,
-        paths: ['system/salary', 'system/wallet', 'system/pap', 'system/pap-exchange'],
+        paths: [
+          'system/salary',
+          'system/corporation-ledger',
+          'system/wallet',
+          'system/pap',
+          'system/pap-exchange',
+        ],
       },
     ],
   },

@@ -18,6 +18,17 @@ export const systemRoutes: AppRouteRecord = {
   },
   children: [
     {
+      path: 'corporation-ledger',
+      name: 'SystemCorporationLedger',
+      component: '/system/corporation-ledger',
+      meta: {
+        title: 'menus.system.corporationLedger',
+        roles: ['super_admin', 'admin'],
+        corpCapabilitiesAny: ['system.manage'],
+        keepAlive: true
+      }
+    },
+    {
       path: 'salary',
       name: 'SystemSalary',
       component: '/system/salary',
