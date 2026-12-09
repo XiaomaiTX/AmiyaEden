@@ -104,8 +104,8 @@ func TestRecruiterRoleIgnoresManualAssignmentAndMappings(t *testing.T) {
 	}
 	assertRecruiterRoles(t, 1, model.RoleUser, model.RoleRecruiter)
 	context, err := NewAdmissionService().Context(1)
-	if err != nil || context.IsMember || !slices.Equal(context.ReviewableCorporationIDs, []int64{model.AdmissionFMACorporationID}) {
-		t.Fatalf("review scope should be independent of membership allowlist: %+v %v", context, err)
+	if err != nil || !context.IsMember || !context.CanCreateAlt || !slices.Equal(context.ReviewableCorporationIDs, []int64{model.AdmissionFMACorporationID}) {
+		t.Fatalf("FMA admission membership and review scope should be independent of website allowlist: %+v %v", context, err)
 	}
 }
 
