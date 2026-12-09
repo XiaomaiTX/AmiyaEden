@@ -150,6 +150,8 @@ React 与 Vue 的人物门禁统一以 `/characters` 为自动锁定落点。资
 
 ## 权限检查
 
+军团往来账 `/system/corporation-ledger` 及对应 `/api/v1/system/corporation-ledger/*` 入口统一要求 `Login`、`admin` / `super_admin` 和 `system.manage`。该能力访问全局管理账簿；被记账人只需是现有系统账号，无需具备管理职权。详见[军团往来账](../features/current/corporation-ledger.md)。
+
 ### RequireRole
 
 - 判断用户是否拥有指定职权之一
