@@ -4,7 +4,6 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 
 	"gorm.io/gorm"
 )
@@ -48,6 +47,19 @@ func admissionTargets() []AdmissionTarget {
 	return []AdmissionTarget{{CorporationID: model.SystemCorporationID, Name: "Fuxi Legion"}, {CorporationID: model.AdmissionFMACorporationID, Name: "Fuxi Military Academy"}}
 }
 
+// Website access may allow other corporations; admission membership is limited
+// to the two corporations accepting applications.
+func hasAdmissionMemberCharacter(characters []model.EveCharacter) bool {
+	for _, character := range characters {
+		for _, target := range admissionTargets() {
+			if character.CorporationID == target.CorporationID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *AdmissionService) Context(userID uint) (*AdmissionContext, error) {
 	user, err := s.userRepo.GetByID(userID)
 	if err != nil {
@@ -61,11 +73,7 @@ func (s *AdmissionService) Context(userID uint) (*AdmissionContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowSet := make(map[int64]struct{})
-	for _, id := range utils.GetAllowCorporations() {
-		allowSet[id] = struct{}{}
-	}
-	isMember := hasAnyAllowedCharacter(characters, allowSet)
+	isMember := hasAdmissionMemberCharacter(characters)
 	options := make([]AdmissionCharacterOption, 0, len(characters))
 	for _, character := range characters {
 		options = append(options, AdmissionCharacterOption{CharacterID: character.CharacterID, CharacterName: character.CharacterName, CorporationID: character.CorporationID})

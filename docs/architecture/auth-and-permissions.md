@@ -187,7 +187,7 @@ React 与 Vue 的人物门禁统一以 `/characters` 为自动锁定落点。资
 
 ### 军团申请与派生 recruiter
 
-成员判定读取账号全部绑定人物，任一人物命中 `allowed_corporations` 即可使用小号入口；无命中者使用新人入口。自助 `/api/v1/admissions/*` 挂在 JWT 基础组，允许 guest；本人历史不依赖当前军团成员资格。
+入团申请的成员判定读取账号当前全部未删除的绑定人物，任一人物在伏羲（`98185110`）或 FMA（`98824507`）即可使用小号入口；无命中者使用新人入口。该判定独立于全站 `allowed_corporations` 与账号职权，入口资格和后端新建、修改、驳回重提使用同一规则。自助 `/api/v1/admissions/*` 挂在 JWT 基础组，允许 guest；本人历史不依赖当前军团成员资格。
 
 `recruiter` 自动由目标军团的 `Personnel_Manager` 或 `Director` 游戏职权派生，按 user 全部绑定人物汇总。军团职权快照必须记录 `corporation_id`，并与人物当前军团一致；来源为 0 或过期军团时不给审核范围。当前目标固定为伏羲 98185110 与 FMA 98824507，审核权限独立于成员 allowlist。
 
