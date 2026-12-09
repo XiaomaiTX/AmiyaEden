@@ -292,6 +292,21 @@ const (
 	CorpStructureTaskSuccessCodeN200 CorpStructureTaskSuccessCode = 200
 )
 
+// Defines values for CorporationDebtDetailSuccessCode.
+const (
+	CorporationDebtDetailSuccessCodeN200 CorporationDebtDetailSuccessCode = 200
+)
+
+// Defines values for CorporationDebtPageSuccessCode.
+const (
+	CorporationDebtPageSuccessCodeN200 CorporationDebtPageSuccessCode = 200
+)
+
+// Defines values for CorporationLedgerSummarySuccessCode.
+const (
+	CorporationLedgerSummarySuccessCodeN200 CorporationLedgerSummarySuccessCode = 200
+)
+
 // Defines values for DashboardFleetSource.
 const (
 	Alliance DashboardFleetSource = "alliance"
@@ -1336,7 +1351,7 @@ const (
 
 // Defines values for WelfareSettingsSuccessCode.
 const (
-	N200 WelfareSettingsSuccessCode = 200
+	WelfareSettingsSuccessCodeN200 WelfareSettingsSuccessCode = 200
 )
 
 // AdminAlliancePAPFetchInput defines model for AdminAlliancePAPFetchInput.
@@ -2649,6 +2664,117 @@ type CorpStructureTaskSuccessCode int
 type CorpStructureType struct {
 	TypeID   int64  `json:"type_id"`
 	TypeName string `json:"type_name"`
+}
+
+// CorporationDebt defines model for CorporationDebt.
+type CorporationDebt struct {
+	Amount         float64    `json:"amount"`
+	BusinessDate   string     `json:"business_date"`
+	CreatedAt      time.Time  `json:"created_at"`
+	Id             int        `json:"id"`
+	ManagerName    string     `json:"manager_name"`
+	OperatorId     int        `json:"operator_id"`
+	OperatorName   string     `json:"operator_name"`
+	Outstanding    float64    `json:"outstanding"`
+	Reason         string     `json:"reason"`
+	Repaid         float64    `json:"repaid"`
+	ReversalReason string     `json:"reversal_reason"`
+	ReversedAt     *time.Time `json:"reversed_at,omitempty"`
+	ReversedBy     int        `json:"reversed_by"`
+	ReversedByName string     `json:"reversed_by_name"`
+	UserId         int        `json:"user_id"`
+}
+
+// CorporationDebtDetail defines model for CorporationDebtDetail.
+type CorporationDebtDetail struct {
+	Debt     CorporationDebt           `json:"debt"`
+	List     []CorporationLedgerRecord `json:"list"`
+	Page     int                       `json:"page"`
+	PageSize int                       `json:"pageSize"`
+	Total    int64                     `json:"total"`
+}
+
+// CorporationDebtDetailSuccess defines model for CorporationDebtDetailSuccess.
+type CorporationDebtDetailSuccess struct {
+	Code CorporationDebtDetailSuccessCode `json:"code"`
+	Data CorporationDebtDetail            `json:"data"`
+	Msg  string                           `json:"msg"`
+}
+
+// CorporationDebtDetailSuccessCode defines model for CorporationDebtDetailSuccess.Code.
+type CorporationDebtDetailSuccessCode int
+
+// CorporationDebtPage defines model for CorporationDebtPage.
+type CorporationDebtPage struct {
+	List     []CorporationDebt `json:"list"`
+	Page     int               `json:"page"`
+	PageSize int               `json:"pageSize"`
+	Total    int64             `json:"total"`
+}
+
+// CorporationDebtPageSuccess defines model for CorporationDebtPageSuccess.
+type CorporationDebtPageSuccess struct {
+	Code CorporationDebtPageSuccessCode `json:"code"`
+	Data CorporationDebtPage            `json:"data"`
+	Msg  string                         `json:"msg"`
+}
+
+// CorporationDebtPageSuccessCode defines model for CorporationDebtPageSuccess.Code.
+type CorporationDebtPageSuccessCode int
+
+// CorporationLedgerEntryInput defines model for CorporationLedgerEntryInput.
+type CorporationLedgerEntryInput struct {
+	Amount       float64 `json:"amount"`
+	BusinessDate string  `json:"business_date"`
+	Reason       string  `json:"reason"`
+	RequestId    string  `json:"request_id"`
+}
+
+// CorporationLedgerManager defines model for CorporationLedgerManager.
+type CorporationLedgerManager struct {
+	Debt        float64 `json:"debt"`
+	ManagerName string  `json:"manager_name"`
+	Outstanding float64 `json:"outstanding"`
+	Repaid      float64 `json:"repaid"`
+	UserId      int     `json:"user_id"`
+}
+
+// CorporationLedgerRecord defines model for CorporationLedgerRecord.
+type CorporationLedgerRecord struct {
+	Amount         float64    `json:"amount"`
+	BusinessDate   string     `json:"business_date"`
+	CreatedAt      time.Time  `json:"created_at"`
+	Id             int        `json:"id"`
+	OperatorId     int        `json:"operator_id"`
+	OperatorName   string     `json:"operator_name"`
+	Reason         string     `json:"reason"`
+	ReversalReason string     `json:"reversal_reason"`
+	ReversedAt     *time.Time `json:"reversed_at,omitempty"`
+	ReversedBy     int        `json:"reversed_by"`
+	ReversedByName string     `json:"reversed_by_name"`
+}
+
+// CorporationLedgerSummary defines model for CorporationLedgerSummary.
+type CorporationLedgerSummary struct {
+	Managers []CorporationLedgerManager `json:"managers"`
+	Totals   CorporationLedgerTotals    `json:"totals"`
+}
+
+// CorporationLedgerSummarySuccess defines model for CorporationLedgerSummarySuccess.
+type CorporationLedgerSummarySuccess struct {
+	Code CorporationLedgerSummarySuccessCode `json:"code"`
+	Data CorporationLedgerSummary            `json:"data"`
+	Msg  string                              `json:"msg"`
+}
+
+// CorporationLedgerSummarySuccessCode defines model for CorporationLedgerSummarySuccess.Code.
+type CorporationLedgerSummarySuccessCode int
+
+// CorporationLedgerTotals defines model for CorporationLedgerTotals.
+type CorporationLedgerTotals struct {
+	Debt        float64 `json:"debt"`
+	Outstanding float64 `json:"outstanding"`
+	Repaid      float64 `json:"repaid"`
 }
 
 // CurrentUser defines model for CurrentUser.
@@ -9128,6 +9254,38 @@ type ListBlacklistParams struct {
 	Keyword *string `form:"keyword,omitempty" json:"keyword,omitempty"`
 }
 
+// ListCorporationDebtsParams defines parameters for ListCorporationDebts.
+type ListCorporationDebtsParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+	UserId   *int `form:"user_id,omitempty" json:"user_id,omitempty"`
+}
+
+// CreateCorporationDebtJSONBody defines parameters for CreateCorporationDebt.
+type CreateCorporationDebtJSONBody struct {
+	Amount       float64 `json:"amount"`
+	BusinessDate string  `json:"business_date"`
+	Reason       string  `json:"reason"`
+	RequestId    string  `json:"request_id"`
+	UserId       int     `json:"user_id"`
+}
+
+// GetCorporationDebtParams defines parameters for GetCorporationDebt.
+type GetCorporationDebtParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// ReverseCorporationDebtJSONBody defines parameters for ReverseCorporationDebt.
+type ReverseCorporationDebtJSONBody struct {
+	Reason string `json:"reason"`
+}
+
+// ReverseCorporationRepaymentJSONBody defines parameters for ReverseCorporationRepayment.
+type ReverseCorporationRepaymentJSONBody struct {
+	Reason string `json:"reason"`
+}
+
 // AdminListMentorRelationshipsParams defines parameters for AdminListMentorRelationships.
 type AdminListMentorRelationshipsParams struct {
 	// Current Values below 1 use 1. Non-integers return a parameter error.
@@ -9577,6 +9735,18 @@ type UpdateMumbleConfigJSONRequestBody = SystemMumbleConfigInput
 
 // UpdateCaptainRefundSettingsJSONRequestBody defines body for UpdateCaptainRefundSettings for application/json ContentType.
 type UpdateCaptainRefundSettingsJSONRequestBody = CaptainRefundSettingsInput
+
+// CreateCorporationDebtJSONRequestBody defines body for CreateCorporationDebt for application/json ContentType.
+type CreateCorporationDebtJSONRequestBody CreateCorporationDebtJSONBody
+
+// CreateCorporationRepaymentJSONRequestBody defines body for CreateCorporationRepayment for application/json ContentType.
+type CreateCorporationRepaymentJSONRequestBody = CorporationLedgerEntryInput
+
+// ReverseCorporationDebtJSONRequestBody defines body for ReverseCorporationDebt for application/json ContentType.
+type ReverseCorporationDebtJSONRequestBody ReverseCorporationDebtJSONBody
+
+// ReverseCorporationRepaymentJSONRequestBody defines body for ReverseCorporationRepayment for application/json ContentType.
+type ReverseCorporationRepaymentJSONRequestBody ReverseCorporationRepaymentJSONBody
 
 // CreateCardJSONRequestBody defines body for CreateCard for application/json ContentType.
 type CreateCardJSONRequestBody = HallCardCreate
@@ -15501,6 +15671,27 @@ type ServerInterface interface {
 
 	// (PUT /system/config/newbro-refund)
 	UpdateCaptainRefundSettings(c *gin.Context)
+
+	// (GET /system/corporation-ledger/debts)
+	ListCorporationDebts(c *gin.Context, params ListCorporationDebtsParams)
+
+	// (POST /system/corporation-ledger/debts)
+	CreateCorporationDebt(c *gin.Context)
+
+	// (GET /system/corporation-ledger/debts/{id})
+	GetCorporationDebt(c *gin.Context, id int, params GetCorporationDebtParams)
+
+	// (POST /system/corporation-ledger/debts/{id}/repayments)
+	CreateCorporationRepayment(c *gin.Context, id int)
+
+	// (POST /system/corporation-ledger/debts/{id}/reverse)
+	ReverseCorporationDebt(c *gin.Context, id int)
+
+	// (POST /system/corporation-ledger/repayments/{id}/reverse)
+	ReverseCorporationRepayment(c *gin.Context, id int)
+
+	// (GET /system/corporation-ledger/summary)
+	GetCorporationLedgerSummary(c *gin.Context)
 
 	// (POST /system/fuxi-hall/cards)
 	CreateCard(c *gin.Context)
@@ -22205,6 +22396,278 @@ func (siw *ServerInterfaceWrapper) UpdateCaptainRefundSettings(c *gin.Context) {
 	siw.Handler.UpdateCaptainRefundSettings(c)
 }
 
+// ListCorporationDebts operation middleware
+func (siw *ServerInterfaceWrapper) ListCorporationDebts(c *gin.Context) {
+
+	var err error
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCorporationDebtsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	{
+		query := c.Request.URL.Query()
+
+		// Match Gin's first-value behavior for scalars without truncating arrays.
+		if values := query["page"]; len(values) > 0 {
+
+			if values[0] == "" {
+				delete(query, "page")
+			} else {
+				query["page"] = values[:1]
+			}
+
+		}
+
+		fallback := false
+
+		err = runtime.BindQueryParameter("form", true, false, "page", query, &params.Page)
+		if err != nil {
+			if !fallback {
+				siw.reportParameterError(c, "listCorporationDebts", "query", "page", fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+				return
+			}
+			var zero *int
+			params.Page = zero
+
+		}
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	{
+		query := c.Request.URL.Query()
+
+		// Match Gin's first-value behavior for scalars without truncating arrays.
+		if values := query["page_size"]; len(values) > 0 {
+
+			if values[0] == "" {
+				delete(query, "page_size")
+			} else {
+				query["page_size"] = values[:1]
+			}
+
+		}
+
+		fallback := false
+
+		err = runtime.BindQueryParameter("form", true, false, "page_size", query, &params.PageSize)
+		if err != nil {
+			if !fallback {
+				siw.reportParameterError(c, "listCorporationDebts", "query", "page_size", fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+				return
+			}
+			var zero *int
+			params.PageSize = zero
+
+		}
+	}
+
+	// ------------- Optional query parameter "user_id" -------------
+
+	{
+		query := c.Request.URL.Query()
+
+		// Match Gin's first-value behavior for scalars without truncating arrays.
+		if values := query["user_id"]; len(values) > 0 {
+
+			if values[0] == "" {
+				delete(query, "user_id")
+			} else {
+				query["user_id"] = values[:1]
+			}
+
+		}
+
+		fallback := false
+
+		err = runtime.BindQueryParameter("form", true, false, "user_id", query, &params.UserId)
+		if err != nil {
+			if !fallback {
+				siw.reportParameterError(c, "listCorporationDebts", "query", "user_id", fmt.Errorf("Invalid format for parameter user_id: %w", err), http.StatusBadRequest)
+				return
+			}
+			var zero *int
+			params.UserId = zero
+
+		}
+	}
+
+	siw.Handler.ListCorporationDebts(c, params)
+}
+
+// CreateCorporationDebt operation middleware
+func (siw *ServerInterfaceWrapper) CreateCorporationDebt(c *gin.Context) {
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.CreateCorporationDebt(c)
+}
+
+// GetCorporationDebt operation middleware
+func (siw *ServerInterfaceWrapper) GetCorporationDebt(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.reportParameterError(c, "getCorporationDebt", "path", "id", fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCorporationDebtParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	{
+		query := c.Request.URL.Query()
+
+		// Match Gin's first-value behavior for scalars without truncating arrays.
+		if values := query["page"]; len(values) > 0 {
+
+			if values[0] == "" {
+				delete(query, "page")
+			} else {
+				query["page"] = values[:1]
+			}
+
+		}
+
+		fallback := false
+
+		err = runtime.BindQueryParameter("form", true, false, "page", query, &params.Page)
+		if err != nil {
+			if !fallback {
+				siw.reportParameterError(c, "getCorporationDebt", "query", "page", fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+				return
+			}
+			var zero *int
+			params.Page = zero
+
+		}
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	{
+		query := c.Request.URL.Query()
+
+		// Match Gin's first-value behavior for scalars without truncating arrays.
+		if values := query["page_size"]; len(values) > 0 {
+
+			if values[0] == "" {
+				delete(query, "page_size")
+			} else {
+				query["page_size"] = values[:1]
+			}
+
+		}
+
+		fallback := false
+
+		err = runtime.BindQueryParameter("form", true, false, "page_size", query, &params.PageSize)
+		if err != nil {
+			if !fallback {
+				siw.reportParameterError(c, "getCorporationDebt", "query", "page_size", fmt.Errorf("Invalid format for parameter page_size: %w", err), http.StatusBadRequest)
+				return
+			}
+			var zero *int
+			params.PageSize = zero
+
+		}
+	}
+
+	siw.Handler.GetCorporationDebt(c, id, params)
+}
+
+// CreateCorporationRepayment operation middleware
+func (siw *ServerInterfaceWrapper) CreateCorporationRepayment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.reportParameterError(c, "createCorporationRepayment", "path", "id", fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.CreateCorporationRepayment(c, id)
+}
+
+// ReverseCorporationDebt operation middleware
+func (siw *ServerInterfaceWrapper) ReverseCorporationDebt(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.reportParameterError(c, "reverseCorporationDebt", "path", "id", fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.ReverseCorporationDebt(c, id)
+}
+
+// ReverseCorporationRepayment operation middleware
+func (siw *ServerInterfaceWrapper) ReverseCorporationRepayment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.reportParameterError(c, "reverseCorporationRepayment", "path", "id", fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.ReverseCorporationRepayment(c, id)
+}
+
+// GetCorporationLedgerSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetCorporationLedgerSummary(c *gin.Context) {
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.GetCorporationLedgerSummary(c)
+}
+
 // CreateCard operation middleware
 func (siw *ServerInterfaceWrapper) CreateCard(c *gin.Context) {
 
@@ -25700,6 +26163,13 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/system/blacklist/refresh", handlers("refresh", []string{"jwt", "login", "role:admin", "cap:system.manage"}, wrapper.Refresh)...)
 	router.GET(options.BaseURL+"/system/config/newbro-refund", handlers("getCaptainRefundSettings", []string{"jwt", "login", "role:admin", "cap:system.manage"}, wrapper.GetCaptainRefundSettings)...)
 	router.PUT(options.BaseURL+"/system/config/newbro-refund", handlers("updateCaptainRefundSettings", []string{"jwt", "login", "role:admin", "cap:system.manage"}, wrapper.UpdateCaptainRefundSettings)...)
+	router.GET(options.BaseURL+"/system/corporation-ledger/debts", handlers("listCorporationDebts", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.ListCorporationDebts)...)
+	router.POST(options.BaseURL+"/system/corporation-ledger/debts", handlers("createCorporationDebt", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.CreateCorporationDebt)...)
+	router.GET(options.BaseURL+"/system/corporation-ledger/debts/:id", handlers("getCorporationDebt", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.GetCorporationDebt)...)
+	router.POST(options.BaseURL+"/system/corporation-ledger/debts/:id/repayments", handlers("createCorporationRepayment", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.CreateCorporationRepayment)...)
+	router.POST(options.BaseURL+"/system/corporation-ledger/debts/:id/reverse", handlers("reverseCorporationDebt", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.ReverseCorporationDebt)...)
+	router.POST(options.BaseURL+"/system/corporation-ledger/repayments/:id/reverse", handlers("reverseCorporationRepayment", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.ReverseCorporationRepayment)...)
+	router.GET(options.BaseURL+"/system/corporation-ledger/summary", handlers("getCorporationLedgerSummary", []string{"jwt", "login", "role:admin,super_admin", "cap:system.manage"}, wrapper.GetCorporationLedgerSummary)...)
 	router.POST(options.BaseURL+"/system/fuxi-hall/cards", handlers("createCard", []string{"jwt", "login", "role:admin", "cap:menu.fuxi_hall"}, wrapper.CreateCard)...)
 	router.PUT(options.BaseURL+"/system/fuxi-hall/cards/reorder", handlers("reorderCards", []string{"jwt", "login", "role:admin", "cap:menu.fuxi_hall"}, wrapper.ReorderCards)...)
 	router.DELETE(options.BaseURL+"/system/fuxi-hall/cards/:card_key", handlers("deleteHallCard", []string{"jwt", "login", "role:admin", "cap:menu.fuxi_hall"}, wrapper.DeleteHallCard)...)
@@ -33975,6 +34445,268 @@ func (response UpdateCaptainRefundSettings403JSONResponse) VisitUpdateCaptainRef
 	return json.NewEncoder(w).Encode(response)
 }
 
+type ListCorporationDebtsRequestObject struct {
+	Params ListCorporationDebtsParams
+}
+
+type ListCorporationDebtsResponseObject interface {
+	VisitListCorporationDebtsResponse(w http.ResponseWriter) error
+}
+
+type ListCorporationDebts200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response ListCorporationDebts200JSONResponse) VisitListCorporationDebtsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type ListCorporationDebts401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListCorporationDebts401JSONResponse) VisitListCorporationDebtsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListCorporationDebts403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListCorporationDebts403JSONResponse) VisitListCorporationDebtsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCorporationDebtRequestObject struct {
+	Body *CreateCorporationDebtJSONRequestBody
+}
+
+type CreateCorporationDebtResponseObject interface {
+	VisitCreateCorporationDebtResponse(w http.ResponseWriter) error
+}
+
+type CreateCorporationDebt200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response CreateCorporationDebt200JSONResponse) VisitCreateCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type CreateCorporationDebt401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateCorporationDebt401JSONResponse) VisitCreateCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCorporationDebt403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateCorporationDebt403JSONResponse) VisitCreateCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCorporationDebtRequestObject struct {
+	Id     int `json:"id"`
+	Params GetCorporationDebtParams
+}
+
+type GetCorporationDebtResponseObject interface {
+	VisitGetCorporationDebtResponse(w http.ResponseWriter) error
+}
+
+type GetCorporationDebt200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response GetCorporationDebt200JSONResponse) VisitGetCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type GetCorporationDebt401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetCorporationDebt401JSONResponse) VisitGetCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCorporationDebt403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetCorporationDebt403JSONResponse) VisitGetCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCorporationRepaymentRequestObject struct {
+	Id   int `json:"id"`
+	Body *CreateCorporationRepaymentJSONRequestBody
+}
+
+type CreateCorporationRepaymentResponseObject interface {
+	VisitCreateCorporationRepaymentResponse(w http.ResponseWriter) error
+}
+
+type CreateCorporationRepayment200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response CreateCorporationRepayment200JSONResponse) VisitCreateCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type CreateCorporationRepayment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateCorporationRepayment401JSONResponse) VisitCreateCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateCorporationRepayment403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateCorporationRepayment403JSONResponse) VisitCreateCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReverseCorporationDebtRequestObject struct {
+	Id   int `json:"id"`
+	Body *ReverseCorporationDebtJSONRequestBody
+}
+
+type ReverseCorporationDebtResponseObject interface {
+	VisitReverseCorporationDebtResponse(w http.ResponseWriter) error
+}
+
+type ReverseCorporationDebt200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response ReverseCorporationDebt200JSONResponse) VisitReverseCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type ReverseCorporationDebt401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReverseCorporationDebt401JSONResponse) VisitReverseCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReverseCorporationDebt403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReverseCorporationDebt403JSONResponse) VisitReverseCorporationDebtResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReverseCorporationRepaymentRequestObject struct {
+	Id   int `json:"id"`
+	Body *ReverseCorporationRepaymentJSONRequestBody
+}
+
+type ReverseCorporationRepaymentResponseObject interface {
+	VisitReverseCorporationRepaymentResponse(w http.ResponseWriter) error
+}
+
+type ReverseCorporationRepayment200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response ReverseCorporationRepayment200JSONResponse) VisitReverseCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type ReverseCorporationRepayment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReverseCorporationRepayment401JSONResponse) VisitReverseCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ReverseCorporationRepayment403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReverseCorporationRepayment403JSONResponse) VisitReverseCorporationRepaymentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCorporationLedgerSummaryRequestObject struct {
+}
+
+type GetCorporationLedgerSummaryResponseObject interface {
+	VisitGetCorporationLedgerSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetCorporationLedgerSummary200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response GetCorporationLedgerSummary200JSONResponse) VisitGetCorporationLedgerSummaryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type GetCorporationLedgerSummary401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetCorporationLedgerSummary401JSONResponse) VisitGetCorporationLedgerSummaryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCorporationLedgerSummary403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetCorporationLedgerSummary403JSONResponse) VisitGetCorporationLedgerSummaryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type CreateCardRequestObject struct {
 	Body *CreateCardJSONRequestBody
 }
@@ -39387,6 +40119,27 @@ type StrictServerInterface interface {
 
 	// (PUT /system/config/newbro-refund)
 	UpdateCaptainRefundSettings(ctx context.Context, request UpdateCaptainRefundSettingsRequestObject) (UpdateCaptainRefundSettingsResponseObject, error)
+
+	// (GET /system/corporation-ledger/debts)
+	ListCorporationDebts(ctx context.Context, request ListCorporationDebtsRequestObject) (ListCorporationDebtsResponseObject, error)
+
+	// (POST /system/corporation-ledger/debts)
+	CreateCorporationDebt(ctx context.Context, request CreateCorporationDebtRequestObject) (CreateCorporationDebtResponseObject, error)
+
+	// (GET /system/corporation-ledger/debts/{id})
+	GetCorporationDebt(ctx context.Context, request GetCorporationDebtRequestObject) (GetCorporationDebtResponseObject, error)
+
+	// (POST /system/corporation-ledger/debts/{id}/repayments)
+	CreateCorporationRepayment(ctx context.Context, request CreateCorporationRepaymentRequestObject) (CreateCorporationRepaymentResponseObject, error)
+
+	// (POST /system/corporation-ledger/debts/{id}/reverse)
+	ReverseCorporationDebt(ctx context.Context, request ReverseCorporationDebtRequestObject) (ReverseCorporationDebtResponseObject, error)
+
+	// (POST /system/corporation-ledger/repayments/{id}/reverse)
+	ReverseCorporationRepayment(ctx context.Context, request ReverseCorporationRepaymentRequestObject) (ReverseCorporationRepaymentResponseObject, error)
+
+	// (GET /system/corporation-ledger/summary)
+	GetCorporationLedgerSummary(ctx context.Context, request GetCorporationLedgerSummaryRequestObject) (GetCorporationLedgerSummaryResponseObject, error)
 
 	// (POST /system/fuxi-hall/cards)
 	CreateCard(ctx context.Context, request CreateCardRequestObject) (CreateCardResponseObject, error)
@@ -52883,6 +53636,490 @@ func (r *UpdateCaptainRefundSettings200JSONResponse) FromCaptainRefundSettingsSu
 
 // FromBusinessError replaces the selected JSON response with a typed union variant.
 func (r *UpdateCaptainRefundSettings200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// ListCorporationDebts adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) ListCorporationDebts(ctx *gin.Context, params ListCorporationDebtsParams) {
+	var request ListCorporationDebtsRequestObject
+	request.Params = params
+
+	result, err := sh.ssi.ListCorporationDebts(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "listCorporationDebts", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitListCorporationDebtsResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "listCorporationDebts", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "listCorporationDebts", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromCorporationDebtPageSuccess replaces the selected JSON response with a typed union variant.
+func (r *ListCorporationDebts200JSONResponse) FromCorporationDebtPageSuccess(value CorporationDebtPageSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *ListCorporationDebts200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// CreateCorporationDebt adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) CreateCorporationDebt(ctx *gin.Context) {
+	var request CreateCorporationDebtRequestObject
+
+	policy := StrictGinBindingPolicy{}
+	if ctx.Request.Body == nil || ctx.Request.Body == http.NoBody {
+
+		if !policy.AllowEmptyBody {
+			sh.reportError(ctx, "createCorporationDebt", io.EOF, http.StatusBadRequest)
+			return
+		}
+
+	} else {
+		// Preserve only the operation's explicit legacy limit. JSON is
+		// decoded from the stream, as Gin ShouldBindJSON did.
+		if policy.MaxBodyBytes > 0 {
+			ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, policy.MaxBodyBytes)
+		}
+		contentType, contentParams, err := mime.ParseMediaType(ctx.GetHeader("Content-Type"))
+		_ = contentParams
+
+		// The legacy JSON-only endpoints use Gin ShouldBindJSON,
+		// independent of the header sent by the caller.
+		_ = err
+		contentType = "application/json"
+
+		switch {
+
+		case matchesStrictGinContentType("application/json", contentType) || contentType == "":
+
+			var body CreateCorporationDebtJSONRequestBody
+			if err := json.NewDecoder(ctx.Request.Body).Decode(&body); err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					sh.reportError(ctx, "createCorporationDebt", err, http.StatusRequestEntityTooLarge)
+					return
+				}
+				if errors.Is(err, io.EOF) && (policy.AllowEmptyBody || false) {
+					break
+				}
+				if !policy.AllowMalformedJSON {
+					sh.reportError(ctx, "createCorporationDebt", err, http.StatusBadRequest)
+					return
+				}
+				ctx.Set(strictGinJSONDecodeErrorKey, err)
+			} else if err := binding.Validator.ValidateStruct(&body); err != nil && !policy.AllowInvalidBinding {
+				sh.reportError(ctx, "createCorporationDebt", err, http.StatusBadRequest)
+				return
+			}
+			request.Body = &body
+
+		default:
+			sh.reportError(ctx, "createCorporationDebt", fmt.Errorf("unsupported Content-Type: %q", contentType), http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+
+	result, err := sh.ssi.CreateCorporationDebt(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "createCorporationDebt", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitCreateCorporationDebtResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "createCorporationDebt", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "createCorporationDebt", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromNullSuccess replaces the selected JSON response with a typed union variant.
+func (r *CreateCorporationDebt200JSONResponse) FromNullSuccess(value NullSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *CreateCorporationDebt200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// GetCorporationDebt adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) GetCorporationDebt(ctx *gin.Context, id int, params GetCorporationDebtParams) {
+	var request GetCorporationDebtRequestObject
+	request.Id = id
+	request.Params = params
+
+	result, err := sh.ssi.GetCorporationDebt(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "getCorporationDebt", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitGetCorporationDebtResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "getCorporationDebt", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "getCorporationDebt", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromCorporationDebtDetailSuccess replaces the selected JSON response with a typed union variant.
+func (r *GetCorporationDebt200JSONResponse) FromCorporationDebtDetailSuccess(value CorporationDebtDetailSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *GetCorporationDebt200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// CreateCorporationRepayment adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) CreateCorporationRepayment(ctx *gin.Context, id int) {
+	var request CreateCorporationRepaymentRequestObject
+	request.Id = id
+
+	policy := StrictGinBindingPolicy{}
+	if ctx.Request.Body == nil || ctx.Request.Body == http.NoBody {
+
+		if !policy.AllowEmptyBody {
+			sh.reportError(ctx, "createCorporationRepayment", io.EOF, http.StatusBadRequest)
+			return
+		}
+
+	} else {
+		// Preserve only the operation's explicit legacy limit. JSON is
+		// decoded from the stream, as Gin ShouldBindJSON did.
+		if policy.MaxBodyBytes > 0 {
+			ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, policy.MaxBodyBytes)
+		}
+		contentType, contentParams, err := mime.ParseMediaType(ctx.GetHeader("Content-Type"))
+		_ = contentParams
+
+		// The legacy JSON-only endpoints use Gin ShouldBindJSON,
+		// independent of the header sent by the caller.
+		_ = err
+		contentType = "application/json"
+
+		switch {
+
+		case matchesStrictGinContentType("application/json", contentType) || contentType == "":
+
+			var body CreateCorporationRepaymentJSONRequestBody
+			if err := json.NewDecoder(ctx.Request.Body).Decode(&body); err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					sh.reportError(ctx, "createCorporationRepayment", err, http.StatusRequestEntityTooLarge)
+					return
+				}
+				if errors.Is(err, io.EOF) && (policy.AllowEmptyBody || false) {
+					break
+				}
+				if !policy.AllowMalformedJSON {
+					sh.reportError(ctx, "createCorporationRepayment", err, http.StatusBadRequest)
+					return
+				}
+				ctx.Set(strictGinJSONDecodeErrorKey, err)
+			} else if err := binding.Validator.ValidateStruct(&body); err != nil && !policy.AllowInvalidBinding {
+				sh.reportError(ctx, "createCorporationRepayment", err, http.StatusBadRequest)
+				return
+			}
+			request.Body = &body
+
+		default:
+			sh.reportError(ctx, "createCorporationRepayment", fmt.Errorf("unsupported Content-Type: %q", contentType), http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+
+	result, err := sh.ssi.CreateCorporationRepayment(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "createCorporationRepayment", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitCreateCorporationRepaymentResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "createCorporationRepayment", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "createCorporationRepayment", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromNullSuccess replaces the selected JSON response with a typed union variant.
+func (r *CreateCorporationRepayment200JSONResponse) FromNullSuccess(value NullSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *CreateCorporationRepayment200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// ReverseCorporationDebt adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) ReverseCorporationDebt(ctx *gin.Context, id int) {
+	var request ReverseCorporationDebtRequestObject
+	request.Id = id
+
+	policy := StrictGinBindingPolicy{}
+	if ctx.Request.Body == nil || ctx.Request.Body == http.NoBody {
+
+		if !policy.AllowEmptyBody {
+			sh.reportError(ctx, "reverseCorporationDebt", io.EOF, http.StatusBadRequest)
+			return
+		}
+
+	} else {
+		// Preserve only the operation's explicit legacy limit. JSON is
+		// decoded from the stream, as Gin ShouldBindJSON did.
+		if policy.MaxBodyBytes > 0 {
+			ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, policy.MaxBodyBytes)
+		}
+		contentType, contentParams, err := mime.ParseMediaType(ctx.GetHeader("Content-Type"))
+		_ = contentParams
+
+		// The legacy JSON-only endpoints use Gin ShouldBindJSON,
+		// independent of the header sent by the caller.
+		_ = err
+		contentType = "application/json"
+
+		switch {
+
+		case matchesStrictGinContentType("application/json", contentType) || contentType == "":
+
+			var body ReverseCorporationDebtJSONRequestBody
+			if err := json.NewDecoder(ctx.Request.Body).Decode(&body); err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					sh.reportError(ctx, "reverseCorporationDebt", err, http.StatusRequestEntityTooLarge)
+					return
+				}
+				if errors.Is(err, io.EOF) && (policy.AllowEmptyBody || false) {
+					break
+				}
+				if !policy.AllowMalformedJSON {
+					sh.reportError(ctx, "reverseCorporationDebt", err, http.StatusBadRequest)
+					return
+				}
+				ctx.Set(strictGinJSONDecodeErrorKey, err)
+			} else if err := binding.Validator.ValidateStruct(&body); err != nil && !policy.AllowInvalidBinding {
+				sh.reportError(ctx, "reverseCorporationDebt", err, http.StatusBadRequest)
+				return
+			}
+			request.Body = &body
+
+		default:
+			sh.reportError(ctx, "reverseCorporationDebt", fmt.Errorf("unsupported Content-Type: %q", contentType), http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+
+	result, err := sh.ssi.ReverseCorporationDebt(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "reverseCorporationDebt", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitReverseCorporationDebtResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "reverseCorporationDebt", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "reverseCorporationDebt", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromNullSuccess replaces the selected JSON response with a typed union variant.
+func (r *ReverseCorporationDebt200JSONResponse) FromNullSuccess(value NullSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *ReverseCorporationDebt200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// ReverseCorporationRepayment adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) ReverseCorporationRepayment(ctx *gin.Context, id int) {
+	var request ReverseCorporationRepaymentRequestObject
+	request.Id = id
+
+	policy := StrictGinBindingPolicy{}
+	if ctx.Request.Body == nil || ctx.Request.Body == http.NoBody {
+
+		if !policy.AllowEmptyBody {
+			sh.reportError(ctx, "reverseCorporationRepayment", io.EOF, http.StatusBadRequest)
+			return
+		}
+
+	} else {
+		// Preserve only the operation's explicit legacy limit. JSON is
+		// decoded from the stream, as Gin ShouldBindJSON did.
+		if policy.MaxBodyBytes > 0 {
+			ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, policy.MaxBodyBytes)
+		}
+		contentType, contentParams, err := mime.ParseMediaType(ctx.GetHeader("Content-Type"))
+		_ = contentParams
+
+		// The legacy JSON-only endpoints use Gin ShouldBindJSON,
+		// independent of the header sent by the caller.
+		_ = err
+		contentType = "application/json"
+
+		switch {
+
+		case matchesStrictGinContentType("application/json", contentType) || contentType == "":
+
+			var body ReverseCorporationRepaymentJSONRequestBody
+			if err := json.NewDecoder(ctx.Request.Body).Decode(&body); err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					sh.reportError(ctx, "reverseCorporationRepayment", err, http.StatusRequestEntityTooLarge)
+					return
+				}
+				if errors.Is(err, io.EOF) && (policy.AllowEmptyBody || false) {
+					break
+				}
+				if !policy.AllowMalformedJSON {
+					sh.reportError(ctx, "reverseCorporationRepayment", err, http.StatusBadRequest)
+					return
+				}
+				ctx.Set(strictGinJSONDecodeErrorKey, err)
+			} else if err := binding.Validator.ValidateStruct(&body); err != nil && !policy.AllowInvalidBinding {
+				sh.reportError(ctx, "reverseCorporationRepayment", err, http.StatusBadRequest)
+				return
+			}
+			request.Body = &body
+
+		default:
+			sh.reportError(ctx, "reverseCorporationRepayment", fmt.Errorf("unsupported Content-Type: %q", contentType), http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+
+	result, err := sh.ssi.ReverseCorporationRepayment(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "reverseCorporationRepayment", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitReverseCorporationRepaymentResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "reverseCorporationRepayment", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "reverseCorporationRepayment", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromNullSuccess replaces the selected JSON response with a typed union variant.
+func (r *ReverseCorporationRepayment200JSONResponse) FromNullSuccess(value NullSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *ReverseCorporationRepayment200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// GetCorporationLedgerSummary adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) GetCorporationLedgerSummary(ctx *gin.Context) {
+	var request GetCorporationLedgerSummaryRequestObject
+
+	result, err := sh.ssi.GetCorporationLedgerSummary(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "getCorporationLedgerSummary", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitGetCorporationLedgerSummaryResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "getCorporationLedgerSummary", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "getCorporationLedgerSummary", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromCorporationLedgerSummarySuccess replaces the selected JSON response with a typed union variant.
+func (r *GetCorporationLedgerSummary200JSONResponse) FromCorporationLedgerSummarySuccess(value CorporationLedgerSummarySuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *GetCorporationLedgerSummary200JSONResponse) FromBusinessError(value BusinessError) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err

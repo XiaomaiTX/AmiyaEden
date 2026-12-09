@@ -49,6 +49,8 @@ source_of_truth:
 
 ## 核心表分组
 
+军团往来账使用独立的 `corporation_debt` 与 `corporation_repayment`，由 `server/internal/model/corporation_ledger.go` 定义并在启动 AutoMigrate 注册。欠款通过 `user_id` 关联被记账账号，还款通过 `debt_id` 关联欠款。正金额以 `amount_cents int64` 保存，原始记录不软删除；`reversed_at`、`reversed_by`、`reversal_reason` 保留冲销历史。两表各自通过唯一 `request_id` 防止重复入账。历史归属保留账号 ID，不随用户注销级联删除。详情及不变量见[军团往来账](../features/current/corporation-ledger.md)。
+
 当前应用表大致分为这些分组：
 
 - 认证与用户：`user`、`eve_character`、`mumble_identity`

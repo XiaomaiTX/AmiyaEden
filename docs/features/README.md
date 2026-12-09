@@ -24,6 +24,7 @@ source_of_truth:
 - [commerce.md](current/commerce.md)
 - [corporation-access-policy.md](current/corporation-access-policy.md)
 - [corporation-admissions.md](current/corporation-admissions.md)
+- [军团往来账](current/corporation-ledger.md)
 - [corporation-structures.md](current/corporation-structures.md)
 - [dashboard-galaxy-registry.md](current/dashboard-galaxy-registry.md)
 - [fuxi-hall.md](current/fuxi-hall.md)

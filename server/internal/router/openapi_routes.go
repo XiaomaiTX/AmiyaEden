@@ -50,6 +50,7 @@ func registerOpenAPIRoutes(r gin.IRouter, taskSvc *service.TaskService) {
 		*handler.BlacklistHandler
 		*handler.ToolBookmarkHandler
 		*handler.SalaryHandler
+		*handler.CorporationLedgerHandler
 		*handler.BadgeHandler
 		*handler.AutoRoleHandler
 		*handler.EveSSOHandler
@@ -95,6 +96,7 @@ func registerOpenAPIRoutes(r gin.IRouter, taskSvc *service.TaskService) {
 		BlacklistHandler:            handler.NewBlacklistHandler(),
 		ToolBookmarkHandler:         handler.NewToolBookmarkHandler(),
 		SalaryHandler:               handler.NewSalaryHandler(),
+		CorporationLedgerHandler:    handler.NewCorporationLedgerHandler(),
 		BadgeHandler:                handler.NewBadgeHandler(),
 		AutoRoleHandler:             handler.NewAutoRoleHandler(),
 		EveSSOHandler:               handler.NewEveSSOHandler(),
