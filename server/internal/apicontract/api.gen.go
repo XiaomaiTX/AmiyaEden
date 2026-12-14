@@ -5686,7 +5686,7 @@ type PapExchangeSuccess struct {
 // PapExchangeSuccessCode defines model for PapExchangeSuccess.Code.
 type PapExchangeSuccessCode int
 
-// PublicSiteConfig Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+// PublicSiteConfig Non-sensitive site branding projection, safe for anonymous readers before login. Includes the primary corporation ID for EVE logo rendering, display strings and public links, but no credentials or administrative options.
 type PublicSiteConfig struct {
 	// DisplayName Organization display name; configuration validation keeps it non-empty.
 	DisplayName string `json:"display_name"`
@@ -5696,6 +5696,9 @@ type PublicSiteConfig struct {
 
 	// Links Install-level public outbound links. Only configured keys appear; an absent key means this installation declares no such link and the consumer hides the entry point. No key has a built-in fallback address, so an empty object and an omitted links field both mean "no links".
 	Links *PublicSiteConfigLinks `json:"links,omitempty"`
+
+	// PrimaryCorporationId Installation primary corporation used for the sidebar logo and favicon.
+	PrimaryCorporationId int64 `json:"primary_corporation_id"`
 
 	// SiteTitle Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name.
 	SiteTitle string `json:"site_title"`
@@ -5726,7 +5729,7 @@ type PublicSiteConfigLinks struct {
 type PublicSiteConfigSuccess struct {
 	Code PublicSiteConfigSuccessCode `json:"code"`
 
-	// Data Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+	// Data Non-sensitive site branding projection, safe for anonymous readers before login. Includes the primary corporation ID for EVE logo rendering, display strings and public links, but no credentials or administrative options.
 	Data PublicSiteConfig `json:"data"`
 	Msg  string           `json:"msg"`
 }

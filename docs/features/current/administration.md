@@ -97,6 +97,7 @@ source_of_truth:
 For role assignment rules and super_admin protection, see `docs/architecture/auth-and-permissions.md`. Below are invariants specific to the administration module:
 
 - 系统军团 ID 与网站标题只来自安装配置 `organization`，由启动加载到进程内组织身份（`global.OrganizationIdentity()`）；不写数据库绑定记录，也不通过 API 或 UI 修改，不回退内置军团常量
+- 站点图标（浏览器 favicon）与侧边栏 Logo 取安装主军团的 EVE 图像（`images.evetech.net/corporations/{primary_corporation_id}/logo`），因此 `GET /api/v1/public/site-config` 会在匿名响应中带出 `primary_corporation_id`；该字段仅是公开图像用的数字 ID，不构成身份端点，加载前或读取失败时前端回退到内置中性图标
 - 基础配置页不再允许编辑军团 ID 或网站标题
 - 管理员侧用户列表 `/api/v1/system/user` 的职权列只以有序 `roles[]` 为准，不再暴露历史单值 `role`
 - 管理员侧用户列表同时返回该用户全部已绑定人物及每个人物的 `total_sp` 快照与 `token_invalid` 状态

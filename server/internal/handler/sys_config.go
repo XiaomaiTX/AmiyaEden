@@ -83,8 +83,9 @@ func publicSiteConfig() (apicontract.PublicSiteConfig, error) {
 		return apicontract.PublicSiteConfig{}, fmt.Errorf("读取组织身份失败: %w", err)
 	}
 	site := apicontract.PublicSiteConfig{
-		DisplayName: provider.DisplayName(),
-		SiteTitle:   provider.SiteTitle(),
+		DisplayName:          provider.DisplayName(),
+		SiteTitle:            provider.SiteTitle(),
+		PrimaryCorporationId: provider.PrimaryCorporationID(),
 	}
 	if links := publicSiteConfigLinks(); links != nil {
 		site.Links = links
