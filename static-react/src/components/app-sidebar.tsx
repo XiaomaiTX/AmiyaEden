@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/sidebar'
 import { useI18n } from '@/i18n'
 import { buildShellMenuSections } from '@/layout/menu-config'
-import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
+import { buildEveCharacterPortraitUrl, buildEveCorporationLogoUrl } from '@/lib/eve-image'
 import { resolveSiteDisplayName } from '@/lib/site-links'
 import { useBadgeStore, useSessionStore } from '@/stores'
 import { useSiteConfigStore } from '@/stores/site-config-store'
@@ -25,6 +25,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const { context: admissionContext } = useAdmissionContext()
   const siteConfig = useSiteConfigStore((state) => state.config)
   const displayName = resolveSiteDisplayName(siteConfig)
+  const corporationLogoUrl = buildEveCorporationLogoUrl(siteConfig?.primary_corporation_id ?? 0)
   const characterName = useSessionStore((state) => state.characterName)
   const characterId = useSessionStore((state) => state.characterId)
   const primaryCharacterId = useSessionStore((state) => state.primaryCharacterId)
@@ -53,19 +54,27 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" href="/">
-              <svg
-                aria-hidden="true"
-                className="size-8 shrink-0 rounded-lg"
-                viewBox="0 0 64 64"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <rect width="64" height="64" rx="14" className="fill-sidebar-primary" />
-                <path
-                  d="M16 14h32v10H28v8h16v10H28v8h20v10H16z"
-                  className="fill-primary-foreground"
+              {corporationLogoUrl ? (
+                <img
+                  className="size-8 shrink-0 rounded-lg object-cover"
+                  src={corporationLogoUrl}
+                  alt={displayName}
                 />
-                <path d="M28 24h20v8H28z" className="fill-primary-foreground" />
-              </svg>
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  className="size-8 shrink-0 rounded-lg"
+                  viewBox="0 0 64 64"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <rect width="64" height="64" rx="14" className="fill-sidebar-primary" />
+                  <path
+                    d="M16 14h32v10H28v8h16v10H28v8h20v10H16z"
+                    className="fill-primary-foreground"
+                  />
+                  <path d="M28 24h20v8H28z" className="fill-primary-foreground" />
+                </svg>
+              )}
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{displayName}</span>
                 <span className="truncate text-xs">{t('shell.subtitle')}</span>

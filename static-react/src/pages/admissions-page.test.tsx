@@ -146,6 +146,7 @@ beforeEach(() => {
     config: {
       display_name: 'Example Legion',
       site_title: 'Example Eden',
+      primary_corporation_id: 98000001,
       links: { seat_directory: 'https://seat.example.test/character/list' },
     },
     loaded: true,

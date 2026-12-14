@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { fetchPublicSiteConfig } from '@/api/public-site-config'
 import type { PublicSiteConfig } from '@/api/generated/client'
 import neutralLogo from '@imgs/common/logo.webp'
+import { buildEveCorporationLogoUrl } from '@/utils/eve-image'
+import { applySiteFavicon } from '@/utils/site-icon'
 import { resolvePublicLinks, resolvePublicSiteTitle } from '@/utils/public-links'
 import { syncDisplayLabels } from '@/locales/labels'
 
@@ -22,6 +24,7 @@ export const useSysConfigStore = defineStore('sysConfig', () => {
       if (requestVersion === version) {
         publicConfig.value = config
         syncDisplayLabels(config)
+        applySiteFavicon(config)
       }
     } catch {
       if (requestVersion === version && !loaded.value) {
@@ -46,7 +49,9 @@ export const useSysConfigStore = defineStore('sysConfig', () => {
 
   const publicLinks = computed(() => resolvePublicLinks(publicConfig.value))
 
-  const logoUrl = computed(() => neutralLogo)
+  const logoUrl = computed(
+    () => buildEveCorporationLogoUrl(publicConfig.value?.primary_corporation_id ?? 0) || neutralLogo
+  )
 
   async function ensureLoaded(): Promise<void> {
     if (pending) await pending

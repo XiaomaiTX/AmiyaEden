@@ -287,9 +287,10 @@ components:
         recruit_guide: { type: string, description: 'Recruiting guide page.' }
     PublicSiteConfig:
       type: object
-      description: Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
-      required: [display_name, site_title]
+      description: Non-sensitive site branding projection, safe for anonymous readers before login. Includes the primary corporation ID for EVE logo rendering, display strings and public links, but no credentials or administrative options.
+      required: [display_name, site_title, primary_corporation_id]
       properties:
+        primary_corporation_id: { type: integer, format: int64, minimum: 1, description: 'Installation primary corporation used for the sidebar logo and favicon.' }
         display_name: { type: string, description: 'Organization display name; configuration validation keeps it non-empty.' }
         site_title: { type: string, description: 'Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name.' }
         wallet_label: { type: string, minLength: 1, description: 'Custom wallet display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.' }

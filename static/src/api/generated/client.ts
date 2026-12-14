@@ -6641,9 +6641,14 @@ export interface PublicSiteConfigLinks {
 }
 
 /**
- * Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+ * Non-sensitive site branding projection, safe for anonymous readers before login. Includes the primary corporation ID for EVE logo rendering, display strings and public links, but no credentials or administrative options.
  */
 export interface PublicSiteConfig {
+  /**
+   * Installation primary corporation used for the sidebar logo and favicon.
+   * @minimum 1
+   */
+  primary_corporation_id: number;
   /** Organization display name; configuration validation keeps it non-empty. */
   display_name: string;
   /** Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name. */
