@@ -93,12 +93,12 @@
   },
   "refund": {
     "isk": "ISK",
-    "coin": "Fuxi Coins",
+    "coin": "[[wallet]]",
     "title": "Captain tax refund",
     "manage": "Review captain refunds",
     "settings": "Captain Refund Settings",
     "settingsTitle": "Captain Refund and Newbro Eligibility Settings",
-    "settingsHint": "Newbro eligibility rules are shared by captain refunds and mentor applications. Total SP across all bound characters and the oldest character's age must each be at or below their configured limits. Users with no bound characters or any missing character data are ineligible. Age uses the in-game character birthday, not website registration time. 1 Fuxi coin = 1 million ISK.",
+    "settingsHint": "Newbro eligibility rules are shared by captain refunds and mentor applications. Total SP across all bound characters and the oldest character's age must each be at or below their configured limits. Users with no bound characters or any missing character data are ineligible. Age uses the in-game character birthday, not website registration time. Refunds are settled at the conversion rate configured for this site.",
     "hint": "Uses locally synchronized bounty journals within the last 30 days; enter the range in EVE UTC. The captain's bounty in the selected system counts directly. A member bounty counts only when a same-type journal in the same system is within five minutes of a captain journal. At least one eligible newbro member must have qualifying bounty. Any claimed reward journal blocks the whole application.",
     "captain": "Captain character",
     "system": "Solar system",
@@ -112,7 +112,7 @@
     "details": "View details",
     "bounty": "Bounty",
     "taxRate": "Refund tax rate",
-    "reward": "Reward (Fuxi coins)",
+    "reward": "Reward ([[wallet]])",
     "character": "Character",
     "newbro": "Newbro eligibility",
     "sp": "User total character SP",
@@ -266,6 +266,7 @@
   },
   "common": {
     "tips": "Prompt",
+    "notProvided": "Not configured",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "close": "Close",
@@ -599,9 +600,9 @@
       "territoryFacilities": "Territory & Facilities",
       "finance": "Finance & Settlement",
       "iskWallet": "ISK Wallet Journal",
-      "fuxiShop": "Fuxi Store",
-      "fuxiWallet": "Fuxi Coin Wallet",
-      "fuxiWalletManagement": "Fuxi Coin Wallet Management"
+      "fuxiShop": "Shop",
+      "fuxiWallet": "[[wallet]]",
+      "fuxiWalletManagement": "[[wallet]] Management"
     },
     "login": {
       "title": "Login"
@@ -632,7 +633,7 @@
       "userCenter": "User Center",
       "menu": "Menu Manage",
       "taskManager": "Task Manager",
-      "wallet": "Wallet Management",
+      "wallet": "[[wallet]] Management",
       "ticketManagement": "Ticket Management",
       "ticketCategories": "Ticket Categories",
       "ticketStatistics": "Ticket Statistics",
@@ -669,7 +670,7 @@
       "browse": "Browse Products",
       "manage": "Shop Management",
       "orderManage": "Order Management",
-      "wallet": "My Wallet"
+      "wallet": "My [[wallet]]"
     },
     "characters": {
       "title": "Characters"
@@ -731,9 +732,9 @@
       "toolBookmarks": "Tool Sites"
     },
     "fuxiHall": {
-      "title": "Fuxi Hall",
-      "manage": "Fuxi Hall Management",
-      "fame": "Fuxi Hall of Fame"
+      "title": "[[hall]]",
+      "manage": "[[hall]] Management",
+      "fame": "[[hall]]"
     },
     "announcements": {
       "title": "Corporation announcements"
@@ -763,7 +764,7 @@
       "assignRole": "Assign Role",
       "executeTask": "Execute Task",
       "updateSchedule": "Update Schedule",
-      "adjustBalance": "Adjust Balance",
+      "adjustBalance": "Adjust [[wallet]]",
       "viewLog": "View Log",
       "viewAuditDetail": "View Audit Detail",
       "editExchangeRate": "Edit Exchange Rate",
@@ -798,7 +799,7 @@
     "public": {
       "emptyTitle": "No Members Yet",
       "emptySubtitle": "Admins can add cards from the management page",
-      "loadFailed": "Failed to load Fuxi Hall page"
+      "loadFailed": "Failed to load [[hall]] page"
     },
     "manage": {
       "addCard": "Add Card",
@@ -839,17 +840,16 @@
       "saveSuccess": "Saved successfully",
       "saveFailed": "Save failed",
       "deleteSuccess": "Deleted successfully",
-      "loadFailed": "Failed to load Fuxi Hall management data",
+      "loadFailed": "Failed to load [[hall]] management data",
       "sortFailed": "Failed to save ordering",
       "uploadSuccess": "Image uploaded successfully"
     },
     "fame": {
-      "title": "Fuxi Hall of Fame",
       "current": "Current management",
       "qq": "QQ",
       "copyQQ": "Copy QQ number",
       "copyCharacterName": "Copy character name",
-      "tenure": "Main character total time in Fuxi",
+      "tenure": "Main character total time in this organization",
       "duration": "{years} years {months} months",
       "unknown": "No record yet",
       "editMine": "Edit my card",
@@ -1634,16 +1634,16 @@
     "minimumPap": "Minimum PAP",
     "minimumPapPlaceholder": "Count (0 = no limit)",
     "minimumPapHint": "If set, the user's corporation fleet PAP total must be greater than this value",
-    "minimumFuxiLegionYears": "Minimum Fuxi Legion Tenure",
+    "minimumFuxiLegionYears": "Minimum Organization Tenure",
     "minimumFuxiLegionYearsPlaceholder": "Years (0 = no limit)",
-    "minimumFuxiLegionYearsHint": "If set, the user must have at least one character whose cumulative Fuxi Legion tenure reaches this value",
-    "payByFuxiCoin": "Pay By Fuxi Coin",
+    "minimumFuxiLegionYearsHint": "If set, the user must have at least one character whose cumulative tenure in this organization reaches this value",
+    "payByFuxiCoin": "Pay By [[wallet]]",
     "payByFuxiCoinPlaceholder": "Amount (0 = disabled)",
     "payByFuxiCoinHint": "If greater than 0, delivering this welfare credits the applicant wallet automatically.",
     "autoApproveThreshold": "Auto-Approve Threshold",
     "autoApproveThresholdPlaceholder": "Amount (0 = disable auto-approve)",
-    "autoApproveThresholdHint": "Only admins can change this threshold. Eligible welfare claims with a Fuxi Coin payout below it are delivered automatically.",
-    "autoApproveThresholdDetail": "When a welfare pays more than 0 and less than this threshold in Fuxi Coin, applying will deliver it immediately and create the wallet transaction.",
+    "autoApproveThresholdHint": "Only admins can change this threshold. Eligible welfare claims with a [[wallet]] payout below it are delivered automatically.",
+    "autoApproveThresholdDetail": "When a welfare pays more than 0 and less than this threshold in [[wallet]], applying will deliver it immediately and create the wallet transaction.",
     "loadConfigFailed": "Failed to load auto-approve config",
     "saveConfigSuccess": "Auto-approve config saved successfully",
     "saveConfigFailed": "Failed to save auto-approve config",
@@ -1697,7 +1697,7 @@
     "ineligibleReasonJoiner": ", ",
     "ineligibleReasonPap": "Alliance PAP insufficient",
     "ineligibleReasonSkill": "Skill requirements not met",
-    "ineligibleReasonLegionYears": "Fuxi Legion tenure requirement not met",
+    "ineligibleReasonLegionYears": "Organization tenure requirement not met",
     "ineligibleReasonSkillPlan": "Skill plan {plans} not completed",
     "evidenceDialogTitle": "Upload Evidence",
     "evidenceDialogHint": "This welfare requires you to upload an image as evidence before applying.",
@@ -1705,7 +1705,7 @@
     "uploadEvidenceBtn": "Choose Image",
     "skillPlanningAlertPrefix": "Go to ",
     "skillPlanningCheckLink": "Skill Planning - Check Completion",
-    "multicharRewardBanner": "Multi-character welfare policy: for per-character welfare with Fuxi Coin payout, the first 3 characters per user receive 100%, characters 4-6 receive 50%, and the rest receive no Fuxi Coin. Exact values depend on admin configuration."
+    "multicharRewardBanner": "Multi-character welfare policy: for per-character welfare with [[wallet]] payout, the first 3 characters per user receive 100%, characters 4-6 receive 50%, and the rest receive no [[wallet]]. Exact values depend on admin configuration."
   },
   "welfareApproval": {
     "pendingTab": "Pending Delivery",
@@ -1735,7 +1735,7 @@
       "character_not_owned": "the selected character is no longer owned by the applicant",
       "age_limit": "the character age limit is exceeded",
       "minimum_pap": "the minimum corporation PAP requirement is not met",
-      "minimum_fuxi_legion_years": "the Fuxi Legion tenure requirement is not met",
+      "minimum_fuxi_legion_years": "the organization tenure requirement is not met",
       "evidence_missing": "required evidence is missing",
       "skill_plan": "the skill-plan requirement is not met",
       "unknown": "an eligibility requirement is not met"
@@ -1751,11 +1751,11 @@
     "deleteHistorySuccess": "Application record deleted"
   },
   "shop": {
-    "currency": "Fuxi Coin",
+    "currency": "[[wallet]]",
     "products": "Products",
     "allTypes": "All Types",
     "typeNormal": "Normal",
-    "myBalance": "My Balance",
+    "myBalance": "My [[wallet]]",
     "unlimitedStock": "In Stock",
     "stockRemaining": "Stock: {n}",
     "limitPerUser": "Limit {n} per person",
@@ -2004,7 +2004,7 @@
       "totalPap": "Corporation PAP",
       "daysActive": "Active Days",
       "distributedStages": "Rewarded Stages",
-      "distributedRewardAmount": "Distributed Fuxi Coin",
+      "distributedRewardAmount": "Distributed [[wallet]]",
       "noDistributedStages": "None",
       "accept": "Accept",
       "reject": "@:welfareApproval.rejectBtn",
@@ -2260,11 +2260,11 @@
       "success": "Ping sent"
     },
     "wallet": {
-      "title": "My Wallet",
-      "balance": "Balance",
+      "title": "My [[wallet]]",
+      "balance": "[[wallet]]",
       "transactions": "Transactions",
       "amount": "@:common.amount",
-      "balanceAfter": "Balance After",
+      "balanceAfter": "[[wallet]] After",
       "reason": "@:common.reason",
       "refType": "@:common.type",
       "time": "@:common.time",
@@ -2551,7 +2551,7 @@
       "title": "My SRP Applications",
       "formTitle": "Apply for SRP",
       "infoText": "Select the killmail and fleet operation you wish to submit. If you can't find the killmail, verify your account is properly linked and wait up to 1 hour for refresh. If you can't find the fleet, contact the FC to update the operation info or issue PAP.",
-      "seatLink": "Please note that the Fuxi System does not issue reimbursements for Alliance fleets; please click this link to apply for Alliance reimbursement.",
+      "srpHelp": "See the SRP application guide",
       "dialogTitle": "Submit SRP Application",
       "submitBtn": "Submit SRP Application",
       "submitBtnText": "Submit",
@@ -2630,7 +2630,7 @@
       "resetBtn": "@:common.reset",
       "payoutModeLabel": "Payout Mode",
       "payoutModes": {
-        "fuxiCoin": "Fuxi Coin",
+        "fuxiCoin": "[[wallet]]",
         "manualTransfer": "Manual Transfer"
       },
       "exportBtn": "Export Data",
@@ -2655,9 +2655,9 @@
       "batchPayoutConfirmTitle": "Batch Payout",
       "batchPayoutConfirmText": "Mark all approved unpaid SRP requests for {name} as paid? Total: {amount} ISK",
       "batchPayoutSuccess": "Batch payout successful",
-      "fuxiBatchPayoutConfirmTitle": "Batch Fuxi Coin SRP",
-      "fuxiBatchPayoutConfirmText": "Issue Fuxi Coin for all approved unpaid SRP requests now and conclude them?",
-      "fuxiBatchPayoutSuccess": "Fuxi Coin SRP complete: {users} users, {applications} requests, {amount} coins",
+      "fuxiBatchPayoutConfirmTitle": "Batch [[wallet]] SRP",
+      "fuxiBatchPayoutConfirmText": "Issue [[wallet]] for all approved unpaid SRP requests now and conclude them?",
+      "fuxiBatchPayoutSuccess": "[[wallet]] SRP complete: {users} users, {applications} requests, {amount} [[wallet]]",
       "autoApproveFleetRequired": "Select the fleet to run auto-approve against first",
       "autoApproveSuccess": "Auto-approve complete: approved {approved}, skipped {skipped}",
       "finalAmount": "Final Amount",
@@ -2675,9 +2675,9 @@
       "approveSuccess": "Approved",
       "rejectSuccess": "Rejected",
       "payoutSuccess": "Payout successful",
-      "fuxiPayoutConfirmTitle": "Fuxi Coin SRP",
-      "fuxiPayoutConfirmText": "Issue {amount} Fuxi Coin to {name} for {ship} and conclude this SRP request?",
-      "fuxiPayoutSuccess": "Fuxi Coin SRP issued: {amount} coins",
+      "fuxiPayoutConfirmTitle": "[[wallet]] SRP",
+      "fuxiPayoutConfirmText": "Issue [[wallet]] to {name} for {ship} and conclude this SRP request? The credited amount follows the server-side conversion.",
+      "fuxiPayoutSuccess": "[[wallet]] SRP issued",
       "rejectRequired": "A note is required when rejecting",
       "unknownReviewer": "Reviewer",
       "defaultApproveNote": "SRP manually approved by {mainCharacterName}. Contact them in QQ group if you have questions.",
@@ -2795,15 +2795,6 @@
     "fetchTriggered": "Fetch triggered, please refresh later",
     "fetchFailed": "Failed to trigger fetch",
     "emptyData": "No alliance PAP data for this month",
-    "importBtnSEAT": "Import from SEAT",
-    "importFormSEAT": {
-      "fields": {
-        "laravelSession": "laravel_session",
-        "cfClearance": "cf_clearance (optional)",
-        "UA": "UA (optional)"
-      },
-      "fetchPapError": "Failed to fetch PAP data from SEAT, status code: {status}"
-    },
     "importBtnXLS": "Import from XLS",
     "importNoData": "No valid data found, check columns (primary_character_name, monthly_pap, calculated_at)",
     "importFailed": "Import failed",
@@ -2851,22 +2842,22 @@
     "title": "PAP Exchange Rate Config",
     "fcSection": "FC Salary Settings",
     "ratesSection": "PAP Exchange Rates",
-    "tip": "Configure the Fuxi Coin conversion rate for each fleet PAP type, plus the FC fixed salary and monthly wage cap.",
+    "tip": "Configure the [[wallet]] conversion rate for each fleet PAP type, plus the FC fixed salary and monthly wage cap.",
     "loadFailed": "Failed to load exchange rate config",
     "saveSuccess": "Exchange rate config saved",
     "saveFailed": "Failed to save exchange rate config",
     "fcSalary": "FC Salary",
     "fcSalaryHint": "The FC receives this fixed amount when PAP is issued. Default: 400.",
-    "fcSalaryUnit": "Fuxi Coin",
+    "fcSalaryUnit": "[[wallet]]",
     "fcSalaryMonthlyLimit": "FC Salary Monthly Cap",
     "fcSalaryMonthlyLimitHint": "The maximum number of salary payouts a single FC can receive each month. Default: 5.",
     "fcSalaryMonthlyLimitUnit": "times / month",
     "adminAward": "Admin Delivery Award",
-    "adminAwardHint": "When an admin manually delivers a welfare claim or shop order, the admin receives this many Fuxi Coin automatically. Welfare officers and shop-order operators do not receive it. Set to 0 to disable. Default: 10.",
+    "adminAwardHint": "When an admin manually delivers a welfare claim or shop order, the admin receives this many [[wallet]] automatically. Welfare officers and shop-order operators do not receive it. Set to 0 to disable. Default: 10.",
     "columns": {
       "type": "PAP Type",
       "rate": "Exchange Rate",
-      "rateUnit": "Fuxi Coin / 1 PAP",
+      "rateUnit": "[[wallet]] / 1 PAP",
       "updatedAt": "Updated At"
     },
     "multicharSection": "Multi-Character Reward Restriction",
@@ -3036,7 +3027,6 @@
         "nickname": "@:newbro.common.nickname",
         "contact": "@:welfareApproval.contact",
         "product": "Product",
-        "iskTotal": "ISK Total",
         "quantity": "Qty",
         "totalPrice": "Total",
         "reviewerName": "Operator",
@@ -3052,13 +3042,13 @@
   },
   "walletAdmin": {
     "tabs": {
-      "wallets": "Wallets",
+      "wallets": "[[wallet]]",
       "transactions": "Transactions",
       "logs": "Operation Logs",
       "analysis": "Analysis"
     },
-    "adjustTitle": "Adjust User Wallet",
-    "adjustBalance": "Manual Balance Adjustment",
+    "adjustTitle": "Adjust User [[wallet]]",
+    "adjustBalance": "Manual [[wallet]] Adjustment",
     "fields": {
       "targetUserId": "Target User ID",
       "action": "Action",
@@ -3108,24 +3098,24 @@
       "reason": "Please enter a reason"
     },
     "messages": {
-      "adjustSuccess": "Balance adjusted",
+      "adjustSuccess": "[[wallet]] adjusted",
       "actionFailed": "Operation failed"
     },
     "wallets": {
-      "balance": "Balance"
+      "balance": "[[wallet]]"
     },
     "transactions": {
       "userId": "User ID",
       "characterName": "Main Character",
       "amount": "@:common.amount",
-      "balanceAfter": "Balance",
+      "balanceAfter": "[[wallet]]",
       "operator": "Operator"
     },
     "logs": {
       "operator": "Operator",
       "targetUser": "Target User",
-      "before": "Balance Before",
-      "after": "Balance After"
+      "before": "[[wallet]] Before",
+      "after": "[[wallet]] After"
     },
     "analysis": {
       "startDate": "Start date",
@@ -3134,8 +3124,8 @@
       "endDateAllHint": "End date (empty = all)",
       "refTypes": "Ref types",
       "userKeyword": "Filter by character or nickname",
-      "walletCount": "Wallet Count",
-      "activeWalletCount": "Real-time Active Wallets (Balance > 0)",
+      "walletCount": "[[wallet]] Count",
+      "activeWalletCount": "Real-time Active [[wallet]] ([[wallet]] > 0)",
       "totalBalance": "Real-time Total Holdings",
       "incomeTotal": "Total Income",
       "expenseTotal": "Total Expense",
@@ -3236,11 +3226,11 @@
       "esi_title_mapping_create": "Create ESI title mapping",
       "esi_title_mapping_delete": "Delete ESI title mapping",
       "corp_structure_authorization_update": "Update corporation structure authorization",
-      "fuxi_card_create": "Create Fuxi Hall card",
+      "fuxi_card_create": "Create hall card",
       "fuxi_contributions_refresh": "Recalculate hall contributions",
-      "fuxi_card_update": "Update Fuxi Hall card",
-      "fuxi_card_delete": "Delete Fuxi Hall card",
-      "fuxi_card_sort": "Reorder Fuxi Hall cards",
+      "fuxi_card_update": "Update hall card",
+      "fuxi_card_delete": "Delete hall card",
+      "fuxi_card_sort": "Reorder hall cards",
       "welfare_settings_update": "Update welfare settings",
       "task_schedule_update": "Update task schedule",
       "task_manual_run": "Run task manually",
@@ -3309,7 +3299,7 @@
     "cards": {
       "eveWalletBalance": "EVE Wallet Balance",
       "eveSkillPoints": "EVE Skill Points",
-      "systemWallet": "Fuxi Coin",
+      "systemWallet": "[[wallet]]",
       "currentAlliancePap": "Current Alliance PAP"
     },
     "papChart": {
@@ -3605,7 +3595,7 @@
       "selectCorporationFirst": "Select a corporation first"
     },
     "salary": {
-      "salaryPerStructure": "Salary Per Structure Per Month (Fuxi Coin)",
+      "salaryPerStructure": "Salary Per Structure Per Month ([[wallet]])",
       "assignedFuelOfficer": "Fuel Officer",
       "assignedToTarget": "Assigned To Target Fuel Officer",
       "targetFuelOfficer": "Target Fuel Officer",
@@ -3980,7 +3970,12 @@
       "allowCorporations": "Allowed Corporations",
       "allowCorporationsLabel": "Corporation ID List",
       "allowCorporationsPlaceholder": "Enter one corporation ID per line",
-      "allowCorporationsHint": "Corporation {corporationId} ({corporationName}) is always enforced in this list and cannot be removed. Other corporation permission signals are controlled by this configuration.",
+      "allowCorporationsLoadFailed": "Could not load the saved corporation list. The field below is a replacement draft, not the current list. Replacing it may change access for other corporations.",
+      "allowCorporationsReplace": "Replace allowed corporations",
+      "allowCorporationsReplacePlaceholder": "Enter replacement corporation IDs, one per line",
+      "allowCorporationsReplaceConfirm": "The current list could not be loaded. Replace it with your draft? Any omitted corporation IDs other than the primary corporation will be removed. A blank draft retains only the primary corporation.",
+      "allowCorporationsPolicyUnavailable": "Corporation access policies cannot be edited until the allowed corporation list can be read.",
+      "allowCorporationsHint": "The site's primary corporation is always enforced in this list by the server and cannot be removed. Other corporation permission signals are controlled by this configuration.",
       "savedCorporations": "Saved Corporations",
       "invalidCorpId": "Corporation ID must be a positive integer",
       "sdeConfig": "SDE Configuration",
@@ -4046,14 +4041,14 @@
         "ticket": "Ticket Capabilities",
         "system": "System Capabilities",
         "newbroMentor": "Newbro/Mentor Capabilities",
-        "fuxiHall": "Fuxi Hall Capabilities"
+        "fuxiHall": "[[hall]] Capabilities"
       },
       "corpCapabilities": {
         "menuDashboard": "Dashboard Entry",
         "menuOperation": "Fleet Operations Entry",
         "menuRole": "Role Center Entry",
         "menuNewbro": "Newbro Support Entry",
-        "menuFuxiHall": "Fuxi Hall Entry",
+        "menuFuxiHall": "[[hall]] Entry",
         "menuTicket": "Ticket Center Entry",
         "menuShop": "Shop Entry",
         "menuSystem": "System Management Entry",
@@ -4076,8 +4071,8 @@
         "infoAssetsRead": "View Asset Information",
         "infoContractsRead": "View Contract Information",
         "infoFittingsManage": "Manage Fittings",
-        "shopWalletRead": "View Shop Wallet",
-        "walletUserEnabled": "Enable Fuxi Wallet",
+        "shopWalletRead": "View [[wallet]]",
+        "walletUserEnabled": "Enable [[wallet]]",
         "shopOrderCreate": "Create Shop Orders",
         "shopOrderReadSelf": "View Own Shop Orders",
         "dashboardNpcKillsCorp": "Dashboard Corp NPC Report",
@@ -4100,8 +4095,8 @@
         "systemTaskRun": "Run System Tasks Manually",
         "systemBasicConfigRead": "View Basic Config",
         "systemBasicConfigManage": "Manage Basic Config",
-        "systemWalletRead": "View System Wallet",
-        "systemWalletAdjust": "Adjust System Wallet",
+        "systemWalletRead": "View System [[wallet]]",
+        "systemWalletAdjust": "Adjust System [[wallet]]",
         "systemAuditRead": "View Audit Logs",
         "systemAuditExport": "Export Audit Logs",
         "systemToolBookmarkRead": "View Tool Bookmarks",
@@ -4112,9 +4107,15 @@
         "ticketAdminManage": "Manage Tickets and Categories",
         "shopAdminProductManage": "Manage Shop Products",
         "shopAdminOrderManage": "Manage Shop Orders",
-        "fuxiHallPublicRead": "View Fuxi Hall Content",
-        "fuxiHallAdminManage": "Manage Fuxi Hall Content"
-      }
+        "fuxiHallPublicRead": "View [[hall]] Content",
+        "fuxiHallAdminManage": "Manage [[hall]] Content"
+      },
+      "displayLabels": "Display Labels",
+      "defaultWalletLabel": "Balance",
+      "defaultHallLabel": "Corporation Hall",
+      "walletLabel": "Balance Display Name",
+      "hallLabel": "Hall Display Name",
+      "displayLabelsHint": "Plain text, up to 40 characters. Leave empty to restore defaults (Balance / Corporation Hall)."
     },
     "newbroSettings": {
       "title": "Newbro System Settings",
@@ -4125,10 +4126,10 @@
       "recruitQQURL": "QQ Group Invite URL",
       "recruitQQURLPlaceholder": "https://qun.qq.com/universal-share/...",
       "recruitRewardAmount": "Valid Recruitment Reward",
-      "recruitRewardAmountPlaceholder": "Enter reward amount in Fuxi Coin",
+      "recruitRewardAmountPlaceholder": "Enter reward amount in [[wallet]]",
       "recruitCooldownDays": "Link Cooldown Days",
       "recruitCooldownDaysPlaceholder": "Enter cooldown days (minimum 1)",
-      "fuxiCoinUnit": "Fuxi Coin",
+      "fuxiCoinUnit": "[[wallet]]",
       "daysUnit": "days",
       "save": "Save Settings",
       "validation": {
@@ -4144,7 +4145,7 @@
       "save": "Save Configuration",
       "saveSuccess": "Mentor reward stages saved",
       "runProcess": "Run Reward Processing",
-      "runProcessSuccess": "Reward processing completed: {relationships} relationships checked, {rewards} rewards distributed, {total} Fuxi Coin awarded, {graduated} mentees graduated.",
+      "runProcessSuccess": "Reward processing completed: {relationships} relationships checked, {rewards} rewards distributed, {total} [[wallet]] awarded, {graduated} mentees graduated.",
       "stageOrder": "Stage Order",
       "stageName": "Stage Name",
       "conditionType": "Condition Type",
@@ -4173,21 +4174,18 @@
     "contacts": "Contact details",
     "launcher": "Game launcher screenshot",
     "seat_profile": "Completed alliance SeAT profile",
-    "seatHint": "Bind every character shown in your launcher screenshot to {seat}, and bind your QQ in {seat} — expand the images below for instructions. Recruiters will compare your launcher and {seat} screenshots to verify that your {seat} bindings are correct.",
+    "seatHint": "Check the bound characters and contact details in {seat} as required by this corporation, then upload the screenshots requested for this application.",
     "seat": "alliance SeAT",
     "required": "Required",
-    "corporations": {
-      "98185110": "Fuxi Main Corporation (main character requires at least 7 million SP; existing Fuxi members have no SP requirement for alts)",
-      "98824507": "Fuxi Newcomer Corporation (Fuxi Military Academy)"
-    },
+    "noTargets": "No target corporations available",
+    "targetId": "Corporation ID: {id}",
     "altHint": "Bind all your alts to {seat}; they do not all need to be bound to corporation SeAT. You may submit an application with just one alt and list the others and your circumstances in the note for recruiters to check and approve together.",
     "altBindHint": "Bind the alt used to submit this application to this website first. You can list your other alts in the note.",
     "note": "Application note (optional)",
     "noteHint": "List the names of the alts joining together, their alliance SeAT binding status, and any other details (up to 2000 characters).",
     "bindHint": "Use Bind another character to link every character joining together to this account first.",
     "bind": "Manage bound characters",
-    "qqGuide": "How to fill in QQ",
-    "doneGuide": "Completed profile example",
+    "recruitGuide": "Application guide",
     "zoom": "View full image",
     "submit": "Submit application",
     "save": "Save changes",
@@ -4221,7 +4219,7 @@
     "submitConfirmCancel": "Not yet",
     "manual": "Invite every character in game first, then mark the application as invited here.",
     "reviewEvidence": "Compare the character counts in the launcher and alliance SeAT screenshots, and check that every character matches. Ask the applicant to bind any missing characters. You may reject the application if many characters are missing or the applicant is unwilling to complete binding.",
-    "expired": "Evidence has expired. Upload both screenshots before resubmitting.",
+    "expired": "Evidence has expired. Upload the required screenshots again before resubmitting.",
     "expires": "Evidence expires",
     "events": "Processing history",
     "salary": "Application salary",
@@ -4246,17 +4244,21 @@
       "evidence": "Provide valid JPEG/PNG screenshots, each at most 2 MiB after compression.",
       "walletDisabled": "Your wallet is disabled by corporation policy. The application remains pending. Contact a super admin to adjust the policy, then retry.",
       "blacklisted": "The applicant matches the alliance blacklist and cannot be registered as invited. You can still reject.",
+      "blacklistSourceUnconfigured": "The alliance blacklist source configuration is invalid, so screening cannot run. Contact an administrator to fix blacklist.google_sheet_id and blacklist.google_sheet_gid, then retry. The application status is unchanged.",
+      "blacklistSnapshotUnavailable": "The alliance blacklist is not ready, so screening cannot run. Try again later, or ask an administrator to refresh the blacklist. The application status is unchanged.",
       "internal": "The operation was not completed. Refresh and retry."
     },
     "blacklist": {
       "warning": "The applicant matches the alliance blacklist and cannot be registered as invited",
-      "tag": "Blacklisted"
+      "tag": "Blacklisted",
+      "unavailableTag": "Blacklist screening unavailable",
+      "unavailableWarning": "Alliance blacklist screening is temporarily unavailable. Please try again later."
     },
     "kind": "Application type",
     "walletReason": "Corporation application #{id}"
   },
   "salaryManagement": {
-    "confirmSalary": "On successful completion, you will receive {amount} Fuxi coins in salary.",
+    "confirmSalary": "On successful completion, you will receive {amount} [[wallet]] in salary.",
     "title": "Salary management",
     "description": "Recruitment, welfare and shop salaries are per application or order. SRP salary is per payout operation; a batch pays one salary. All authorized human operators earn equally. Automatic payouts earn no operator salary. Set an amount to 0 to disable it.",
     "operations": "Operation salaries",
@@ -4268,8 +4270,8 @@
     "fc_salary": "Salary per FC operation",
     "fc_salary_monthly_limit": "Monthly count limit",
     "fcHint": "Existing FC payout rules apply. A monthly count limit of 0 prevents new FC salary payments.",
-    "unit": "Fuxi coins per item",
-    "perOperationUnit": "Fuxi coins per operation",
+    "unit": "[[wallet]] per item",
+    "perOperationUnit": "[[wallet]] per operation",
     "loading": "Loading salary settings…",
     "loadFailed": "Unable to load salary settings. Please retry.",
     "saveFailed": "Unable to save. Please retry.",

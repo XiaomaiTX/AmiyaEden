@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
@@ -30,9 +31,34 @@ type blacklistTestEnv struct {
 	clock       time.Time
 }
 
+func setBlacklistConfig(t *testing.T, cfg *config.Config) {
+	t.Helper()
+	old := global.Config
+	t.Cleanup(func() { global.Config = old })
+	global.Config = cfg
+}
+
+const blacklistTestSheetID = "SyntheticTestSheet0000000000000000000000000001"
+
+func configureBlacklistSourceForTest(t *testing.T) {
+	t.Helper()
+	setBlacklistConfig(t, &config.Config{
+		Blacklist: config.BlacklistConfig{GoogleSheetID: blacklistTestSheetID},
+	})
+}
+
+func newBlacklistRestartedService(env *blacklistTestEnv) *BlacklistService {
+	env.t.Helper()
+	svc := NewBlacklistService()
+	svc.sheetURL = env.svc.sheetURL
+	svc.now = env.svc.now
+	return svc
+}
+
 func newBlacklistTestEnv(t *testing.T, withAudit bool) *blacklistTestEnv {
 	t.Helper()
-	models := []any{&model.BlacklistEntry{}, &model.BlacklistUnresolvedName{}, &model.BlacklistRefreshRun{}, &model.User{}}
+	configureBlacklistSourceForTest(t)
+	models := []any{&model.BlacklistEntry{}, &model.BlacklistUnresolvedName{}, &model.BlacklistRefreshRun{}, &model.BlacklistRefreshAttempt{}, &model.User{}}
 	if withAudit {
 		models = append(models, &model.AuditEvent{})
 	}
@@ -123,8 +149,7 @@ func TestBlacklistRefreshCooldown(t *testing.T) {
 		t.Fatalf("another operator bypassed cooldown: %v", err)
 	}
 	// Reconstruct the service to prove the limit survives a process restart.
-	restarted := NewBlacklistService()
-	restarted.now = env.svc.now
+	restarted := newBlacklistRestartedService(env)
 	if _, err := restarted.Refresh(context.Background(), 1); !errors.Is(err, ErrBlacklistRefreshCooldown) {
 		t.Fatalf("restart bypassed cooldown: %v", err)
 	}
@@ -551,7 +576,7 @@ func TestBlacklistRefreshRejectsConcurrentRun(t *testing.T) {
 		done <- err
 	}()
 	<-started
-	if _, err := NewBlacklistService().Refresh(context.Background(), 1); !errors.Is(err, ErrBlacklistRefreshInProgress) {
+	if _, err := newBlacklistRestartedService(env).Refresh(context.Background(), 1); !errors.Is(err, ErrBlacklistRefreshInProgress) {
 		t.Fatalf("concurrent refresh err = %v, want refresh in progress", err)
 	}
 	close(release)

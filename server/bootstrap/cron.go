@@ -18,8 +18,14 @@ var nopCronLogger = zap.NewNop()
 
 // InitCron 初始化并启动定时任务调度器
 func InitCron() *service.TaskService {
+	businessLoc, err := global.Config.BusinessTimeZoneLocation()
+	if err != nil {
+		global.Logger.Fatal("业务时区配置无效，拒绝启动定时任务调度器", zap.Error(err))
+	}
+
 	c := cron.New(
-		cron.WithSeconds(), // 支持秒级精度
+		cron.WithSeconds(),                               // 支持秒级精度
+		cron.WithLocation(businessLoc),                   // 与进程 time.Local / 数据库会话同口径
 		cron.WithChain(cron.Recover(cron.DefaultLogger)), // panic 恢复
 		cron.WithLogger(newCronLogger()),
 	)

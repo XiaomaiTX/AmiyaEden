@@ -1,28 +1,47 @@
 package service
 
 import (
+	"amiya-eden/global"
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
 	"unicode"
 )
 
-// The alliance blacklist lives in one public Google Sheet. Its column layout is
-// hard-wired into the parser, so the source is a code constant, not a setting.
 const (
-	blacklistSheetID       = "1nKtgFowqPEI7I1qzuXnKIFtNZurpKw7K5mZmCY4AHFg"
-	blacklistSheetGID      = "0" // "The List" tab; Grey List, Revoked List and the CN sheet are out of scope.
-	blacklistSheetURL      = "https://docs.google.com/spreadsheets/d/" + blacklistSheetID + "/export?format=csv&gid=" + blacklistSheetGID
 	blacklistSheetTimeout  = 30 * time.Second
 	blacklistSheetMaxBytes = 10 << 20
 	blacklistHeaderScan    = 5
 )
+
+// blacklistSheetSourceURL resolves the configured export URL. configured is
+// false only when this install defines no blacklist source at all
+// (blacklist.google_sheet_id empty): callers that require a source must fail,
+// while admission screening treats it as "the blacklist does not apply here".
+// A non-nil error means a source was set but is unusable (invalid value, or
+// config not loaded): a configuration error, never "not applicable".
+func blacklistSheetSourceURL(override string) (sheetURL string, configured bool, err error) {
+	if override != "" {
+		return override, true, nil
+	}
+	if global.Config == nil {
+		return "", true, fmt.Errorf("%w: install config not loaded (blacklist.google_sheet_id)", ErrBlacklistSourceUnconfigured)
+	}
+	sheetURL, configured, configErr := global.Config.Blacklist.SheetExportURL()
+	if configErr != nil {
+		return "", true, fmt.Errorf("%w: %v", ErrBlacklistSourceUnconfigured, configErr)
+	}
+	return sheetURL, configured, nil
+}
 
 // Zero-based columns of "The List".
 const (
@@ -57,14 +76,99 @@ type blacklistSheetRow struct {
 	Reason   string
 }
 
-func downloadBlacklistSheet(ctx context.Context, client *http.Client, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+const (
+	blacklistSheetMaxRedirects     = 5
+	blacklistSheetHTTPSDefaultPort = "443"
+)
+
+const (
+	blacklistSheetRedirectHostExact  = "docs.google.com"
+	blacklistSheetRedirectHostSuffix = ".googleusercontent.com"
+)
+
+var errBlacklistSheetRedirectRejected = errors.New("blacklist sheet redirect target not allowed")
+
+func blacklistSheetGuardedClient(base *http.Client) *http.Client {
+	safe := *base
+	safe.CheckRedirect = blacklistSheetCheckRedirect
+	return &safe
+}
+
+func blacklistSheetCheckRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) > blacklistSheetMaxRedirects {
+		return errBlacklistSheetRedirectRejected
+	}
+	next := req.URL
+	if blacklistSheetHasCredentials(next) {
+		return errBlacklistSheetRedirectRejected
+	}
+	if len(via) > 0 && sameBlacklistSheetAuthority(next, via[len(via)-1].URL) {
+		return nil
+	}
+	if !blacklistSheetNewAuthorityAllowed(next) {
+		return errBlacklistSheetRedirectRejected
+	}
+	return nil
+}
+
+func blacklistSheetHasCredentials(next *url.URL) bool {
+	if next == nil {
+		return true
+	}
+	return next.User != nil || strings.Contains(next.Host, "@")
+}
+
+func sameBlacklistSheetAuthority(next, prev *url.URL) bool {
+	if next == nil || prev == nil {
+		return false
+	}
+	return strings.EqualFold(next.Scheme, prev.Scheme) && strings.EqualFold(next.Host, prev.Host)
+}
+
+func blacklistSheetNewAuthorityAllowed(next *url.URL) bool {
+	if next == nil || blacklistSheetHasCredentials(next) {
+		return false
+	}
+	if !strings.EqualFold(next.Scheme, "https") {
+		return false
+	}
+	if next.Host == "" || next.Hostname() == "" {
+		return false
+	}
+	if port := next.Port(); port != "" && port != blacklistSheetHTTPSDefaultPort {
+		return false
+	}
+	host := strings.ToLower(next.Hostname())
+	if net.ParseIP(host) != nil {
+		return false
+	}
+	if host == blacklistSheetRedirectHostExact {
+		return true
+	}
+	return strings.HasSuffix(host, blacklistSheetRedirectHostSuffix) &&
+		len(host) > len(blacklistSheetRedirectHostSuffix)
+}
+
+func blacklistSheetRedirectCause(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
+}
+
+func downloadBlacklistSheet(ctx context.Context, client *http.Client, sheetURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sheetURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %v", ErrBlacklistSourceUnavailable, err)
 	}
-	resp, err := client.Do(req)
+	resp, err := blacklistSheetGuardedClient(client).Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrBlacklistSourceUnavailable, err)
+		cause := blacklistSheetRedirectCause(err)
+		if errors.Is(cause, errBlacklistSheetRedirectRejected) {
+			return nil, fmt.Errorf("%w: %v", ErrBlacklistSourceUnavailable, errBlacklistSheetRedirectRejected)
+		}
+		return nil, fmt.Errorf("%w: %v", ErrBlacklistSourceUnavailable, cause)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {

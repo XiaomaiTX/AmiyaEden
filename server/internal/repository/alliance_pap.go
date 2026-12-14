@@ -80,12 +80,19 @@ func (r *AlliancePAPRepository) ListAllSummaries(year, month int) ([]model.Allia
 	return list, err
 }
 
+func isEmptyCorporationScope(corporationIDs []int64) bool {
+	return corporationIDs != nil && len(corporationIDs) == 0
+}
+
 // ListAllSummariesPaged 分页查询所有人某月的汇总（管理员视图）
-// corporationIDs 非空时只返回这些军团的数据
 func (r *AlliancePAPRepository) ListAllSummariesPaged(year, month, page, pageSize int, corporationIDs []int64) ([]model.AlliancePAPSummary, int64, error) {
 	var list []model.AlliancePAPSummary
 	var total int64
 	offset := (page - 1) * pageSize
+
+	if isEmptyCorporationScope(corporationIDs) {
+		return []model.AlliancePAPSummary{}, 0, nil
+	}
 
 	db := global.DB.Model(&model.AlliancePAPSummary{}).Where("year = ? AND month = ?", year, month)
 	if len(corporationIDs) > 0 {
@@ -188,9 +195,11 @@ func (r *AlliancePAPRepository) SumStrategicPapByMainCharacters(mainChars []stri
 // ─────────────────────────────────────────────
 
 // ListUnredeemedSummaries 查询某月尚未兑换的汇总列表
-// corporationIDs 非空时只返回这些军团的数据
 func (r *AlliancePAPRepository) ListUnredeemedSummaries(year, month int, corporationIDs []int64) ([]model.AlliancePAPSummary, error) {
 	var list []model.AlliancePAPSummary
+	if isEmptyCorporationScope(corporationIDs) {
+		return []model.AlliancePAPSummary{}, nil
+	}
 	db := global.DB.
 		Where("year = ? AND month = ? AND is_redeemed = false AND total_pap > 0", year, month)
 	if len(corporationIDs) > 0 {

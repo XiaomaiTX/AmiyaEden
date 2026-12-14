@@ -4,6 +4,7 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,8 +95,16 @@ func TestMumbleIdentityServiceCredentialAndEntitlement(t *testing.T) {
 	if err != nil || !claims.Eligible || claims.Name != "Primary Pilot" || claims.StableUserID == 0 || claims.StableUserID == 42 {
 		t.Fatalf("authenticate: claims=%+v err=%v", claims, err)
 	}
-	if !containsMumbleGroup(claims.Groups, "fuxi_role_fc") || !containsMumbleGroup(claims.Groups, "fuxi_role_user") {
+	if !containsMumbleGroup(claims.Groups, "ae_role_fc") || !containsMumbleGroup(claims.Groups, "ae_role_user") {
 		t.Fatalf("missing multi-role claims: %v", claims.Groups)
+	}
+	if !containsMumbleGroup(claims.Groups, "ae_authenticated") {
+		t.Fatalf("missing authenticated group: %v", claims.Groups)
+	}
+	for _, group := range claims.Groups {
+		if strings.HasPrefix(group, "fuxi_") {
+			t.Fatalf("legacy fuxi_* group must never be emitted: %v", claims.Groups)
+		}
 	}
 	if _, err := svc.Authenticate("Primary Pilot", "wrong"); err == nil {
 		t.Fatal("wrong password must deny")

@@ -5,6 +5,7 @@ import (
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
 	"errors"
+	"strconv"
 	"testing"
 )
 
@@ -21,6 +22,15 @@ func (f *fakeWelfareSettingsConfigStore) GetInt(key string, defaultVal int) int 
 		return f.threshold
 	}
 	return defaultVal
+}
+
+// GetStrict mirrors the strict no-seed read used by settings GET and by the
+// auto-delivery check: the fake only reports a row when one was "saved".
+func (f *fakeWelfareSettingsConfigStore) GetStrict(key string) (string, bool, error) {
+	if key == model.SysConfigWelfareAutoApproveFuxiCoinThreshold && f.hasThreshold {
+		return strconv.Itoa(f.threshold), true, nil
+	}
+	return "", false, nil
 }
 
 func (f *fakeWelfareSettingsConfigStore) SetMany(items []repository.SysConfigUpsertItem) error {
@@ -41,12 +51,9 @@ func (f *fakeWelfareSettingsConfigStore) SetMany(items []repository.SysConfigUps
 func TestDefaultWelfareSettings(t *testing.T) {
 	cfg := DefaultWelfareSettings()
 
-	if cfg.AutoApproveFuxiCoinThreshold != model.SysConfigDefaultWelfareAutoApproveFuxiCoinThreshold {
-		t.Fatalf(
-			"expected AutoApproveFuxiCoinThreshold %d, got %d",
-			model.SysConfigDefaultWelfareAutoApproveFuxiCoinThreshold,
-			cfg.AutoApproveFuxiCoinThreshold,
-		)
+	// 缺配置不播种，0 关闭。
+	if cfg.AutoApproveFuxiCoinThreshold != 0 {
+		t.Fatalf("expected AutoApproveFuxiCoinThreshold 0, got %d", cfg.AutoApproveFuxiCoinThreshold)
 	}
 }
 

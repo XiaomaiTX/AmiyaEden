@@ -54,6 +54,12 @@ const (
 	AdmissionContextSuccessCodeN200 AdmissionContextSuccessCode = 200
 )
 
+// Defines values for AdmissionDetailBlacklistScreening.
+const (
+	AdmissionDetailBlacklistScreeningAvailable   AdmissionDetailBlacklistScreening = "available"
+	AdmissionDetailBlacklistScreeningUnavailable AdmissionDetailBlacklistScreening = "unavailable"
+)
+
 // Defines values for AdmissionDetailSuccessCode.
 const (
 	AdmissionDetailSuccessCodeN200 AdmissionDetailSuccessCode = 200
@@ -69,6 +75,12 @@ const (
 const (
 	Alt       AdmissionKind = "alt"
 	NewMember AdmissionKind = "new_member"
+)
+
+// Defines values for AdmissionListItemBlacklistScreening.
+const (
+	AdmissionListItemBlacklistScreeningAvailable   AdmissionListItemBlacklistScreening = "available"
+	AdmissionListItemBlacklistScreeningUnavailable AdmissionListItemBlacklistScreening = "unavailable"
 )
 
 // Defines values for AdmissionPageSuccessCode.
@@ -830,6 +842,11 @@ const (
 	PapExchangeSuccessCodeN200 PapExchangeSuccessCode = 200
 )
 
+// Defines values for PublicSiteConfigSuccessCode.
+const (
+	PublicSiteConfigSuccessCodeN200 PublicSiteConfigSuccessCode = 200
+)
+
 // Defines values for QQOfficialApprovalCapability.
 const (
 	QQOfficialApprovalCapabilityAvailable QQOfficialApprovalCapability = "available"
@@ -1351,7 +1368,7 @@ const (
 
 // Defines values for WelfareSettingsSuccessCode.
 const (
-	WelfareSettingsSuccessCodeN200 WelfareSettingsSuccessCode = 200
+	N200 WelfareSettingsSuccessCode = 200
 )
 
 // AdminAlliancePAPFetchInput defines model for AdminAlliancePAPFetchInput.
@@ -1424,26 +1441,29 @@ type AdminAlliancePAPSettledMonthSuccessCode int
 
 // AdmissionApplication defines model for AdmissionApplication.
 type AdmissionApplication struct {
-	ApplicantName       string               `json:"applicant_name"`
-	Characters          []AdmissionCharacter `json:"characters"`
-	ClosedAt            *time.Time           `json:"closed_at"`
-	CreatedAt           time.Time            `json:"created_at"`
-	DiscordId           string               `json:"discord_id"`
-	EvidenceExpiresAt   *time.Time           `json:"evidence_expires_at"`
-	HandledBy           *uint                `json:"handled_by"`
-	HandlerName         string               `json:"handler_name"`
-	Id                  uint                 `json:"id"`
-	Kind                AdmissionKind        `json:"kind"`
-	Note                string               `json:"note"`
-	PrimaryCharacterId  int64                `json:"primary_character_id"`
-	Qq                  string               `json:"qq"`
-	RejectionReason     string               `json:"rejection_reason"`
-	Status              AdmissionStatus      `json:"status"`
-	SubmittedAt         time.Time            `json:"submitted_at"`
-	TargetCorporationId int64                `json:"target_corporation_id"`
-	UpdatedAt           time.Time            `json:"updated_at"`
-	UserId              uint                 `json:"user_id"`
-	Version             uint                 `json:"version"`
+	ApplicantName      string               `json:"applicant_name"`
+	Characters         []AdmissionCharacter `json:"characters"`
+	ClosedAt           *time.Time           `json:"closed_at"`
+	CreatedAt          time.Time            `json:"created_at"`
+	DiscordId          string               `json:"discord_id"`
+	EvidenceExpiresAt  *time.Time           `json:"evidence_expires_at"`
+	HandledBy          *uint                `json:"handled_by"`
+	HandlerName        string               `json:"handler_name"`
+	Id                 uint                 `json:"id"`
+	Kind               AdmissionKind        `json:"kind"`
+	Note               string               `json:"note"`
+	PrimaryCharacterId int64                `json:"primary_character_id"`
+	Qq                 string               `json:"qq"`
+	RejectionReason    string               `json:"rejection_reason"`
+
+	// RequiredEvidence Required-evidence snapshot recorded when the application is submitted. Alt applications always report an empty array; existing applications receive their snapshot during the manual 3.0 upgrade.
+	RequiredEvidence    []AdmissionEvidenceKind `json:"required_evidence"`
+	Status              AdmissionStatus         `json:"status"`
+	SubmittedAt         time.Time               `json:"submitted_at"`
+	TargetCorporationId int64                   `json:"target_corporation_id"`
+	UpdatedAt           time.Time               `json:"updated_at"`
+	UserId              uint                    `json:"user_id"`
+	Version             uint                    `json:"version"`
 }
 
 // AdmissionApplicationSuccess defines model for AdmissionApplicationSuccess.
@@ -1506,12 +1526,18 @@ type AdmissionDetail struct {
 
 	// BlacklistHits Only for a pending application the reader can review; empty otherwise.
 	BlacklistHits []AdmissionBlacklistHit `json:"blacklist_hits"`
-	CanReview     bool                    `json:"can_review"`
-	Events        []AdmissionEvent        `json:"events"`
-	Evidence      []AdmissionEvidence     `json:"evidence"`
-	IsOwner       bool                    `json:"is_owner"`
-	Salary        *AdmissionSalary        `json:"salary"`
+
+	// BlacklistScreening An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and hits stay empty. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+	BlacklistScreening *AdmissionDetailBlacklistScreening `json:"blacklist_screening,omitempty"`
+	CanReview          bool                               `json:"can_review"`
+	Events             []AdmissionEvent                   `json:"events"`
+	Evidence           []AdmissionEvidence                `json:"evidence"`
+	IsOwner            bool                               `json:"is_owner"`
+	Salary             *AdmissionSalary                   `json:"salary"`
 }
+
+// AdmissionDetailBlacklistScreening An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and hits stay empty. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+type AdmissionDetailBlacklistScreening string
 
 // AdmissionDetailSuccess defines model for AdmissionDetailSuccess.
 type AdmissionDetailSuccess struct {
@@ -1558,30 +1584,39 @@ type AdmissionKind string
 type AdmissionListItem struct {
 	ApplicantName string `json:"applicant_name"`
 
+	// BlacklistScreening Only for a pending application the reader can review. An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and no flag is raised. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+	BlacklistScreening *AdmissionListItemBlacklistScreening `json:"blacklist_screening,omitempty"`
+
 	// Blacklisted Only pending applications the reader can review are screened.
-	Blacklisted         bool                 `json:"blacklisted"`
-	Characters          []AdmissionCharacter `json:"characters"`
-	ClosedAt            *time.Time           `json:"closed_at"`
-	CreatedAt           time.Time            `json:"created_at"`
-	DiscordId           string               `json:"discord_id"`
-	EvidenceExpiresAt   *time.Time           `json:"evidence_expires_at"`
-	HandledBy           *uint                `json:"handled_by"`
-	HandlerName         string               `json:"handler_name"`
-	Id                  uint                 `json:"id"`
-	Kind                AdmissionKind        `json:"kind"`
-	Note                string               `json:"note"`
-	PrimaryCharacterId  int64                `json:"primary_character_id"`
-	Qq                  string               `json:"qq"`
-	RejectionReason     string               `json:"rejection_reason"`
-	Status              AdmissionStatus      `json:"status"`
-	SubmittedAt         time.Time            `json:"submitted_at"`
-	TargetCorporationId int64                `json:"target_corporation_id"`
-	UpdatedAt           time.Time            `json:"updated_at"`
-	UserId              uint                 `json:"user_id"`
-	Version             uint                 `json:"version"`
+	Blacklisted        bool                 `json:"blacklisted"`
+	Characters         []AdmissionCharacter `json:"characters"`
+	ClosedAt           *time.Time           `json:"closed_at"`
+	CreatedAt          time.Time            `json:"created_at"`
+	DiscordId          string               `json:"discord_id"`
+	EvidenceExpiresAt  *time.Time           `json:"evidence_expires_at"`
+	HandledBy          *uint                `json:"handled_by"`
+	HandlerName        string               `json:"handler_name"`
+	Id                 uint                 `json:"id"`
+	Kind               AdmissionKind        `json:"kind"`
+	Note               string               `json:"note"`
+	PrimaryCharacterId int64                `json:"primary_character_id"`
+	Qq                 string               `json:"qq"`
+	RejectionReason    string               `json:"rejection_reason"`
+
+	// RequiredEvidence Required-evidence snapshot recorded when the application is submitted. Alt applications always report an empty array; existing applications receive their snapshot during the manual 3.0 upgrade.
+	RequiredEvidence    []AdmissionEvidenceKind `json:"required_evidence"`
+	Status              AdmissionStatus         `json:"status"`
+	SubmittedAt         time.Time               `json:"submitted_at"`
+	TargetCorporationId int64                   `json:"target_corporation_id"`
+	UpdatedAt           time.Time               `json:"updated_at"`
+	UserId              uint                    `json:"user_id"`
+	Version             uint                    `json:"version"`
 }
 
-// AdmissionMultipartInput Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; evidence requirements depend on the application kind and any retained evidence.
+// AdmissionListItemBlacklistScreening Only for a pending application the reader can review. An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and no flag is raised. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+type AdmissionListItemBlacklistScreening string
+
+// AdmissionMultipartInput Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; the required kinds come from the application's required_evidence snapshot (or the selected target for a new application). Alt applications never accept uploads.
 type AdmissionMultipartInput struct {
 	Launcher *openapi_types.File `json:"launcher,omitempty"`
 
@@ -1632,6 +1667,9 @@ type AdmissionStatus string
 type AdmissionTarget struct {
 	CorporationId int64  `json:"corporation_id"`
 	Name          string `json:"name"`
+
+	// RequiredEvidence Evidence kinds new-member applications to this target must provide, configured per target; empty means none.
+	RequiredEvidence []AdmissionEvidenceKind `json:"required_evidence"`
 }
 
 // AdmissionWriteInput defines model for AdmissionWriteInput.
@@ -3002,20 +3040,20 @@ type EsiRefreshTasksSuccessCode int
 
 // EveCharacter defines model for EveCharacter.
 type EveCharacter struct {
-	AllianceId           *int64     `json:"alliance_id,omitempty"`
-	Birthday             *time.Time `json:"birthday,omitempty"`
-	CharacterId          int64      `json:"character_id"`
-	CharacterName        string     `json:"character_name"`
-	CorporationId        int64      `json:"corporation_id"`
-	CreatedAt            time.Time  `json:"created_at"`
-	FactionId            *int64     `json:"faction_id,omitempty"`
-	FuxiLegionTenureDays *int       `json:"fuxi_legion_tenure_days,omitempty"`
-	Id                   uint       `json:"id"`
-	Scopes               string     `json:"scopes"`
-	TokenExpiry          time.Time  `json:"token_expiry"`
-	TokenInvalid         bool       `json:"token_invalid"`
-	UpdatedAt            time.Time  `json:"updated_at"`
-	UserId               uint       `json:"user_id"`
+	AllianceId    *int64     `json:"alliance_id,omitempty"`
+	Birthday      *time.Time `json:"birthday,omitempty"`
+	CharacterId   int64      `json:"character_id"`
+	CharacterName string     `json:"character_name"`
+	CorporationId int64      `json:"corporation_id"`
+	CreatedAt     time.Time  `json:"created_at"`
+	FactionId     *int64     `json:"faction_id,omitempty"`
+	Id            uint       `json:"id"`
+	Scopes        string     `json:"scopes"`
+	TenureDays    *int       `json:"tenure_days,omitempty"`
+	TokenExpiry   time.Time  `json:"token_expiry"`
+	TokenInvalid  bool       `json:"token_invalid"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	UserId        uint       `json:"user_id"`
 }
 
 // EveRegistrationInfo defines model for EveRegistrationInfo.
@@ -5648,6 +5686,54 @@ type PapExchangeSuccess struct {
 // PapExchangeSuccessCode defines model for PapExchangeSuccess.Code.
 type PapExchangeSuccessCode int
 
+// PublicSiteConfig Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+type PublicSiteConfig struct {
+	// DisplayName Organization display name; configuration validation keeps it non-empty.
+	DisplayName string `json:"display_name"`
+
+	// HallLabel Custom hall display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.
+	HallLabel *string `json:"hall_label,omitempty"`
+
+	// Links Install-level public outbound links. Only configured keys appear; an absent key means this installation declares no such link and the consumer hides the entry point. No key has a built-in fallback address, so an empty object and an omitted links field both mean "no links".
+	Links *PublicSiteConfigLinks `json:"links,omitempty"`
+
+	// SiteTitle Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name.
+	SiteTitle string `json:"site_title"`
+
+	// WalletLabel Custom wallet display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.
+	WalletLabel *string `json:"wallet_label,omitempty"`
+}
+
+// PublicSiteConfigLinks Install-level public outbound links. Only configured keys appear; an absent key means this installation declares no such link and the consumer hides the entry point. No key has a built-in fallback address, so an empty object and an omitted links field both mean "no links".
+type PublicSiteConfigLinks struct {
+	// Discord Public community invite address, not a member personal Discord identifier.
+	Discord *string `json:"discord,omitempty"`
+
+	// RecruitGuide Recruiting guide page.
+	RecruitGuide *string `json:"recruit_guide,omitempty"`
+
+	// SeatDirectory Static SeAT member list page.
+	SeatDirectory *string `json:"seat_directory,omitempty"`
+
+	// SeatProfileBase Character detail path prefix that consumers append a concrete character address to.
+	SeatProfileBase *string `json:"seat_profile_base,omitempty"`
+
+	// SrpHelp Static SRP application help page owned by the organization.
+	SrpHelp *string `json:"srp_help,omitempty"`
+}
+
+// PublicSiteConfigSuccess defines model for PublicSiteConfigSuccess.
+type PublicSiteConfigSuccess struct {
+	Code PublicSiteConfigSuccessCode `json:"code"`
+
+	// Data Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+	Data PublicSiteConfig `json:"data"`
+	Msg  string           `json:"msg"`
+}
+
+// PublicSiteConfigSuccessCode defines model for PublicSiteConfigSuccess.Code.
+type PublicSiteConfigSuccessCode int
+
 // QQOfficialApprovalCapability defines model for QQOfficialApprovalCapability.
 type QQOfficialApprovalCapability string
 
@@ -7222,8 +7308,14 @@ type SystemAllowedCorporationsSuccessCode int
 
 // SystemBasicConfig defines model for SystemBasicConfig.
 type SystemBasicConfig struct {
-	CorpId    int64  `json:"corp_id"`
-	SiteTitle string `json:"site_title"`
+	CorpId int64 `json:"corp_id"`
+
+	// HallLabel Custom hall display label. Absent means this installation uses the built-in default label.
+	HallLabel *string `json:"hall_label,omitempty"`
+	SiteTitle string  `json:"site_title"`
+
+	// WalletLabel Custom wallet display label. Absent means this installation uses the built-in default label.
+	WalletLabel *string `json:"wallet_label,omitempty"`
 }
 
 // SystemBasicConfigSuccess defines model for SystemBasicConfigSuccess.
@@ -7311,6 +7403,15 @@ type SystemCorporationAccessPoliciesSuccess struct {
 
 // SystemCorporationAccessPoliciesSuccessCode defines model for SystemCorporationAccessPoliciesSuccess.Code.
 type SystemCorporationAccessPoliciesSuccessCode int
+
+// SystemDisplayLabelsInput defines model for SystemDisplayLabelsInput.
+type SystemDisplayLabelsInput struct {
+	// HallLabel Trimmed at save; an empty string restores the built-in default label.
+	HallLabel *string `json:"hall_label"`
+
+	// WalletLabel Trimmed at save; an empty string restores the built-in default label.
+	WalletLabel *string `json:"wallet_label"`
+}
 
 // SystemMumbleConfig defines model for SystemMumbleConfig.
 type SystemMumbleConfig struct {
@@ -9729,6 +9830,9 @@ type UpdateCharacterESIRestrictionConfigJSONRequestBody = SystemCharacterESIRest
 
 // UpdateCorporationAccessPoliciesJSONRequestBody defines body for UpdateCorporationAccessPolicies for application/json ContentType.
 type UpdateCorporationAccessPoliciesJSONRequestBody = SystemCorporationAccessPoliciesInput
+
+// UpdateDisplayLabelsJSONRequestBody defines body for UpdateDisplayLabels for application/json ContentType.
+type UpdateDisplayLabelsJSONRequestBody = SystemDisplayLabelsInput
 
 // UpdateMumbleConfigJSONRequestBody defines body for UpdateMumbleConfig for application/json ContentType.
 type UpdateMumbleConfigJSONRequestBody = SystemMumbleConfigInput
@@ -15405,6 +15509,9 @@ type ServerInterface interface {
 	// (POST /operation/fleets/{id}/refresh-esi)
 	RefreshFleetESI(c *gin.Context, id string)
 
+	// (GET /public/site-config)
+	GetPublicSiteConfig(c *gin.Context)
+
 	// (POST /recruit/{code}/submit)
 	SubmitRecruitQQ(c *gin.Context, code string)
 
@@ -15650,6 +15757,9 @@ type ServerInterface interface {
 
 	// (PUT /system/basic-config/corporation-access-policies)
 	UpdateCorporationAccessPolicies(c *gin.Context)
+
+	// (PUT /system/basic-config/display-labels)
+	UpdateDisplayLabels(c *gin.Context)
 
 	// (GET /system/basic-config/mumble)
 	GetMumbleConfig(c *gin.Context)
@@ -19561,6 +19671,12 @@ func (siw *ServerInterfaceWrapper) RefreshFleetESI(c *gin.Context) {
 	siw.Handler.RefreshFleetESI(c, id)
 }
 
+// GetPublicSiteConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicSiteConfig(c *gin.Context) {
+
+	siw.Handler.GetPublicSiteConfig(c)
+}
+
 // SubmitRecruitQQ operation middleware
 func (siw *ServerInterfaceWrapper) SubmitRecruitQQ(c *gin.Context) {
 
@@ -22207,6 +22323,16 @@ func (siw *ServerInterfaceWrapper) UpdateCorporationAccessPolicies(c *gin.Contex
 	c.Set(QueryTokenScopes, []string{})
 
 	siw.Handler.UpdateCorporationAccessPolicies(c)
+}
+
+// UpdateDisplayLabels operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDisplayLabels(c *gin.Context) {
+
+	c.Set(BearerAuthScopes, []string{})
+
+	c.Set(QueryTokenScopes, []string{})
+
+	siw.Handler.UpdateDisplayLabels(c)
 }
 
 // GetMumbleConfig operation middleware
@@ -26074,6 +26200,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/operation/fleets/:id/qq-ping", handlers("listFleetQQPingResults", []string{"jwt", "login", "cap:menu.operation", "role:admin,fc,senior_fc"}, wrapper.ListFleetQQPingResults)...)
 	router.POST(options.BaseURL+"/operation/fleets/:id/qq-ping", handlers("sendFleetQQPing", []string{"jwt", "login", "cap:menu.operation", "role:admin,fc,senior_fc"}, wrapper.SendFleetQQPing)...)
 	router.POST(options.BaseURL+"/operation/fleets/:id/refresh-esi", handlers("refreshFleetESI", []string{"jwt", "login", "cap:menu.operation", "role:admin,fc,senior_fc"}, wrapper.RefreshFleetESI)...)
+	router.GET(options.BaseURL+"/public/site-config", handlers("getPublicSiteConfig", []string{}, wrapper.GetPublicSiteConfig)...)
 	router.POST(options.BaseURL+"/recruit/:code/submit", handlers("submitRecruitQQ", []string{}, wrapper.SubmitRecruitQQ)...)
 	router.POST(options.BaseURL+"/sde/names", handlers("getSdeNames", []string{}, wrapper.GetSdeNames)...)
 	router.POST(options.BaseURL+"/sde/search", handlers("searchSde", []string{}, wrapper.SearchSde)...)
@@ -26156,6 +26283,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/system/basic-config/character-esi-restriction", handlers("updateCharacterESIRestrictionConfig", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin", "cap:system.basic_config.manage"}, wrapper.UpdateCharacterESIRestrictionConfig)...)
 	router.GET(options.BaseURL+"/system/basic-config/corporation-access-policies", handlers("getCorporationAccessPolicies", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin"}, wrapper.GetCorporationAccessPolicies)...)
 	router.PUT(options.BaseURL+"/system/basic-config/corporation-access-policies", handlers("updateCorporationAccessPolicies", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin", "cap:system.basic_config.manage"}, wrapper.UpdateCorporationAccessPolicies)...)
+	router.PUT(options.BaseURL+"/system/basic-config/display-labels", handlers("updateDisplayLabels", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin", "cap:system.basic_config.manage"}, wrapper.UpdateDisplayLabels)...)
 	router.GET(options.BaseURL+"/system/basic-config/mumble", handlers("getMumbleConfig", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin"}, wrapper.GetMumbleConfig)...)
 	router.PUT(options.BaseURL+"/system/basic-config/mumble", handlers("updateMumbleConfig", []string{"jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin", "cap:system.basic_config.manage"}, wrapper.UpdateMumbleConfig)...)
 	router.GET(options.BaseURL+"/system/blacklist", handlers("listBlacklist", []string{"jwt", "login", "role:admin", "cap:system.manage"}, wrapper.ListBlacklist)...)
@@ -31300,6 +31428,22 @@ func (response RefreshFleetESI403JSONResponse) VisitRefreshFleetESIResponse(w ht
 	return json.NewEncoder(w).Encode(response)
 }
 
+type GetPublicSiteConfigRequestObject struct {
+}
+
+type GetPublicSiteConfigResponseObject interface {
+	VisitGetPublicSiteConfigResponse(w http.ResponseWriter) error
+}
+
+type GetPublicSiteConfig200JSONResponse PublicSiteConfigSuccess
+
+func (response GetPublicSiteConfig200JSONResponse) VisitGetPublicSiteConfigResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type SubmitRecruitQQRequestObject struct {
 	Code string `json:"code"`
 	Body *SubmitRecruitQQJSONRequestBody
@@ -34188,6 +34332,43 @@ func (response UpdateCorporationAccessPolicies401JSONResponse) VisitUpdateCorpor
 type UpdateCorporationAccessPolicies403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response UpdateCorporationAccessPolicies403JSONResponse) VisitUpdateCorporationAccessPoliciesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateDisplayLabelsRequestObject struct {
+	Body *UpdateDisplayLabelsJSONRequestBody
+}
+
+type UpdateDisplayLabelsResponseObject interface {
+	VisitUpdateDisplayLabelsResponse(w http.ResponseWriter) error
+}
+
+type UpdateDisplayLabels200JSONResponse struct {
+	union json.RawMessage
+}
+
+func (response UpdateDisplayLabels200JSONResponse) VisitUpdateDisplayLabelsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response.union)
+}
+
+type UpdateDisplayLabels401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateDisplayLabels401JSONResponse) VisitUpdateDisplayLabelsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateDisplayLabels403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateDisplayLabels403JSONResponse) VisitUpdateDisplayLabelsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
 
@@ -39853,6 +40034,9 @@ type StrictServerInterface interface {
 	// (POST /operation/fleets/{id}/refresh-esi)
 	RefreshFleetESI(ctx context.Context, request RefreshFleetESIRequestObject) (RefreshFleetESIResponseObject, error)
 
+	// (GET /public/site-config)
+	GetPublicSiteConfig(ctx context.Context, request GetPublicSiteConfigRequestObject) (GetPublicSiteConfigResponseObject, error)
+
 	// (POST /recruit/{code}/submit)
 	SubmitRecruitQQ(ctx context.Context, request SubmitRecruitQQRequestObject) (SubmitRecruitQQResponseObject, error)
 
@@ -40098,6 +40282,9 @@ type StrictServerInterface interface {
 
 	// (PUT /system/basic-config/corporation-access-policies)
 	UpdateCorporationAccessPolicies(ctx context.Context, request UpdateCorporationAccessPoliciesRequestObject) (UpdateCorporationAccessPoliciesResponseObject, error)
+
+	// (PUT /system/basic-config/display-labels)
+	UpdateDisplayLabels(ctx context.Context, request UpdateDisplayLabelsRequestObject) (UpdateDisplayLabelsResponseObject, error)
 
 	// (GET /system/basic-config/mumble)
 	GetMumbleConfig(ctx context.Context, request GetMumbleConfigRequestObject) (GetMumbleConfigResponseObject, error)
@@ -48286,6 +48473,24 @@ func (r *RefreshFleetESI200JSONResponse) FromBusinessError(value BusinessError) 
 	return nil
 }
 
+// GetPublicSiteConfig adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) GetPublicSiteConfig(ctx *gin.Context) {
+	var request GetPublicSiteConfigRequestObject
+
+	result, err := sh.ssi.GetPublicSiteConfig(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "getPublicSiteConfig", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitGetPublicSiteConfigResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "getPublicSiteConfig", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "getPublicSiteConfig", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
 // SubmitRecruitQQ adapts a generated Gin request to the strict server interface.
 func (sh *strictHandler) SubmitRecruitQQ(ctx *gin.Context, code string) {
 	var request SubmitRecruitQQRequestObject
@@ -53293,6 +53498,97 @@ func (r *UpdateCorporationAccessPolicies200JSONResponse) FromNullSuccess(value N
 
 // FromBusinessError replaces the selected JSON response with a typed union variant.
 func (r *UpdateCorporationAccessPolicies200JSONResponse) FromBusinessError(value BusinessError) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// UpdateDisplayLabels adapts a generated Gin request to the strict server interface.
+func (sh *strictHandler) UpdateDisplayLabels(ctx *gin.Context) {
+	var request UpdateDisplayLabelsRequestObject
+
+	policy := StrictGinBindingPolicy{}
+	if ctx.Request.Body == nil || ctx.Request.Body == http.NoBody {
+
+		if !policy.AllowEmptyBody {
+			sh.reportError(ctx, "updateDisplayLabels", io.EOF, http.StatusBadRequest)
+			return
+		}
+
+	} else {
+		// Preserve only the operation's explicit legacy limit. JSON is
+		// decoded from the stream, as Gin ShouldBindJSON did.
+		if policy.MaxBodyBytes > 0 {
+			ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, policy.MaxBodyBytes)
+		}
+		contentType, contentParams, err := mime.ParseMediaType(ctx.GetHeader("Content-Type"))
+		_ = contentParams
+
+		// The legacy JSON-only endpoints use Gin ShouldBindJSON,
+		// independent of the header sent by the caller.
+		_ = err
+		contentType = "application/json"
+
+		switch {
+
+		case matchesStrictGinContentType("application/json", contentType) || contentType == "":
+
+			var body UpdateDisplayLabelsJSONRequestBody
+			if err := json.NewDecoder(ctx.Request.Body).Decode(&body); err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					sh.reportError(ctx, "updateDisplayLabels", err, http.StatusRequestEntityTooLarge)
+					return
+				}
+				if errors.Is(err, io.EOF) && (policy.AllowEmptyBody || false) {
+					break
+				}
+				if !policy.AllowMalformedJSON {
+					sh.reportError(ctx, "updateDisplayLabels", err, http.StatusBadRequest)
+					return
+				}
+				ctx.Set(strictGinJSONDecodeErrorKey, err)
+			} else if err := binding.Validator.ValidateStruct(&body); err != nil && !policy.AllowInvalidBinding {
+				sh.reportError(ctx, "updateDisplayLabels", err, http.StatusBadRequest)
+				return
+			}
+			request.Body = &body
+
+		default:
+			sh.reportError(ctx, "updateDisplayLabels", fmt.Errorf("unsupported Content-Type: %q", contentType), http.StatusUnsupportedMediaType)
+			return
+		}
+	}
+
+	result, err := sh.ssi.UpdateDisplayLabels(ctx, request)
+	if err != nil {
+		sh.reportError(ctx, "updateDisplayLabels", err, http.StatusInternalServerError)
+		return
+	}
+	if result != nil {
+		if err := result.VisitUpdateDisplayLabelsResponse(ctx.Writer); err != nil {
+			sh.reportError(ctx, "updateDisplayLabels", err, http.StatusInternalServerError)
+		}
+	} else if !ctx.Writer.Written() && !ctx.IsAborted() {
+		sh.reportError(ctx, "updateDisplayLabels", errors.New("missing strict response"), http.StatusInternalServerError)
+	}
+}
+
+// FromNullSuccess replaces the selected JSON response with a typed union variant.
+func (r *UpdateDisplayLabels200JSONResponse) FromNullSuccess(value NullSuccess) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.union = data
+	return nil
+}
+
+// FromBusinessError replaces the selected JSON response with a typed union variant.
+func (r *UpdateDisplayLabels200JSONResponse) FromBusinessError(value BusinessError) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err

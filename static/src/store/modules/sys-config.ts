@@ -1,63 +1,66 @@
-import type { SystemBasicConfig } from '@/api/generated/client'
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { SYSTEM_IDENTITY } from '@/constants/system-identity'
+import { computed, ref } from 'vue'
+import { fetchPublicSiteConfig } from '@/api/public-site-config'
+import type { PublicSiteConfig } from '@/api/generated/client'
+import neutralLogo from '@imgs/common/logo.webp'
+import { resolvePublicLinks, resolvePublicSiteTitle } from '@/utils/public-links'
+import { syncDisplayLabels } from '@/locales/labels'
 
-export const useSysConfigStore = defineStore(
-  'sysConfig',
-  () => {
-    const config = ref<SystemBasicConfig>({
-      corp_id: SYSTEM_IDENTITY.corporationId,
-      site_title: SYSTEM_IDENTITY.displayName
-    })
+export const useSysConfigStore = defineStore('sysConfig', () => {
+  const loading = ref(false)
+  const loaded = ref(false)
 
-    const loading = ref(false)
-    const loaded = ref(false)
+  const publicConfig = ref<PublicSiteConfig | null>(null)
 
-    const logoUrl = computed(
-      () => `https://images.evetech.net/corporations/${config.value.corp_id}/logo?size=128`
-    )
+  let pending: Promise<void> | null = null
+  let version = 0
 
-    const siteTitle = computed(() => config.value.site_title)
-    const hasCanonicalIdentity = computed(
-      () =>
-        config.value.corp_id === SYSTEM_IDENTITY.corporationId &&
-        config.value.site_title === SYSTEM_IDENTITY.displayName
-    )
-
-    async function loadConfig() {
-      loading.value = true
-      try {
-        config.value = {
-          corp_id: SYSTEM_IDENTITY.corporationId,
-          site_title: SYSTEM_IDENTITY.displayName
-        }
-      } finally {
+  async function load(requestVersion: number): Promise<void> {
+    loading.value = true
+    try {
+      const config = await fetchPublicSiteConfig()
+      if (requestVersion === version) {
+        publicConfig.value = config
+        syncDisplayLabels(config)
+      }
+    } catch {
+      if (requestVersion === version && !loaded.value) {
+        publicConfig.value = null
+        syncDisplayLabels(null)
+      }
+    } finally {
+      if (requestVersion === version) {
         loaded.value = true
         loading.value = false
+        pending = null
       }
     }
-
-    async function ensureLoaded() {
-      if (loading.value) return
-      if (loaded.value && hasCanonicalIdentity.value) return
-      await loadConfig()
-    }
-
-    return {
-      config,
-      logoUrl,
-      siteTitle,
-      loading,
-      loaded,
-      loadConfig,
-      ensureLoaded
-    }
-  },
-  {
-    persist: {
-      key: 'sysConfig',
-      storage: localStorage
-    }
   }
-)
+
+  function refresh(): Promise<void> {
+    pending = load(++version)
+    return pending
+  }
+
+  const siteTitle = computed(() => resolvePublicSiteTitle(publicConfig.value))
+
+  const publicLinks = computed(() => resolvePublicLinks(publicConfig.value))
+
+  const logoUrl = computed(() => neutralLogo)
+
+  async function ensureLoaded(): Promise<void> {
+    if (pending) await pending
+    else if (!loaded.value) await refresh()
+  }
+
+  return {
+    publicConfig,
+    publicLinks,
+    siteTitle,
+    logoUrl,
+    loading,
+    loaded,
+    ensureLoaded,
+    refresh
+  }
+})

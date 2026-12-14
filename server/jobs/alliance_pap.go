@@ -25,6 +25,9 @@ func registerAlliancePAPTasks(reg *taskregistry.Registry) {
 		Type:        taskregistry.TaskTypeRecurring,
 		DefaultCron: "0 0 * * * *",
 		RunFunc: func(ctx context.Context) error {
+			if err := svc.CheckExternalConfig(); err != nil {
+				return err
+			}
 			now := time.Now()
 			global.Logger.Info("开始联盟 PAP 小时刷新", zap.Int("year", now.Year()), zap.Int("month", int(now.Month())))
 			svc.FetchAllUsers(now.Year(), int(now.Month()))
@@ -40,6 +43,9 @@ func registerAlliancePAPTasks(reg *taskregistry.Registry) {
 		Type:        taskregistry.TaskTypeRecurring,
 		DefaultCron: "0 0 1 1 * *",
 		RunFunc: func(ctx context.Context) error {
+			if err := svc.CheckExternalConfig(); err != nil {
+				return err
+			}
 			now := time.Now()
 			lastMonth := now.AddDate(0, -1, 0)
 			year := lastMonth.Year()

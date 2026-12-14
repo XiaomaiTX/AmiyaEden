@@ -3,7 +3,6 @@ package service
 import (
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 	"errors"
 	"testing"
 
@@ -15,7 +14,6 @@ func setAdmissionEligibilityAllowlist(t *testing.T, corporations []int64) {
 	if err := repository.NewSysConfigRepository().SetInt64Slice(model.SysConfigAllowCorporations, corporations, "test"); err != nil {
 		t.Fatal(err)
 	}
-	utils.InvalidateAllowCorporationsCache()
 }
 
 func TestAdmissionEligibilityRequiresFuxiOrFMACharacter(t *testing.T) {

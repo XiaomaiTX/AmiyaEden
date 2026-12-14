@@ -42,6 +42,16 @@ source_of_truth:
 - [QQ 官方机器人](qq-official.md)授权群、任务运维和受控人工审批
 - 联盟黑名单：从联盟公开 Google Sheet 同步本地黑名单，供管理员浏览与搜索（见下文“联盟黑名单”）
 
+## 安装级公开外链
+
+`organization.links` 可省略，仅支持 `srp_help`、`seat_directory`、`seat_profile_base`、`discord` 和 `recruit_guide`，各键均为可选。配置值须为绝对 HTTPS URL，并会通过 `GET /api/v1/public/site-config` 的匿名响应公开，切勿填入凭据、带访问令牌的链接或仅供私下访问的地址。`seat_profile_base` 必须以 `/` 结尾且不得包含查询参数或片段（锚点）。未配置的键不写入响应，也没有默认链接；前端接入仍在进行，支持这些链接的入口接入后会隐藏未配置的链接。
+
+## 业务时区
+
+安装配置根键 `business_timezone`（可选，IANA 时区名）统一三类口径：进程 `time.Local`（`server/main.go` 在装载配置后立即设置）、数据库会话时区（DSN `TimeZone` 参数）与定时任务调度器（`robfig/cron` 的 `WithLocation`）。缺省（不配置）= UTC；非法格式、含空白/引号/反斜杠或系统中不存在的时区名会让启动直接失败，不做静默回退，也不接受拼接进 DSN 的注入值。
+
+升级前按北京时间切日的旧实例必须显式配置 `business_timezone: "Asia/Shanghai"` 才保持原行为；该配置不重写任何历史数据，切日口径变化由部署方自行评估。
+
 ## Webhook 通知类型
 
 支持的 `webhook.type` 值：
@@ -76,21 +86,27 @@ source_of_truth:
 - `/system/user/:id/impersonate` 在目标用户主人物 ESI 已失效时拒绝签发模拟登录 token
 - `/system/user/:id` 仅 `super_admin` 可修改非 `super_admin` 目标的 QQ / Discord ID；`admin` 仍不可编辑其他 `admin`
 - `/system/user/:id` 删除用户时，若目标用户已登记 QQ 或 Discord ID，则仅 `super_admin` 可执行
+- `POST /system/pap/settle` 的月度归档是整月全局操作，服务层不接受军团范围：仅 `super_admin`（handler 对其返回 nil 范围哨兵）可执行，普通 `admin` 的任何军团范围（空或非空）都在访问数据层之前按无权限拒绝；定时归档 job 直接调用 repo，不经过该权限判定
 - `GET /system/role/definitions` 仅用于前端加载系统职权定义，属于只读数据源
-- `GET /system/basic-config` 仅返回固定系统标识，不提供写接口
+- `GET /system/basic-config` 读取安装级组织身份（`corp_id`、`site_title`），并附带已自定义的展示标签；该接口与其它 `/api/v1/system/basic-config*` 一样受 JWT 与角色/能力保护，仅 `super_admin` 可用
+- `PUT /system/basic-config/display-labels` 保存两个纯文本展示标签（`wallet_label` 余额、`hall_label` 大厅），仅 `super_admin` 可用；两字段必填且允许空串=恢复内置默认
 - `/system/blacklist*` 额外要求 `system.manage` 军团能力（`super_admin` 直接通过）；“更新黑名单”按钮与页面权限相同，不另设按钮权限码。数据来自公开表格，不按机密处理；招新审核另向审核人显示申请人的命中条目，见[军团申请](corporation-admissions.md)
 
 ## 关键不变量
 
 For role assignment rules and super_admin protection, see `docs/architecture/auth-and-permissions.md`. Below are invariants specific to the administration module:
 
-- 系统军团 ID 与网站标题由代码常量提供，当前不通过数据库、API 或 UI 修改
+- 系统军团 ID 与网站标题只来自安装配置 `organization`，由启动加载到进程内组织身份（`global.OrganizationIdentity()`）；不写数据库绑定记录，也不通过 API 或 UI 修改，不回退内置军团常量
 - 基础配置页不再允许编辑军团 ID 或网站标题
 - 管理员侧用户列表 `/api/v1/system/user` 的职权列只以有序 `roles[]` 为准，不再暴露历史单值 `role`
 - 管理员侧用户列表同时返回该用户全部已绑定人物及每个人物的 `total_sp` 快照与 `token_invalid` 状态
 - 管理员侧用户列表支持单职权筛选；职权匹配只以当前 `user_role` 关联为准
-- `allow_corporations` 配置存储在数据库 `system_config` 表（键名 `app.allow_corporations`），运行时总会强制包含伏羲军团 Fuxi Legion（`98185110`）
+- `allow_corporations` 配置存储在数据库 `system_config` 表（键名 `app.allow_corporations`）。管理端 `GET` / `PUT` 均确保列表包含安装级组织身份指定的主军团，并保留显式配置的有效军团 ID；不额外加入任何未显式配置的旧军团 ID（例如原伏羲军团 `98185110` 只作为历史测试样本存在）。
+  - 配置记录不存在时，管理端读取成功，页面仅显示主军团。
+  - 配置无效或无法读取时，管理端返回读取错误，页面不会把读取失败显示成空列表；管理员可输入替换列表，确认将要保存的军团 ID 后显式覆盖原配置。
 - 失效人物 ESI 页面停留限制存储在数据库 `system_config` 表（键名 `auth.enforce_character_esi_restriction`），默认开启
+- 展示标签存储在数据库 `system_config` 表（键名 `display.wallet_label`、`display.hall_label`），无默认行、启动不播种：缺行或空串都表示使用前端内置默认（余额/军团大厅），读取严格不回写，保存经 `SetMany` 一次原子写入两键。标签为纯文本：trim 后最多 40 个 Unicode 字符，禁止控制符与 `<` `>`（花括号允许但前端必须按纯文本渲染，不做 i18n 模板或 HTML 解析）；`GET /public/site-config` 只投影非空标签，绝不带出其他 `system_config` 键
+- Vue 与 React 的基础配置页均可分别填写余额和大厅的显示名称；保存后刷新公开配置，导航及相关业务文案随之更新。清空恢复当前语言的内置默认：中文“余额 / 军团大厅”，英文“Balance / Corporation Hall”。自定义名称不随语言切换翻译；大厅页面自己配置的标题仍优先。此设置不改变金额、兑换率、权限或历史记录。
 - 联盟 PAP 的管理接口与用户查看接口分属不同模块
 - Webhook 是系统配置能力，不应散落到页面里直接拼接
 
@@ -102,7 +118,7 @@ For role assignment rules and super_admin protection, see `docs/architecture/aut
 
 ### 来源
 
-- 来源是代码常量：公开 Google Sheet `1nKtgFowqPEI7I1qzuXnKIFtNZurpKw7K5mZmCY4AHFg` 的 “The List” 页签（gid `0`），以 CSV 导出地址下载；不经数据库或 UI 修改，其他页签不导入。理由：列布局与该表强绑定，换表通常也要改解析代码。
+- 来源由安装配置 `blacklist.google_sheet_id` 指定，以公开 CSV 导出地址下载；没有内置表格 ID。表格列布局必须符合下述解析要求。未配置来源表示本安装不使用黑名单（不能刷新，入团邀请也不筛查、直接允许）；配置了来源但值非法（例如 gid 非数字）是配置错误，刷新与邀请核验都会拒绝并提示，不视为“未配置”。
 - 下载使用独立 HTTP client：30 s 超时、响应体上限 10 MiB、跟随重定向。
 - 表头在前 5 行内查找：A 列以 `Main` 开头，D/F/G/H/I/J 分别含 `Reason`、`alt`、`alt`、`alt`、`Discord`、`QQ`（不区分大小写）。表头之后每一行都是数据行。
 

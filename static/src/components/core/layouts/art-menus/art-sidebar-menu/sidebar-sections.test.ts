@@ -230,7 +230,7 @@ test('wallet titles distinguish currencies in both locales and only override the
     'menus.shop.wallet'
   )
   assert.match(en.menus.sidebar.iskWallet, /ISK/u)
-  assert.match(en.menus.sidebar.fuxiWallet, /Fuxi Coin/u)
+  assert.equal(en.menus.sidebar.fuxiWallet, '[[wallet]]')
   assert.match(zh.menus.sidebar.iskWallet, /ISK/u)
-  assert.match(zh.menus.sidebar.fuxiWallet, /伏羲币/u)
+  assert.equal(zh.menus.sidebar.fuxiWallet, '[[wallet]]')
 })

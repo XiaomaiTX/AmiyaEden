@@ -49,8 +49,9 @@ type SrpApplication struct {
 	AllianceID      int64     `gorm:"default:0"                              json:"alliance_id"`
 	AllianceName    string    `gorm:"size:256"                               json:"alliance_name,omitempty"`
 	// 金额
-	RecommendedAmount float64 `gorm:"not null;default:0"                     json:"recommended_amount"`
-	FinalAmount       float64 `gorm:"not null;default:0"                     json:"final_amount"`
+	RecommendedAmount  float64 `gorm:"not null;default:0"                     json:"recommended_amount"`
+	FinalAmount        float64 `gorm:"not null;default:0"                     json:"final_amount"`
+	LockedIskPerCredit *int64  `gorm:"column:locked_isk_per_credit"           json:"-"`
 	// 审批
 	ReviewStatus string     `gorm:"size:32;not null;default:'submitted';index;index:idx_srp_status,priority:1" json:"review_status"`
 	ReviewedBy   *uint      `gorm:""                                         json:"reviewed_by,omitempty"`

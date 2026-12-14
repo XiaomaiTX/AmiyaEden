@@ -9,6 +9,7 @@ import (
 	"amiya-eden/internal/middleware"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/service"
+	"amiya-eden/internal/utils"
 	"amiya-eden/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -181,11 +182,12 @@ func ssoQueryValue(value *string) string {
 }
 
 func eveCharacterDTO(character model.EveCharacter) apicontract.EveCharacter {
+	tenureDays := utils.ScopedTenureDays(character.TenureDays, character.TenureScopeVersion, utils.EffectiveTenureScopeVersion())
 	return apicontract.EveCharacter{
 		Id: character.ID, CreatedAt: character.CreatedAt, UpdatedAt: character.UpdatedAt,
 		CharacterId: character.CharacterID, CharacterName: character.CharacterName, UserId: character.UserID,
 		Scopes: character.Scopes, TokenExpiry: character.TokenExpiry, TokenInvalid: character.TokenInvalid,
-		Birthday: character.Birthday, FuxiLegionTenureDays: character.FuxiLegionTenureDays,
+		Birthday: character.Birthday, TenureDays: tenureDays,
 		CorporationId: character.CorporationID, AllianceId: character.AllianceID, FactionId: character.FactionID,
 	}
 }

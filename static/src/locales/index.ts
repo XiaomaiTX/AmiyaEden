@@ -27,6 +27,7 @@ import { LanguageEnum } from '@/enums/appEnum'
 import { getSystemStorage } from '@/utils/storage'
 import { StorageKeyManager } from '@/utils/storage/storage-key-manager'
 import { createLazyLocaleManager } from './loader'
+import { replaceDisplayLabels } from './labels'
 
 /**
  * 存储键管理器实例
@@ -97,7 +98,11 @@ const i18nOptions: I18nOptions = {
   legacy: false,
   globalInjection: true,
   fallbackLocale: LanguageEnum.ZH,
-  messages: {}
+  messages: {},
+  postTranslation: (message) =>
+    typeof message === 'string'
+      ? replaceDisplayLabels(message, (i18n.global.locale as { value: string }).value)
+      : message
 }
 
 /**

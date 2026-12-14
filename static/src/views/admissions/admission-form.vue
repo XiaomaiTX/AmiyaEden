@@ -5,7 +5,7 @@
       >{{ t(kind === 'alt' ? 'admissions.altBindHint' : 'admissions.bindHint') }}
       <RouterLink to="/characters">{{ t('admissions.bind') }}</RouterLink></p
     >
-    <AdmissionInstructions :kind="kind" />
+    <AdmissionInstructions :kind="kind" :show-seat-guide="requiresSeatProfile" />
     <div v-if="kind === 'alt'"
       ><h3>{{ t('admissions.contacts') }}</h3
       ><p
@@ -18,13 +18,13 @@
       ><ElSelect
         v-model="target"
         :aria-label="t('admissions.target')"
-        :disabled="busy"
-        @change="selected = []"
+        :disabled="busy || !context.targets.length"
+        :placeholder="context.targets.length ? undefined : t('admissions.noTargets')"
         ><ElOption
           v-for="item in context.targets"
           :key="item.corporation_id"
           :value="item.corporation_id"
-          :label="t(`admissions.corporations.${item.corporation_id}`)" /></ElSelect
+          :label="item.name" /></ElSelect
     ></label>
     <fieldset
       ><legend>{{ t('admissions.characters') }}</legend
@@ -67,7 +67,7 @@
         :disabled="busy"
       />
     </label>
-    <template v-if="kind === 'new_member'">
+    <template v-if="kind === 'new_member' && evidenceKinds.length">
       <div class="evidence-grid"
         ><label v-for="item in evidenceKinds" :key="item" class="upload-field"
           ><span
@@ -85,36 +85,21 @@
             :kind="item"
             :blob="files[item]" /></label
       ></div>
-      <details
-        ><summary>{{ t('admissions.qqGuide') }} / {{ t('admissions.doneGuide') }}</summary
-        ><div class="evidence-grid"
-          ><figure v-for="guide in guides" :key="guide.file"
-            ><figcaption>{{ t(`admissions.${guide.label}`) }}</figcaption
-            ><a :href="`/admissions/${guide.file}`" target="_blank" rel="noreferrer"
-              ><img
-                :src="`/admissions/${guide.file}`"
-                :alt="t(`admissions.${guide.label}`)" /></a></figure></div
-      ></details>
     </template>
     <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
     <div class="actions"
-      ><ElButton
-        type="primary"
-        native-type="submit"
-        :loading="busy"
-        :disabled="busy || !selected.length"
-        >{{
-          t(
-            mustResubmit
-              ? 'admissions.resubmit'
-              : application
-                ? 'admissions.save'
-                : 'admissions.submit'
-          )
-        }}</ElButton
+      ><ElButton type="primary" native-type="submit" :loading="busy" :disabled="!canSubmit">{{
+        t(
+          mustResubmit
+            ? 'admissions.resubmit'
+            : application
+              ? 'admissions.save'
+              : 'admissions.submit'
+        )
+      }}</ElButton
       ><ElButton
         v-if="application?.status === 'rejected' && !mustResubmit"
-        :disabled="busy || !selected.length"
+        :disabled="!canSubmit"
         @click="submit(true)"
         >{{ t('admissions.resubmit') }}</ElButton
       ></div
@@ -122,7 +107,7 @@
   </form>
 </template>
 <script setup lang="ts">
-  import { ref, computed, h } from 'vue'
+  import { ref, computed, h, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { ElMessageBox } from 'element-plus'
   import { saveAdmission } from '@/api/admissions'
@@ -134,6 +119,7 @@
     AdmissionKind,
     AdmissionEvidenceKind as EvidenceKind
   } from '@/api/generated/client'
+  import { requiredEvidenceFor } from './evidence-requirements'
   import EvidenceImage from './evidence-image.vue'
   import AdmissionInstructions from './admission-instructions.vue'
   const props = defineProps<{
@@ -143,12 +129,28 @@
   }>()
   const emit = defineEmits<{ saved: [id: number] }>()
   const { t } = useI18n()
-  const target = ref(props.application?.target_corporation_id ?? 98824507)
+  const targetChoice = ref<number>()
+  const selectedTarget = computed(() => {
+    const id = targetChoice.value ?? props.application?.target_corporation_id
+    return id === undefined
+      ? props.context.targets[0]
+      : props.context.targets.find((item) => item.corporation_id === id)
+  })
+  const target = computed({
+    get: () => selectedTarget.value?.corporation_id,
+    set: (id) => {
+      targetChoice.value = id
+    }
+  })
   const selected = ref(props.application?.characters.map((char) => char.character_id) ?? [])
   const files = ref<Partial<Record<EvidenceKind, Blob>>>({})
   const note = ref(props.application?.note ?? '')
   const busy = ref(false)
   const error = ref('')
+  const canSubmit = computed(() => !busy.value && !!selectedTarget.value && !!selected.value.length)
+  watch(target, () => {
+    selected.value = []
+  })
   const eligible = computed(() => canAccessAdmission(props.context, props.kind))
   const mustResubmit = computed(
     () =>
@@ -157,11 +159,18 @@
       !!props.application.evidence_expires_at &&
       Date.parse(props.application.evidence_expires_at) <= Date.now()
   )
-  const evidenceKinds: EvidenceKind[] = ['launcher', 'seat_profile']
-  const guides = [
-    { file: 'qq-binding.png', label: 'qqGuide' },
-    { file: 'seat-completed.png', label: 'doneGuide' }
-  ]
+  const evidenceKinds = computed<EvidenceKind[]>(() =>
+    // 新增/显式换目标按目标当前要求；同目标编辑或重提沿用申请快照。
+    requiredEvidenceFor({
+      application: props.application,
+      applicationTargetId: props.application?.target_corporation_id,
+      selectedTargetId: target.value,
+      target: selectedTarget.value
+    })
+  )
+  const requiresSeatProfile = computed(
+    () => props.kind === 'new_member' && evidenceKinds.value.includes('seat_profile')
+  )
   function errorKey(value: unknown) {
     return value instanceof Error && value.message.startsWith('admissions.errors.')
       ? value.message
@@ -183,22 +192,12 @@
     }
   }
   // 首次提交与补正重提前确认申请人已在游戏内提交入团申请；修改待处理申请不再询问。
-  async function confirmInGameApplication() {
+  async function confirmInGameApplication(corporation: string) {
     try {
       await ElMessageBox.confirm(
         h('div', [
           h('p', t('admissions.submitConfirmHint')),
-          h(
-            'p',
-            h(
-              'strong',
-              t('admissions.submitConfirm', {
-                corporation:
-                  props.context.targets.find((item) => item.corporation_id === target.value)
-                    ?.name ?? String(target.value)
-              })
-            )
-          )
+          h('p', h('strong', t('admissions.submitConfirm', { corporation })))
         ]),
         t('admissions.submitConfirmTitle'),
         {
@@ -213,20 +212,29 @@
     }
   }
   async function submit(resubmit: boolean) {
-    if (busy.value) return
-    if ((!props.application || resubmit) && !(await confirmInGameApplication())) return
+    const corporation = selectedTarget.value
+    if (!canSubmit.value || !corporation) return
     busy.value = true
     error.value = ''
     try {
+      if ((!props.application || resubmit) && !(await confirmInGameApplication(corporation.name)))
+        return
+      if (target.value !== corporation.corporation_id || !selected.value.length) return
+      const payloadFiles: Partial<Record<EvidenceKind, Blob>> = {}
+      // 只提交当前要求内的材料，换目标后残留的旧上传不会外发。
+      for (const kind of evidenceKinds.value) {
+        const blob = files.value[kind]
+        if (blob) payloadFiles[kind] = blob
+      }
       const result = await saveAdmission(
         {
           kind: props.kind,
-          target_corporation_id: target.value,
+          target_corporation_id: corporation.corporation_id,
           character_ids: selected.value,
           ...(props.kind === 'alt' ? { note: note.value } : {}),
           expected_version: props.application?.version ?? 0
         },
-        files.value,
+        payloadFiles,
         props.application?.id,
         resubmit
       )
@@ -330,26 +338,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
-  .upload-field,
-  details {
+  .upload-field {
     padding: 16px;
     border: 1px solid var(--el-border-color);
     border-radius: 6px;
-  }
-  summary {
-    cursor: pointer;
-  }
-  details .evidence-grid {
-    margin-top: 16px;
   }
   img {
     max-width: 100%;
     max-height: 512px;
     object-fit: contain;
     object-position: left;
-  }
-  figcaption {
-    margin-bottom: 10px;
   }
   .actions {
     display: flex;

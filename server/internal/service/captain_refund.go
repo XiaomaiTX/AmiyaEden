@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
 	"context"
@@ -15,6 +16,23 @@ import (
 )
 
 const refundSettingsKey = "newbro.refund_settings"
+
+var ErrCaptainRefundRateUnset = errors.New("captain refund exchange rate is not configured (currency.isk_per_credit)")
+
+// resolveRefundCreditRate returns the installation ISK-per-coin rate that locks
+// new refund amounts. There is no fixed 1,000,000 fallback: an absent rate
+// rejects previews and submissions. An explicit value goes through the same
+// CurrencyConfig.Validate bound the boot loader uses, keeping the two-decimal
+// reward exactly representable.
+func resolveRefundCreditRate() (int64, error) {
+	if global.Config == nil || global.Config.Currency.IskPerCredit == nil {
+		return 0, ErrCaptainRefundRateUnset
+	}
+	if err := global.Config.Currency.Validate(); err != nil {
+		return 0, err
+	}
+	return *global.Config.Currency.IskPerCredit, nil
+}
 
 type CaptainRefundSettings struct {
 	MaxTotalSP       int64   `json:"max_total_sp"`
@@ -63,6 +81,10 @@ type CaptainRefundCalculation struct {
 	Reward       float64               `json:"reward"`
 	HasNewbro    bool                  `json:"has_newbro"`
 	CanSubmit    bool                  `json:"can_submit"`
+	// ISKPerFuxiCoin records the installation rate that locked Reward inside this
+	// snapshot. It is snapshot-only evidence: the handler maps the DTO field by
+	// field, so it never reaches the JSON API, and old snapshots decode to 0.
+	ISKPerFuxiCoin int64 `json:"isk_per_fuxi_coin,omitempty"`
 }
 type CaptainRefundView struct {
 	model.CaptainRefund
@@ -164,6 +186,10 @@ func (s *CaptainRefundService) Calculate(uid uint, req CaptainRefundRequest, now
 	if err := s.requireRole(uid, false); err != nil {
 		return nil, err
 	}
+	iskPerCoin, err := resolveRefundCreditRate()
+	if err != nil {
+		return nil, err
+	}
 	cfg := s.Settings()
 	if err := validateRefundRequest(req, cfg, now); err != nil {
 		return nil, err
@@ -199,7 +225,7 @@ func (s *CaptainRefundService) Calculate(uid uint, req CaptainRefundRequest, now
 	for _, c := range chars {
 		found[strings.ToLower(c.CharacterName)] = true
 	}
-	calc := &CaptainRefundCalculation{Request: req, Settings: cfg, Members: []RefundMember{}, IgnoredNames: []string{}, Journals: []RefundJournal{}, Conflicts: []RefundConflict{}}
+	calc := &CaptainRefundCalculation{Request: req, Settings: cfg, ISKPerFuxiCoin: iskPerCoin, Members: []RefundMember{}, IgnoredNames: []string{}, Journals: []RefundJournal{}, Conflicts: []RefundConflict{}}
 	for _, name := range names {
 		if !found[name] {
 			calc.IgnoredNames = append(calc.IgnoredNames, name)
@@ -310,7 +336,14 @@ func calculateRefundJournals(calc *CaptainRefundCalculation, journals []model.EV
 		calc.Members[index].Bounty += j.Amount
 		calc.Bounty += j.Amount
 	}
-	calc.Reward = math.Round(calc.Bounty*(calc.Settings.TaxRate/100)/model.ISKPerFuxiCoin*100) / 100
+	// The divisor comes from the installation rate locked into this snapshot, so
+	// it can only be missing on a calculation that never resolved a rate. Keep
+	// the money value fail-closed instead of producing NaN or an infinite reward.
+	if calc.ISKPerFuxiCoin <= 0 {
+		calc.Reward = 0
+		return
+	}
+	calc.Reward = math.Round(calc.Bounty*(calc.Settings.TaxRate/100)/float64(calc.ISKPerFuxiCoin)*100) / 100
 }
 func (s *CaptainRefundService) Create(uid uint, req CaptainRefundRequest) (*CaptainRefundView, error) {
 	calc, err := s.Calculate(uid, req, time.Now())

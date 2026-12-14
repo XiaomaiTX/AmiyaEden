@@ -1,21 +1,23 @@
 package router
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/service"
 	"amiya-eden/pkg/jwt"
 	"bytes"
 	"fmt"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 )
+
+const blacklistRouteSheetID = "SyntheticRouteSheet0000000000000000000000000001"
 
 // blacklistRouteTransport stands in for the Google Sheet export and ESI so the
 // real refresh route runs without network access.
@@ -42,7 +44,7 @@ func TestBlacklistRoutesRequireAdminWithSystemManage(t *testing.T) {
 	oldTransport := http.DefaultTransport
 	http.DefaultTransport = blacklistRouteTransport{}
 	t.Cleanup(func() { http.DefaultTransport = oldTransport })
-	if err := global.DB.AutoMigrate(&model.SystemConfig{}, &model.EveCharacter{}, &model.AuditEvent{}, &model.BlacklistEntry{}, &model.BlacklistUnresolvedName{}, &model.BlacklistRefreshRun{}); err != nil {
+	if err := global.DB.AutoMigrate(&model.SystemConfig{}, &model.EveCharacter{}, &model.AuditEvent{}, &model.BlacklistEntry{}, &model.BlacklistUnresolvedName{}, &model.BlacklistRefreshRun{}, &model.BlacklistRefreshAttempt{}); err != nil {
 		t.Fatal(err)
 	}
 	const restrictedCorporationID = 1001
@@ -101,6 +103,8 @@ func TestBlacklistRoutesRequireAdminWithSystemManage(t *testing.T) {
 			t.Fatalf("admin without system.manage: %s %s = %d %s", route.method, route.path, rec.Code, rec.Body.String())
 		}
 	}
+
+	global.Config.Blacklist = config.BlacklistConfig{GoogleSheetID: blacklistRouteSheetID}
 
 	if rec := send(http.MethodGet, "/refresh", adminToken); !ok(rec) || !bytes.Contains(rec.Body.Bytes(), []byte(`"data":null`)) {
 		t.Fatalf("summary before first refresh: %s", rec.Body.String())

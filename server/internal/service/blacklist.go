@@ -6,6 +6,8 @@ import (
 	"amiya-eden/internal/repository"
 	"amiya-eden/pkg/eve/esi"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -29,6 +31,8 @@ var (
 	ErrBlacklistRefreshCooldown     = errors.New("blacklist.errors.refreshCooldown")
 	ErrBlacklistInternal            = errors.New("blacklist.errors.internal")
 	ErrBlacklistInvalidQuery        = errors.New("blacklist.errors.invalidQuery")
+	ErrBlacklistSourceUnconfigured  = errors.New("黑名单来源未配置或无效，请检查 blacklist.google_sheet_id 和 blacklist.google_sheet_gid")
+	errBlacklistPublishStale        = errors.New("blacklist publish baseline superseded")
 )
 
 const (
@@ -36,6 +40,37 @@ const (
 	blacklistAuditAction     = "blacklist_refresh"
 	blacklistRefreshInterval = 24 * time.Hour
 )
+
+const (
+	blacklistPublishLockNamespace int32 = 842103
+	blacklistPublishLockObject    int32 = 1
+)
+
+func lockBlacklistPublishTx(tx *gorm.DB) error {
+	if tx.Name() != "postgres" {
+		return nil
+	}
+	if err := tx.Exec(`SELECT pg_advisory_xact_lock(?, ?)`,
+		blacklistPublishLockNamespace, blacklistPublishLockObject).Error; err != nil {
+		return fmt.Errorf("获取黑名单发布 advisory xact 锁失败: %w", err)
+	}
+	return nil
+}
+
+func (s *BlacklistService) checkBlacklistPublishBaselineTx(tx *gorm.DB, baselineRunID uint) error {
+	latest, err := s.repo.LatestPublishedRefreshRunTx(tx)
+	if err != nil {
+		return fmt.Errorf("读取最新已发布黑名单刷新: %w", err)
+	}
+	var currentRunID uint
+	if latest != nil {
+		currentRunID = latest.ID
+	}
+	if currentRunID != baselineRunID {
+		return fmt.Errorf("%w: baseline %d, published %d", errBlacklistPublishStale, baselineRunID, currentRunID)
+	}
+	return nil
+}
 
 // blacklistRefreshMu is process-wide so that every service instance shares it.
 // The deployment runs a single instance; two concurrent refreshes from
@@ -62,7 +97,6 @@ func NewBlacklistService() *BlacklistService {
 		auditSvc:   NewAuditService(),
 		esiClient:  newConfiguredESIClient(),
 		httpClient: &http.Client{Timeout: blacklistSheetTimeout},
-		sheetURL:   blacklistSheetURL,
 
 		esiRetryDelays:  blacklistESIRetryDelays,
 		esiLookupBudget: blacklistESILookupBudget,
@@ -86,11 +120,17 @@ type BlacklistRefreshSummary struct {
 	NextRefreshAt     *time.Time `json:"next_refresh_at"`
 }
 
-// Refresh mirrors "The List" into the local check sets. Download and ESI
-// lookups happen before the transaction; any failure before commit leaves
 // every table untouched. ESI lookup failures do not fail the refresh: the
 // affected names are deferred to the next refresh (see resolveBlacklistCharacterNames).
 func (s *BlacklistService) Refresh(ctx context.Context, operatorUserID uint) (*BlacklistRefreshSummary, error) {
+	sheetURL, configured, err := blacklistSheetSourceURL(s.sheetURL)
+	if err != nil {
+		return nil, err
+	}
+	if !configured {
+		return nil, fmt.Errorf("%w: blacklist.google_sheet_id is empty", ErrBlacklistSourceUnconfigured)
+	}
+
 	if !blacklistRefreshMu.TryLock() {
 		return nil, ErrBlacklistRefreshInProgress
 	}
@@ -106,8 +146,32 @@ func (s *BlacklistService) Refresh(ctx context.Context, operatorUserID uint) (*B
 		}
 	}
 
-	summary, esiLookups, err := s.refresh(ctx, operatorUserID)
+	baseline, err := s.repo.LatestPublishedRefreshRunTx(global.DB)
 	if err != nil {
+		return nil, fmt.Errorf("%w: baseline published refresh run: %v", ErrBlacklistInternal, err)
+	}
+	var baselineRunID uint
+	var baselineSourceFingerprint string
+	if baseline != nil {
+		baselineRunID = baseline.ID
+		baselineSourceFingerprint = baseline.SourceFingerprint
+	}
+
+	sourceFingerprint := blacklistSourceFingerprint(sheetURL)
+
+	attempt, err := s.createRefreshAttemptRunning(sourceFingerprint)
+	if err != nil {
+		if global.Logger != nil {
+			global.Logger.Warn("联盟黑名单刷新尝试记录失败",
+				zap.Uint("operator_user_id", operatorUserID),
+				zap.Error(err))
+		}
+		return nil, fmt.Errorf("%w: record refresh attempt: %v", ErrBlacklistInternal, err)
+	}
+
+	summary, esiLookups, err := s.refresh(ctx, operatorUserID, sheetURL, sourceFingerprint, attempt.ID, baselineRunID, baselineSourceFingerprint)
+	if err != nil {
+		s.markRefreshAttemptFailed(attempt.ID)
 		if global.Logger != nil {
 			global.Logger.Warn("联盟黑名单刷新失败", zap.Uint("operator_user_id", operatorUserID), zap.Error(err))
 		}
@@ -126,8 +190,34 @@ func (s *BlacklistService) Refresh(ctx context.Context, operatorUserID uint) (*B
 	return summary, nil
 }
 
-func (s *BlacklistService) refresh(ctx context.Context, operatorUserID uint) (*BlacklistRefreshSummary, int, error) {
-	data, err := downloadBlacklistSheet(ctx, s.httpClient, s.sheetURL)
+func blacklistSourceFingerprint(sheetURL string) string {
+	sum := sha256.Sum256([]byte(sheetURL))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *BlacklistService) createRefreshAttemptRunning(sourceFingerprint string) (*model.BlacklistRefreshAttempt, error) {
+	var attempt *model.BlacklistRefreshAttempt
+	err := global.DB.Transaction(func(tx *gorm.DB) error {
+		var err error
+		attempt, err = s.repo.CreateRefreshAttemptRunningTx(tx, sourceFingerprint, s.now())
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return attempt, nil
+}
+
+func (s *BlacklistService) markRefreshAttemptFailed(attemptID uint) {
+	if err := s.repo.MarkRefreshAttemptFailedTx(global.DB, attemptID, s.now()); err != nil && global.Logger != nil {
+		global.Logger.Warn("终结联盟黑名单刷新尝试失败", zap.Uint("attempt_id", attemptID), zap.Error(err))
+	}
+}
+
+func (s *BlacklistService) refresh(ctx context.Context, operatorUserID uint, sheetURL string, sourceFingerprint string, attemptID uint, baselineRunID uint, baselineSourceFingerprint string) (*BlacklistRefreshSummary, int, error) {
+	reuseCaches := baselineSourceFingerprint != "" && baselineSourceFingerprint == sourceFingerprint
+
+	data, err := downloadBlacklistSheet(ctx, s.httpClient, sheetURL)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -135,12 +225,16 @@ func (s *BlacklistService) refresh(ctx context.Context, operatorUserID uint) (*B
 	if err != nil {
 		return nil, 0, err
 	}
-	plan, err := s.resolveNames(ctx, rows)
+	plan, err := s.resolveNames(ctx, rows, reuseCaches)
 	if err != nil {
 		return nil, 0, err
 	}
 	drafts := buildBlacklistDrafts(rows, plan.resolved)
-	run := model.BlacklistRefreshRun{OperatorUserID: operatorUserID}
+	run := model.BlacklistRefreshRun{
+		OperatorUserID:    operatorUserID,
+		SourceFingerprint: sourceFingerprint,
+		AttemptID:         attemptID,
+	}
 	for _, draft := range drafts {
 		switch draft.kind {
 		case model.BlacklistKindCharacter:
@@ -158,6 +252,25 @@ func (s *BlacklistService) refresh(ctx context.Context, operatorUserID uint) (*B
 	run.LookupFailed = plan.lookupFailed
 
 	err = global.DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockBlacklistPublishTx(tx); err != nil {
+			return err
+		}
+		if err := s.checkBlacklistPublishBaselineTx(tx, baselineRunID); err != nil {
+			return err
+		}
+		if !reuseCaches {
+			stale, err := s.repo.ListUnresolvedNamesTx(tx)
+			if err != nil {
+				return err
+			}
+			var staleIDs []uint
+			for _, row := range stale {
+				staleIDs = append(staleIDs, row.ID)
+			}
+			if err := s.repo.DeleteUnresolvedNamesTx(tx, staleIDs); err != nil {
+				return err
+			}
+		}
 		if err := s.applyEntriesTx(tx, drafts, &run); err != nil {
 			return err
 		}
@@ -166,6 +279,9 @@ func (s *BlacklistService) refresh(ctx context.Context, operatorUserID uint) (*B
 		}
 		run.FinishedAt = s.now()
 		if err := s.repo.CreateRefreshRunTx(tx, &run); err != nil {
+			return err
+		}
+		if err := s.repo.MarkRefreshAttemptSucceededTx(tx, attemptID, run.FinishedAt); err != nil {
 			return err
 		}
 		return s.auditSvc.RecordRequiredEventTx(tx, AuditRecordInput{
@@ -217,14 +333,21 @@ type blacklistNamePlan struct {
 
 // resolveNames applies D4: reuse IDs of characters already on the blacklist,
 // skip cached unresolved names, drop malformed names, and ask ESI for the rest.
-func (s *BlacklistService) resolveNames(ctx context.Context, rows []blacklistSheetRow) (*blacklistNamePlan, error) {
-	entries, err := s.repo.ListAllEntriesTx(global.DB)
-	if err != nil {
-		return nil, fmt.Errorf("%w: list entries: %v", ErrBlacklistInternal, err)
-	}
-	cached, err := s.repo.ListUnresolvedNamesTx(global.DB)
-	if err != nil {
-		return nil, fmt.Errorf("%w: list unresolved names: %v", ErrBlacklistInternal, err)
+func (s *BlacklistService) resolveNames(ctx context.Context, rows []blacklistSheetRow, reuseCaches bool) (*blacklistNamePlan, error) {
+	var (
+		entries []model.BlacklistEntry
+		cached  []model.BlacklistUnresolvedName
+		err     error
+	)
+	if reuseCaches {
+		entries, err = s.repo.ListAllEntriesTx(global.DB)
+		if err != nil {
+			return nil, fmt.Errorf("%w: list entries: %v", ErrBlacklistInternal, err)
+		}
+		cached, err = s.repo.ListUnresolvedNamesTx(global.DB)
+		if err != nil {
+			return nil, fmt.Errorf("%w: list unresolved names: %v", ErrBlacklistInternal, err)
+		}
 	}
 	known := make(map[string]blacklistCharacterRef, len(entries))
 	for _, entry := range entries {

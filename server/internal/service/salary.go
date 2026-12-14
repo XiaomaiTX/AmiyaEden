@@ -47,7 +47,7 @@ func (s *SalaryService) OperationRates() (*OperationSalaryRates, error) {
 			{model.SysConfigSalaryShop, &rates.ShopDelivery},
 			{model.SysConfigSalarySRP, &rates.SRPPayout},
 		} {
-			amount, err := salaryAmountTx(tx, item.key, model.DefaultOperationSalary)
+			amount, _, err := salaryAmountStrictTx(tx, item.key)
 			if err != nil {
 				return err
 			}
@@ -66,23 +66,26 @@ func (s *SalaryService) Settings() (*SalarySettings, error) {
 	settings := &SalarySettings{}
 	err := global.DB.Transaction(func(tx *gorm.DB) error {
 		for _, item := range []struct {
-			key      string
-			target   *float64
-			fallback float64
+			key    string
+			target *float64
 		}{
-			{model.SysConfigSalaryRecruitment, &settings.Recruitment, model.DefaultOperationSalary},
-			{model.SysConfigSalaryWelfare, &settings.WelfareDelivery, model.DefaultOperationSalary},
-			{model.SysConfigSalaryShop, &settings.ShopDelivery, model.DefaultOperationSalary},
-			{model.SysConfigSalarySRP, &settings.SRPPayout, model.DefaultOperationSalary},
-			{model.SysConfigPAPFCSalary, &settings.FCSalary, model.SysConfigDefaultPAPFCSalary},
+			{model.SysConfigSalaryRecruitment, &settings.Recruitment},
+			{model.SysConfigSalaryWelfare, &settings.WelfareDelivery},
+			{model.SysConfigSalaryShop, &settings.ShopDelivery},
+			{model.SysConfigSalarySRP, &settings.SRPPayout},
+			{model.SysConfigPAPFCSalary, &settings.FCSalary},
 		} {
-			amount, err := salaryAmountTx(tx, item.key, item.fallback)
+			amount, _, err := salaryAmountStrictTx(tx, item.key)
 			if err != nil {
 				return err
 			}
 			*item.target = amount
 		}
-		settings.FCSalaryMonthlyLimit = s.repo.GetIntTx(tx, model.SysConfigPAPFCSalaryLimit, model.SysConfigDefaultPAPFCSalaryLimit)
+		limit, _, err := salaryIntStrictTx(tx, model.SysConfigPAPFCSalaryLimit)
+		if err != nil {
+			return err
+		}
+		settings.FCSalaryMonthlyLimit = limit
 		return nil
 	})
 	return settings, err
@@ -119,28 +122,52 @@ func validSalaryAmount(amount float64) bool {
 	return !math.IsNaN(amount) && !math.IsInf(amount, 0) && amount >= 0 && amount <= 1e12 && math.Abs(amount*100-math.Round(amount*100)) < 0.001
 }
 
-// Read through the source completion transaction. A database failure must not
-// silently pay a default or leave completion without its configured salary.
-func salaryAmountTx(tx *gorm.DB, key string, fallback float64) (float64, error) {
-	raw, err := repository.NewSysConfigRepository().GetTx(tx, key, strconv.FormatFloat(fallback, 'f', -1, 64))
-	if err != nil {
-		return 0, err
+// Salary amounts are read strictly inside the caller's transaction: a missing
+// row means the category is unpaid and must not be materialized with a
+// historical default. An explicit row is still validated, so an invalid value
+// fails the surrounding operation instead of silently paying a default.
+func salaryAmountStrictTx(tx *gorm.DB, key string) (float64, bool, error) {
+	raw, found, err := repository.NewSysConfigRepository().GetStrictTx(tx, key)
+	if err != nil || !found {
+		return 0, found, err
 	}
 	amount, err := strconv.ParseFloat(raw, 64)
 	if err != nil || !validSalaryAmount(amount) {
-		return 0, errors.New("工资配置无效，请联系管理员调整配置")
+		return 0, false, errors.New("工资配置无效，请联系管理员调整配置")
 	}
-	return amount, nil
+	return amount, true, nil
+}
+
+func salaryIntStrictTx(tx *gorm.DB, key string) (int, bool, error) {
+	raw, found, err := repository.NewSysConfigRepository().GetStrictTx(tx, key)
+	if err != nil || !found {
+		return 0, found, err
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		return 0, false, errors.New("工资配置无效，请联系管理员调整配置")
+	}
+	return value, true, nil
+}
+
+// Recruitment salary is read strictly through the caller's transaction: a
+// missing row means no invitation salary and must not be materialized with the
+// historical default. An explicit row is still validated, so an invalid value
+// fails the surrounding transaction instead of silently paying a default.
+func recruitmentSalaryAmountTx(tx *gorm.DB) (float64, bool, error) {
+	return salaryAmountStrictTx(tx, model.SysConfigSalaryRecruitment)
 }
 
 // The caller holds the source row lock and commits its terminal transition in
 // this transaction. Automatic paths must not call this human-operation helper.
+// A missing or zero rate means the operation completes unpaid: no wallet write,
+// no configuration row materialized. An invalid explicit value fails closed.
 func payOperationSalaryTx(tx *gorm.DB, operatorID uint, key, refType, refID, reason string) error {
 	if operatorID == 0 {
 		return nil
 	}
-	amount, err := salaryAmountTx(tx, key, model.DefaultOperationSalary)
-	if err != nil {
+	amount, found, err := salaryAmountStrictTx(tx, key)
+	if err != nil || !found || amount == 0 {
 		return err
 	}
 	if err := NewSysWalletService().ApplyWalletDeltaByOperatorTx(tx, operatorID, operatorID, amount, reason, refType, refID); err != nil {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"context"
@@ -10,6 +11,19 @@ import (
 	"testing"
 	"time"
 )
+
+const hallTenureCorporationID int64 = 990077001
+
+// useFuxiHallTenureScope installs an explicit tenure scope and returns its effective version.
+func useFuxiHallTenureScope(t *testing.T) string {
+	t.Helper()
+	old := global.Config
+	t.Cleanup(func() { global.Config = old })
+	global.Config = &config.Config{Organization: &config.OrganizationConfig{
+		Tenure: &config.TenureScopeConfig{CorporationIDs: []int64{hallTenureCorporationID}},
+	}}
+	return config.TenureScopeVersionOf([]int64{hallTenureCorporationID})
+}
 
 func TestFuxiHallQQFollowsCurrentBinding(t *testing.T) {
 	useFuxiHallServiceTestDB(t)
@@ -62,9 +76,10 @@ func TestFuxiHallQQFollowsCurrentBinding(t *testing.T) {
 
 func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 	useFuxiHallServiceTestDB(t)
+	scopeVersion := useFuxiHallTenureScope(t)
 	svc := newFuxiHallServiceWithResolver(func(context.Context, string) (int64, error) { return 9001, nil })
 	days := 800
-	char := model.EveCharacter{CharacterID: 9001, UserID: 42, FuxiLegionTenureDays: &days}
+	char := model.EveCharacter{CharacterID: 9001, UserID: 42, TenureDays: &days, TenureScopeVersion: &scopeVersion}
 	if err := global.DB.Create(&char).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +161,7 @@ func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 	if _, err = svc.UpdateOwnCard(42, card.ID, &req); err == nil {
 		t.Fatal("previous owner can edit after rebinding")
 	}
-	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Update("fuxi_legion_tenure_days", 0).Error; err != nil {
+	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Update("tenure_days", 0).Error; err != nil {
 		t.Fatal(err)
 	}
 	zeroHall, err := svc.PublicHall(43)
@@ -155,6 +170,44 @@ func TestFuxiHallOwnProfileOwnershipAndTenure(t *testing.T) {
 	}
 	if zeroHall.Cards[0].TenureMonths == nil || *zeroHall.Cards[0].TenureMonths != 0 {
 		t.Fatal("known zero must be distinct from missing tenure")
+	}
+	// The legacy derived column must never act as a fallback for the display path.
+	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Updates(map[string]any{
+		"tenure_days": nil, "fuxi_legion_tenure_days": 800,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	legacyHall, err := svc.PublicHall(43)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyHall.Cards[0].TenureMonths != nil {
+		t.Fatal("legacy column value leaked into display without scoped tenure")
+	}
+	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Updates(map[string]any{
+		"tenure_days": 800, "tenure_scope_version": scopeVersion + "-stale",
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	staleHall, err := svc.PublicHall(43)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if staleHall.Cards[0].TenureMonths != nil {
+		t.Fatal("tenure from a different scope version must not display")
+	}
+	if err := global.DB.Model(&model.EveCharacter{}).Where("character_id = ?", 9001).Updates(map[string]any{
+		"tenure_days": 800, "tenure_scope_version": scopeVersion,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	global.Config = &config.Config{Organization: &config.OrganizationConfig{}}
+	unconfiguredHall, err := svc.PublicHall(43)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unconfiguredHall.Cards[0].TenureMonths != nil {
+		t.Fatal("tenure must not display without a configured scope")
 	}
 	if err := global.DB.Delete(&char).Error; err != nil {
 		t.Fatal(err)

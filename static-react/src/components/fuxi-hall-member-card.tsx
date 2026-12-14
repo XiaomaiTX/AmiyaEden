@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Copy, Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import '@/assets/fuxi-hall/hall.css'
+import '@/assets/hall/hall.css'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
 import { useI18n } from '@/i18n'
 import type { FuxiHallCard } from '@/types/api/fuxi-hall'

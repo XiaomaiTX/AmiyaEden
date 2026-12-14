@@ -1,70 +1,55 @@
 services:
     backend:
-        image: xiaomaitx/amiya-eden-backend:latest
-        container_name: amiya-eden-backend
+        image: "${BACKEND_IMAGE:-xiaomaitx/amiya-eden-backend}:${BACKEND_IMAGE_TAG:?set BACKEND_IMAGE_TAG}"
         restart: unless-stopped
+        depends_on:
+            - postgres
+            - redis
         extra_hosts:
             - "host.docker.internal:host-gateway"
         environment:
-            - TZ=Asia/Shanghai
+            TZ: "${CONTAINER_TZ:-UTC}"
         volumes:
-            # 挂载配置文件
-            - /root/dockers/amiya-eden/config.yaml:/app/config/config.yaml:ro
-            # 持久化日志
-            - /root/dockers/amiya-eden/logs:/app/logs
-            # 持久化数据
-            - /root/dockers/amiya-eden/uploads:/app/uploads
-        ports:
-            - "8080:8080"
-        networks:
-            - amiya-eden-network
+            - type: bind
+              source: "${AMIYA_CONFIG_PATH:?set AMIYA_CONFIG_PATH to this installation's config.yaml}"
+              target: /app/config/config.yaml
+              read_only: true
+              bind:
+                  create_host_path: false
+            - logs:/app/logs
+            - uploads:/app/uploads
 
     redis:
-        image: redis:latest
-        container_name: amiya-eden-redis
+        image: "redis:${REDIS_IMAGE_TAG:?set REDIS_IMAGE_TAG}"
         restart: unless-stopped
-        command: redis-server --requirepass "amiya_eden_redis_password"
+        command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
         environment:
-            - TZ=Asia/Shanghai
+            REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+            TZ: "${CONTAINER_TZ:-UTC}"
         volumes:
-            - /root/dockers/amiya-eden/redis_data:/data
-        networks:
-            - amiya-eden-network
+            - redis_data:/data
 
     postgres:
-        image: postgres:latest
-        container_name: amiya-eden-postgres
+        image: "postgres:${POSTGRES_IMAGE_TAG:?set POSTGRES_IMAGE_TAG to a compatible tag (e.g. 17-alpine)}"
         restart: unless-stopped
         environment:
-            - POSTGRES_USER=postgres
-            - POSTGRES_PASSWORD=amiya_eden_password
-            - POSTGRES_DB=amiya_eden
-            - TZ=Asia/Shanghai
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+            POSTGRES_DB: amiya_eden
+            TZ: "${CONTAINER_TZ:-UTC}"
         volumes:
-            - /root/dockers/amiya-eden/database:/var/lib/postgresql/data
-        networks:
-            - amiya-eden-network
+            - database:/var/lib/postgresql/data
 
     frontend:
-        image: xiaomaitx/amiya-eden-frontend:latest
-        container_name: amiya-eden-frontend
-        restart: unless-stopped
-        expose:
-            - "80"
-        networks:
-            - amiya-eden-network
-
-    frontend-react:
-        image: xiaomaitx/amiya-eden-frontend-react:latest
-        container_name: amiya-eden-frontend-react
+        image: "${FRONTEND_IMAGE:-xiaomaitx/amiya-eden-frontend}:${FRONTEND_IMAGE_TAG:?set FRONTEND_IMAGE_TAG}"
         restart: unless-stopped
         depends_on:
             - backend
-        expose:
-            - "80"
-        networks:
-            - amiya-eden-network
+        ports:
+            - "${FRONTEND_PORT:?set a distinct FRONTEND_PORT for this installation}:80"
 
-networks:
-    amiya-eden-network:
-        driver: bridge
+volumes:
+    logs:
+    uploads:
+    redis_data:
+    database:

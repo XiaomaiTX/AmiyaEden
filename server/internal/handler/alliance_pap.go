@@ -8,7 +8,10 @@ import (
 	"amiya-eden/internal/utils"
 	"amiya-eden/pkg/response"
 	"context"
+	"errors"
 	"time"
+
+	"go.uber.org/zap"
 )
 
 // AlliancePAPHandler 联盟 PAP HTTP 处理器
@@ -42,6 +45,9 @@ func (h *AlliancePAPHandler) GetAllAlliancePAP(ctx context.Context, request apic
 
 func (h *AlliancePAPHandler) TriggerFetch(ctx context.Context, request apicontract.TriggerFetchRequestObject) (apicontract.TriggerFetchResponseObject, error) {
 	out := &apicontract.TriggerFetch200JSONResponse{}
+	if err := h.svc.CheckExternalConfig(); err != nil {
+		return out, out.FromBusinessError(contractBusinessError(response.CodeBizError, err.Error()))
+	}
 	data := h.triggerAlliancePAPFetch(request.Body, apicontract.StrictGinJSONDecodeError(ctx))
 	return out, out.FromAdminAlliancePAPMessageSuccess(apicontract.AdminAlliancePAPMessageSuccess{Code: response.CodeOK, Msg: "success", Data: data})
 }
@@ -71,12 +77,36 @@ func (h *AlliancePAPHandler) SettleMonth(ctx context.Context, request apicontrac
 	return out, out.FromAdminAlliancePAPSettledMonthSuccess(apicontract.AdminAlliancePAPSettledMonthSuccess{Code: response.CodeOK, Msg: "success", Data: data})
 }
 
-// A super admin can operate on all corporations; other roles are scoped to the allowlist.
 func getAllowCorpFilter(roles []string) []int64 {
 	if model.IsSuperAdmin(roles) {
 		return nil
 	}
-	return utils.GetAllowCorporations()
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		logAlliancePAPScopeFailure(err)
+		return []int64{}
+	}
+	allowCorporations, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		logAlliancePAPScopeFailure(err)
+		return []int64{}
+	}
+	if allowCorporations == nil {
+		return []int64{}
+	}
+	return allowCorporations
+}
+
+func logAlliancePAPScopeFailure(err error) {
+	if global.Logger == nil {
+		return
+	}
+	if errors.Is(err, utils.ErrAllowCorporationsConfigInvalid) {
+		global.Logger.Warn("[AlliancePAP] 允许军团范围严格读取失败，已按零授权范围处理",
+			zap.String("reason", utils.ErrAllowCorporationsConfigInvalid.Error()))
+		return
+	}
+	global.Logger.Warn("[AlliancePAP] 允许军团范围严格读取失败，已按零授权范围处理", zap.Error(err))
 }
 
 func (h *AlliancePAPHandler) getMyAlliancePAP(userID uint, params apicontract.GetMyAlliancePAPParams) (apicontract.FleetAlliancePAPData, *fleetOperationFailure) {

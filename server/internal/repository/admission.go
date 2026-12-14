@@ -90,6 +90,14 @@ func (r *AdmissionRepository) UserCorporationsWithRoles(db *gorm.DB, userID uint
 	return ids, err
 }
 
+func (r *AdmissionRepository) HistoricalTargetCorporationIDs(db *gorm.DB) ([]int64, error) {
+	ids := make([]int64, 0)
+	err := db.Model(&model.AdmissionApplication{}).
+		Where("target_corporation_id > 0").
+		Distinct("target_corporation_id").Order("target_corporation_id").Pluck("target_corporation_id", &ids).Error
+	return ids, err
+}
+
 type AdmissionListFilter struct {
 	UserID              uint
 	CorporationIDs      []int64

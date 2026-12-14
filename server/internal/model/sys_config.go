@@ -59,10 +59,13 @@ const (
 
 	SysConfigESITaskIntervals = "esi.task_intervals" // ESI 子任务刷新间隔覆盖（JSON）
 
+	SysConfigDisplayWalletLabel = "display.wallet_label" // 余额显示标签（空/缺省=内置默认）
+	SysConfigDisplayHallLabel   = "display.hall_label"   // 大厅显示标签（空/缺省=内置默认）
+
 	SysConfigDefaultSDEAPIKey                 = "change_me_sde_api_key"
 	SysConfigDefaultSDEProxy                  = ""
 	SysConfigDefaultSDEDownloadURL            = "https://api.github.com/repos/garveen/eve-sde-converter/releases/latest"
-	SysConfigDefaultAlliancePAPBaseURL        = "http://jp.newdoublex.space:25220"
+	SysConfigDefaultAlliancePAPBaseURL        = ""
 	SysConfigDefaultAlliancePAPAPIKey         = ""
 	SysConfigDefaultMumbleRevalidateTimeoutMS = 1000
 

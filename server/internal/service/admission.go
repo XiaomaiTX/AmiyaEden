@@ -4,6 +4,8 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
+	"encoding/json"
+	"slices"
 
 	"gorm.io/gorm"
 )
@@ -28,8 +30,35 @@ type AdmissionCharacterOption struct {
 }
 
 type AdmissionTarget struct {
-	CorporationID int64  `json:"corporation_id"`
-	Name          string `json:"name"`
+	CorporationID    int64    `json:"corporation_id"`
+	Name             string   `json:"name"`
+	RequiredEvidence []string `json:"required_evidence"`
+}
+
+func ApplicationRequiredEvidence(app *model.AdmissionApplication) []string {
+	if app.Kind == model.AdmissionKindAlt {
+		return []string{}
+	}
+	if app.RequiredEvidenceJSON == nil {
+		return []string{}
+	}
+	var kinds []string
+	if err := json.Unmarshal([]byte(*app.RequiredEvidenceJSON), &kinds); err != nil || kinds == nil {
+		return []string{}
+	}
+	return kinds
+}
+
+func encodeRequiredEvidence(kinds []string) *string {
+	if kinds == nil {
+		kinds = []string{}
+	}
+	encoded, err := json.Marshal(kinds)
+	if err != nil {
+		return nil
+	}
+	value := string(encoded)
+	return &value
 }
 
 type AdmissionContext struct {
@@ -44,11 +73,76 @@ type AdmissionContext struct {
 }
 
 func admissionTargets() []AdmissionTarget {
-	return []AdmissionTarget{{CorporationID: model.SystemCorporationID, Name: "Fuxi Legion"}, {CorporationID: model.AdmissionFMACorporationID, Name: "Fuxi Military Academy"}}
+	if global.Config == nil || global.Config.Organization == nil {
+		return []AdmissionTarget{}
+	}
+	configured := global.Config.Organization.AdmissionTargets
+	targets := make([]AdmissionTarget, 0, len(configured))
+	for _, target := range configured {
+		required := slices.Clone(target.RequiredEvidence)
+		if required == nil {
+			required = []string{}
+		}
+		targets = append(targets, AdmissionTarget{CorporationID: target.CorporationID, Name: target.DisplayName, RequiredEvidence: required})
+	}
+	return targets
+}
+
+func admissionTargetRequirements(corporationID int64) ([]string, bool) {
+	if global.Config == nil || global.Config.Organization == nil {
+		return nil, false
+	}
+	for _, target := range global.Config.Organization.AdmissionTargets {
+		if target.CorporationID != corporationID {
+			continue
+		}
+		return slices.Clone(target.RequiredEvidence), true
+	}
+	return nil, false
+}
+
+func admissionTargetOpen(corporationID int64) bool {
+	for _, target := range admissionTargets() {
+		if target.CorporationID == corporationID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *AdmissionService) reviewCandidateCorporations(db *gorm.DB) ([]int64, error) {
+	historical, err := s.repo.HistoricalTargetCorporationIDs(db)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(historical)+2)
+	seen := make(map[int64]struct{}, len(historical)+2)
+	for _, id := range historical {
+		if id <= 0 {
+			continue
+		}
+		if _, duplicate := seen[id]; duplicate {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	for _, target := range admissionTargets() {
+		if target.CorporationID <= 0 {
+			continue
+		}
+		if _, duplicate := seen[target.CorporationID]; duplicate {
+			continue
+		}
+		seen[target.CorporationID] = struct{}{}
+		ids = append(ids, target.CorporationID)
+	}
+	slices.Sort(ids)
+	return ids, nil
 }
 
 // Website access may allow other corporations; admission membership is limited
-// to the two corporations accepting applications.
+// to the corporations accepting applications (organization.admission_targets).
 func hasAdmissionMemberCharacter(characters []model.EveCharacter) bool {
 	for _, character := range characters {
 		for _, target := range admissionTargets() {
@@ -87,11 +181,11 @@ func (s *AdmissionService) Context(userID uint) (*AdmissionContext, error) {
 // Recruitment authority always comes from local snapshots with corporation
 // provenance, never from a cached global recruiter claim in a JWT.
 func (s *AdmissionService) qualifyingRecruiterCorporations(db *gorm.DB, userID uint) ([]int64, error) {
-	targets := make([]int64, 0, 2)
-	for _, target := range admissionTargets() {
-		targets = append(targets, target.CorporationID)
+	candidates, err := s.reviewCandidateCorporations(db)
+	if err != nil || len(candidates) == 0 {
+		return nil, err
 	}
-	return s.repo.UserCorporationsWithRoles(db, userID, targets, []string{"Personnel_Manager", "Director"})
+	return s.repo.UserCorporationsWithRoles(db, userID, candidates, []string{"Personnel_Manager", "Director"})
 }
 
 func (s *AdmissionService) reviewableCorporations(db *gorm.DB, userID uint) ([]int64, error) {
@@ -100,7 +194,7 @@ func (s *AdmissionService) reviewableCorporations(db *gorm.DB, userID uint) ([]i
 		return nil, err
 	}
 	if model.ContainsAnyRole(roles, model.RoleAdmin, model.RoleSuperAdmin) {
-		return []int64{model.SystemCorporationID, model.AdmissionFMACorporationID}, nil
+		return s.reviewCandidateCorporations(db)
 	}
 	return s.qualifyingRecruiterCorporations(db, userID)
 }

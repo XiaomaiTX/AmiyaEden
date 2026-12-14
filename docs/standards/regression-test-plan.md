@@ -2,7 +2,7 @@
 status: active
 doc_type: standard
 owner: engineering
-last_reviewed: 2026-07-22
+last_reviewed: 2026-12-12
 source_of_truth:
   - docs/ai/repo-rules.md
   - docs/standards/testing-and-verification.md
@@ -146,8 +146,8 @@ source_of_truth:
 - super_admin 用户无法通过 API 删除
 - super_admin 角色在登录时从配置文件自动同步
 - 角色列表 `roles[]` 与遗留 `role` 兜底
-- `GET /system/basic-config` 仅返回固定系统标识符，没有对应的写接口
-- `allow_corporations` 在保存和读取时始终保留 `98185110`
+- `GET /system/basic-config` 返回安装级组织身份（`global.OrganizationIdentity()` 注入的主军团与站点标题），未注入即报错拒绝回退；同组 basic-config 写接口均受角色与 capability 守卫
+- `allow_corporations` 在保存和读取时保留配置的允许军团，并始终包含显式配置的安装主军团；不隐式加入任何未显式配置的旧军团 ID
 
 ### Auth And Characters
 

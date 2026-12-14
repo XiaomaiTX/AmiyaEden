@@ -9,9 +9,15 @@
 
       <ElAlert type="success" :closable="false" class="mb-4" show-icon>
         <p>{{ $t('srp.apply.infoText') }}</p>
-        <ElLink type="primary" class="mt-1" href="https://seat.winterco.org/srp" target="_blank">{{
-          $t('srp.apply.seatLink')
-        }}</ElLink>
+        <ElLink
+          v-if="srpHelpUrl"
+          type="primary"
+          class="mt-1"
+          :href="srpHelpUrl"
+          target="_blank"
+          rel="noreferrer"
+          >{{ $t('srp.apply.srpHelp') }}</ElLink
+        >
       </ElAlert>
 
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top">
@@ -162,6 +168,7 @@
   } from '@/api/generated/client'
   import { unwrapContract } from '@/api/response'
   import { useNameResolver } from '@/hooks'
+  import { useSysConfigStore } from '@/store/modules/sys-config'
 
   defineOptions({ name: 'SrpApply' })
 
@@ -174,6 +181,9 @@
   const route = useRoute()
   const { t } = useI18n()
   const { getName, resolve: resolveNames } = useNameResolver()
+
+  const sysConfigStore = useSysConfigStore()
+  const srpHelpUrl = computed(() => sysConfigStore.publicLinks.srp_help)
 
   /* ── 申请列表 ── */
   const resolveApplicationNames = async (list: SrpApplication[]) => {

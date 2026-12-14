@@ -5,11 +5,11 @@ import (
 	"amiya-eden/internal/model"
 	"context"
 	"fmt"
+	"github.com/redis/go-redis/v9"
 	"testing"
 	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -108,7 +108,7 @@ func newRoleAuditTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&model.User{}, &model.UserRole{}, &model.AuditEvent{}, &model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}); err != nil {
+	if err := db.AutoMigrate(&model.User{}, &model.UserRole{}, &model.AuditEvent{}, &model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}, &model.AdmissionApplication{}); err != nil {
 		t.Fatalf("auto migrate: %v", err)
 	}
 	return db

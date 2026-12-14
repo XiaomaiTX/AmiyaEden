@@ -2,7 +2,7 @@
 status: active
 doc_type: architecture
 owner: engineering
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-13
 source_of_truth:
   - server/internal
   - server/pkg
@@ -85,7 +85,7 @@ React 迁移侧对应职责：
 
 1. `server/internal/model/admission.go`
 2. `server/internal/repository/admission.go`
-3. `server/bootstrap/admission_migration.go`
+3. `server/bootstrap/db.go`（申请表随当前模型 AutoMigrate 建立）
 4. [军团加入申请](../features/current/corporation-admissions.md)
 
 ### 新增后端接口
@@ -170,6 +170,6 @@ React 迁移侧对应职责：
 
 [QQ 官方机器人](../features/current/qq-official.md)：调度、群授权及业务提交由 `server/internal/service/qq_official*.go` 管理；私有协议包不暴露给业务端。Vue、React 和 Go 同步使用 [OpenAPI 模块](../../contracts/modules/qq-official.yaml)；群事件由后台主动连接 QQ 官方 WebSocket 网关接收，不注册 HTTP 回调路由。见[调度架构](qq-official-dispatch.md)。
 
-统一工资管理：`service/salary.go`、`handler/salary.go`、`model/salary.go` 和 `bootstrap/salary_migration.go`；双端 `/system/salary`。各业务最终完成事务调用工资服务，不在审批初审或自动发放路径计操作工资；参见[工资管理](../features/current/operation-salaries.md)。
+统一工资管理：`service/salary.go`、`handler/salary.go`、`model/salary.go`；工资表随 `bootstrap/db.go` 的 AutoMigrate 建立，工资配置一律由管理员显式保存、启动不播种；双端 `/system/salary`。各业务最终完成事务调用工资服务，不在审批初审或自动发放路径计操作工资；参见[工资管理](../features/current/operation-salaries.md)。
 
 联盟黑名单：`service/blacklist.go`（刷新编排与查询）、`blacklist_source.go`（Sheet 下载与解析）、`blacklist_esi.go`（ESI 批量解析人名），以及 `handler/blacklist.go`、`repository/blacklist.go`、`model/blacklist.go` 和 `bootstrap/blacklist_migration.go`；双端 `/system/blacklist`。参见[系统管理 · 联盟黑名单](../features/current/administration.md#联盟黑名单)。

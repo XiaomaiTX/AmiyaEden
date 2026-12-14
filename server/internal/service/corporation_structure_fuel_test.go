@@ -4,7 +4,6 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 	"context"
 	"strconv"
 	"strings"
@@ -60,10 +59,8 @@ func TestCorporationStructureListFuelEstimates(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -169,10 +166,8 @@ func TestCorporationStructureListFuelEstimates_MissingGroup(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -230,10 +225,8 @@ func TestCorporationStructureListFuelEstimates_Incomplete(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -327,10 +320,8 @@ func TestCorporationStructureAssignmentList_NoFuelEstimate(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -382,10 +373,8 @@ func TestCorporationStructureMyAssignedListFuelEstimates(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -478,10 +467,8 @@ func TestCorporationStructureListFuelSorts(t *testing.T) {
 	}
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)

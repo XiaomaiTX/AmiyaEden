@@ -22,7 +22,7 @@ const card = {
   updated_at: '',
 }
 
-test('uses the corporation insignia after a portrait fails and retries for a different pilot', () => {
+test('removes a failed portrait and retries for a different pilot', () => {
   const renderCard = (id: number) => (
     <I18nProvider>
       <FuxiHallMemberCard card={{ ...card, main_character_id: id }} />

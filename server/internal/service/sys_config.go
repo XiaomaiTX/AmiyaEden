@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
@@ -21,6 +23,9 @@ import (
 )
 
 var ErrInvalidAllowCorporations = errors.New("军团 ID 必须为正整数")
+
+// ErrInvalidDisplayLabel 表示展示标签未通过纯文本校验（长度、控制符或 <>）。
+var ErrInvalidDisplayLabel = errors.New("display label is invalid")
 
 type SysConfigService struct {
 	repo               *repository.SysConfigRepository
@@ -280,31 +285,45 @@ func validateMumbleDisplayNameTemplate(template string) error {
 	return nil
 }
 
-func (s *SysConfigService) GetAllowCorporations() []int64 {
-	return utils.GetAllowCorporations()
-}
-
-func (s *SysConfigService) GetAllowCorporationDisplays(ctx context.Context) []CorporationDisplay {
-	allowCorporations := s.GetAllowCorporations()
-	if len(allowCorporations) == 0 {
-		return []CorporationDisplay{}
-	}
-
-	nameMap, err := s.resolveCorporationNames(ctx, allowCorporations)
+func (s *SysConfigService) GetAllowCorporationScope(ctx context.Context) ([]CorporationDisplay, error) {
+	provider, err := global.OrganizationIdentity()
 	if err != nil {
-		if global.Logger != nil {
-			global.Logger.Warn("[SysConfig] resolve allow corporations names failed", zap.Error(err))
-		}
+		return nil, fmt.Errorf("读取组织身份失败: %w", err)
+	}
+	corporationIDs, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		logAllowCorporationScopeFailure(err)
+		return nil, errors.New("允许的军团列表暂时不可用")
+	}
+	if corporationIDs == nil {
+		corporationIDs = []int64{}
 	}
 
-	displays := make([]CorporationDisplay, 0, len(allowCorporations))
-	for _, corporationID := range allowCorporations {
+	nameMap, nameErr := s.resolveCorporationNames(ctx, corporationIDs)
+	if nameErr != nil && global.Logger != nil {
+		global.Logger.Warn("[SysConfig] resolve allow corporations names failed", zap.Error(nameErr))
+	}
+
+	displays := make([]CorporationDisplay, 0, len(corporationIDs))
+	for _, corporationID := range corporationIDs {
 		displays = append(displays, CorporationDisplay{
 			CorporationID:   corporationID,
 			CorporationName: nameMap[corporationID],
 		})
 	}
-	return displays
+	return displays, nil
+}
+
+func logAllowCorporationScopeFailure(err error) {
+	if global.Logger == nil {
+		return
+	}
+	if errors.Is(err, utils.ErrAllowCorporationsConfigInvalid) {
+		global.Logger.Warn("[SysConfig] 允许军团范围严格读取失败，已按无范围处理",
+			zap.String("reason", utils.ErrAllowCorporationsConfigInvalid.Error()))
+		return
+	}
+	global.Logger.Warn("[SysConfig] 允许军团范围严格读取失败，已按无范围处理", zap.Error(err))
 }
 
 // SearchCorporations resolves a corporation through ESI's public
@@ -349,11 +368,17 @@ func (s *SysConfigService) UpdateAllowCorporations(allowCorporations []int64) er
 	if err := utils.ValidateAllowCorporations(allowCorporations); err != nil {
 		return ErrInvalidAllowCorporations
 	}
-	normalizedAllowCorporations := utils.NormalizeAllowCorporations(allowCorporations)
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return errors.New("更新允许的军团列表失败")
+	}
+	normalizedAllowCorporations, err := utils.NormalizeAllowCorporationsForPrimary(provider.PrimaryCorporationID(), allowCorporations)
+	if err != nil {
+		return errors.New("更新允许的军团列表失败")
+	}
 	if err := s.repo.SetInt64Slice(model.SysConfigAllowCorporations, normalizedAllowCorporations, "允许访问的公司 ID 列表"); err != nil {
 		return errors.New("更新允许的军团列表失败")
 	}
-	utils.InvalidateAllowCorporationsCache()
 	// Resyncing every user is slow; keep the admin save request bounded.
 	_ = background.RunOrSchedule(global.BackgroundContext(), global.BackgroundTaskManager(), "recruiter_role_resync", func(ctx context.Context) error {
 		NewAutoRoleService().SyncAllRecruiterRoles(ctx)
@@ -379,6 +404,66 @@ func (s *SysConfigService) resolveCorporationNames(ctx context.Context, corporat
 		return nameMap, errors.New("some corporation names are unresolved")
 	}
 	return nameMap, nil
+}
+
+// DisplayLabels 是两个可自定义展示标签，空值表示使用内置默认。
+type DisplayLabels struct {
+	WalletLabel string
+	HallLabel   string
+}
+
+const maxDisplayLabelRunes = 40
+
+// validateDisplayLabel 按纯文本策略校验并返回 trim 后的标签。
+func validateDisplayLabel(label string) (string, error) {
+	label = strings.TrimSpace(label)
+	if utf8.RuneCountInString(label) > maxDisplayLabelRunes {
+		return "", fmt.Errorf("显示标签最多 %d 个字符: %w", maxDisplayLabelRunes, ErrInvalidDisplayLabel)
+	}
+	for _, r := range label {
+		if unicode.IsControl(r) {
+			return "", fmt.Errorf("显示标签不能包含控制字符: %w", ErrInvalidDisplayLabel)
+		}
+	}
+	if strings.ContainsAny(label, "<>") {
+		return "", fmt.Errorf("显示标签不能包含 < 或 >: %w", ErrInvalidDisplayLabel)
+	}
+	return label, nil
+}
+
+// GetDisplayLabels 严格读取两个展示标签：不回写、不物化默认值；读取失败按未配置处理。
+func (s *SysConfigService) GetDisplayLabels() DisplayLabels {
+	if global.DB == nil {
+		return DisplayLabels{}
+	}
+	var labels DisplayLabels
+	if raw, ok, err := s.repo.GetStrict(model.SysConfigDisplayWalletLabel); err == nil && ok {
+		labels.WalletLabel = strings.TrimSpace(raw)
+	}
+	if raw, ok, err := s.repo.GetStrict(model.SysConfigDisplayHallLabel); err == nil && ok {
+		labels.HallLabel = strings.TrimSpace(raw)
+	}
+	return labels
+}
+
+// UpdateDisplayLabels 原子保存两个标签（含空串=恢复默认），只写白名单两键。
+func (s *SysConfigService) UpdateDisplayLabels(walletLabel, hallLabel string) error {
+	wallet, err := validateDisplayLabel(walletLabel)
+	if err != nil {
+		return err
+	}
+	hall, err := validateDisplayLabel(hallLabel)
+	if err != nil {
+		return err
+	}
+	items := newSysConfigBatch(2).
+		AddString(model.SysConfigDisplayWalletLabel, wallet, "余额显示标签").
+		AddString(model.SysConfigDisplayHallLabel, hall, "大厅显示标签").
+		Items()
+	if err := s.repo.SetMany(items); err != nil {
+		return errors.New("更新显示标签失败")
+	}
+	return nil
 }
 
 func (s *SysConfigService) GetCharacterESIRestrictionConfig() bool {

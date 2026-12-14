@@ -2,9 +2,9 @@ package model
 
 import "time"
 
-const ISKPerFuxiCoin = 1_000_000
-
 // CaptainRefund contains an immutable calculation snapshot. Only review fields change.
+// The snapshot records the ISK-per-coin rate that locked Reward; the Reward column is
+// what approval pays, so a later rate change never rewrites a historical application.
 type CaptainRefund struct {
 	ID           uint       `gorm:"primaryKey" json:"id"`
 	UserID       uint       `gorm:"not null;index" json:"user_id"`

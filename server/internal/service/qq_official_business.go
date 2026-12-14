@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/utils"
 	"context"
@@ -126,6 +127,17 @@ func parseQQStructureReference(in string) (corp, id int64, kind string, version 
 }
 
 func (s *QQOfficialService) qqStructureSettings(ctx context.Context, tx *gorm.DB, corp int64) (settings corporationStructureNoticeThresholdSettings, authorized bool, err error) {
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return settings, false, err
+	}
+	allowed, err := utils.LoadAllowCorporationsForPrimaryTx(tx, provider.PrimaryCorporationID())
+	if err != nil {
+		return settings, false, err
+	}
+	if !slices.Contains(allowed, corp) {
+		return settings, false, nil
+	}
 	rows, err := s.repo.StructureAlertSettings(ctx, tx)
 	if err != nil {
 		return settings, false, err
@@ -135,13 +147,6 @@ func (s *QQOfficialService) qqStructureSettings(ctx context.Context, tx *gorm.DB
 		return settings, false, nil
 	}
 	if character := bindings[strconv.FormatInt(corp, 10)]; character <= 0 {
-		return settings, false, nil
-	}
-	var allowed []int64
-	if raw := rows[model.SysConfigAllowCorporations]; raw != "" && json.Unmarshal([]byte(raw), &allowed) != nil {
-		return settings, false, nil
-	}
-	if !slices.Contains(utils.NormalizeAllowCorporations(allowed), corp) {
 		return settings, false, nil
 	}
 	threshold := func(key string, fallback int) int {

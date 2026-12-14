@@ -129,7 +129,7 @@ describe('shop pages', () => {
     render(<RouterProvider router={router} />)
 
     expect(await screen.findByText('Pilot Pack')).toBeInTheDocument()
-    expect(await screen.findByText('12,345 伏羲币')).toBeInTheDocument()
+    expect(await screen.findByText('12,345 余额')).toBeInTheDocument()
     expect(screen.getByText('剩余 10 件')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '购买' }))
@@ -138,7 +138,7 @@ describe('shop pages', () => {
     fireEvent.change(dialog.getByPlaceholderText('备注信息（可选）'), { target: { value: 'gift' } })
     fireEvent.click(dialog.getByRole('button', { name: '确认购买' }))
 
-    expect(await screen.findByText('9,945 伏羲币')).toBeInTheDocument()
+    expect(await screen.findByText('9,945 余额')).toBeInTheDocument()
     expect(await screen.findByText('剩余 8 件')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: '购买商品' })).not.toBeInTheDocument()
     expect(purchases).toEqual([{ product_id: 11, quantity: 2, remark: 'gift' }])
@@ -453,7 +453,7 @@ describe('shop pages', () => {
     fireEvent.click(screen.getByRole('button', { name: '发放' }))
 
     const dialog = await screen.findByRole('dialog', { name: '发放订单' })
-    expect(within(dialog).getByText(/6.50 伏羲币工资/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/6.50 余额工资/)).toBeInTheDocument()
     fireEvent.change(within(dialog).getByPlaceholderText('发放备注（可选）'), {
       target: { value: 'delivered in time' },
     })
@@ -513,8 +513,8 @@ describe('shop pages', () => {
 
     render(<RouterProvider router={router} />)
 
-    await screen.findByText('54,321 伏羲币')
+    await screen.findByText('54,321 余额')
     expect(screen.getByText('商城购买')).toBeInTheDocument()
-    expect(screen.getByText('53,121 伏羲币')).toBeInTheDocument()
+    expect(screen.getByText('53,121 余额')).toBeInTheDocument()
   })
 })

@@ -5,6 +5,8 @@ import (
 	"amiya-eden/internal/repository"
 	"context"
 	"errors"
+	"math"
+	"strconv"
 )
 
 type NewbroRecruitSettings struct {
@@ -13,10 +15,11 @@ type NewbroRecruitSettings struct {
 	RecruitCooldownDays int     `json:"recruit_cooldown_days"`
 }
 
+// DefaultNewbroRecruitSettings 缺配置不播种，金额 0 关闭（冷却天数保持既有默认）。
 func DefaultNewbroRecruitSettings() NewbroRecruitSettings {
 	return NewbroRecruitSettings{
 		RecruitQQURL:        "",
-		RecruitRewardAmount: model.SysConfigDefaultNewbroRecruitRewardAmount,
+		RecruitRewardAmount: 0,
 		RecruitCooldownDays: model.SysConfigDefaultNewbroRecruitCooldownDays,
 	}
 }
@@ -45,9 +48,22 @@ func (s *NewbroSettingsService) GetRecruitSettings() NewbroRecruitSettings {
 	defaults := DefaultNewbroRecruitSettings()
 	return NewbroRecruitSettings{
 		RecruitQQURL:        s.cfgRepo.GetString(model.SysConfigNewbroRecruitQQURL, defaults.RecruitQQURL),
-		RecruitRewardAmount: s.cfgRepo.GetFloat(model.SysConfigNewbroRecruitRewardAmount, defaults.RecruitRewardAmount),
+		RecruitRewardAmount: s.recruitRewardAmountStrict(),
 		RecruitCooldownDays: s.cfgRepo.GetInt(model.SysConfigNewbroRecruitCooldownDays, defaults.RecruitCooldownDays),
 	}
+}
+
+// recruitRewardAmountStrict 严格读取：缺配置不播种，0/错误/无效值不发奖。
+func (s *NewbroSettingsService) recruitRewardAmountStrict() float64 {
+	raw, found, err := s.cfgRepo.GetStrict(model.SysConfigNewbroRecruitRewardAmount)
+	if err != nil || !found {
+		return 0
+	}
+	amount, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(amount) || math.IsInf(amount, 0) || amount < 0 {
+		return 0
+	}
+	return amount
 }
 
 func (s *NewbroSettingsService) UpdateRecruitSettings(cfg NewbroRecruitSettings) (NewbroRecruitSettings, error) {
@@ -57,7 +73,7 @@ func (s *NewbroSettingsService) UpdateRecruitSettings(cfg NewbroRecruitSettings)
 
 	items := newSysConfigBatch(3).
 		AddString(model.SysConfigNewbroRecruitQQURL, cfg.RecruitQQURL, "招募链接 QQ 群邀请地址").
-		AddFloat64(model.SysConfigNewbroRecruitRewardAmount, cfg.RecruitRewardAmount, "招募链接有效奖励（伏羲币）").
+		AddFloat64(model.SysConfigNewbroRecruitRewardAmount, cfg.RecruitRewardAmount, "招募链接有效奖励（积分）").
 		AddInt(model.SysConfigNewbroRecruitCooldownDays, cfg.RecruitCooldownDays, "招募链接冷却天数").
 		Items()
 

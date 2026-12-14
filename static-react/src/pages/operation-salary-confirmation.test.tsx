@@ -86,7 +86,7 @@ test.each([false, true])(
     open(<WelfareApprovalPage />)
     fireEvent.click(await screen.findByRole('button', { name: '通过' }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('18.00 伏羲币工资'))
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('18.00 余额工资'))
     )
     if (consent)
       await waitFor(() =>
@@ -123,7 +123,7 @@ test('shop delivery dialog shows one order salary and cancellation does not deli
   )
   open(<ShopOrderManagePage />)
   fireEvent.click(await screen.findByRole('button', { name: '发放' }))
-  await screen.findByText(/6.50 伏羲币工资/)
+  await screen.findByText(/6.50 余额工资/)
   fireEvent.click(screen.getByRole('button', { name: '取消' }))
   expect(adminDeliverShopOrder).not.toHaveBeenCalled()
 })
@@ -157,7 +157,7 @@ test.each([false, true])(
     open(<SrpManagePage />)
     fireEvent.click(await screen.findByRole('button', { name: '批量发放' }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('2.50 伏羲币工资。'))
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('2.50 余额工资。'))
     )
     if (consent) {
       await waitFor(() => expect(batchPayoutSrpAsFuxiCoin).toHaveBeenCalledExactlyOnceWith({}))

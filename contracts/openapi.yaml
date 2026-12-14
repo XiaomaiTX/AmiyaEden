@@ -312,7 +312,7 @@ components:
         token_expiry: { type: string, format: date-time }
         token_invalid: { type: boolean }
         birthday: { type: string, format: date-time }
-        fuxi_legion_tenure_days: { type: integer }
+        tenure_days: { type: integer }
         corporation_id: { type: integer, format: int64 }
         alliance_id: { type: integer, format: int64 }
         faction_id: { type: integer, format: int64 }

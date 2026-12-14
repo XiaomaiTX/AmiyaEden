@@ -49,7 +49,7 @@ source_of_truth:
 - `task_ops`：任务手动执行、任务调度更新
 - `config`：Webhook 配置变更
 
-> 注：用户管理、工单管理、工具书签、伏羲堂内容等写操作 **尚未接入审计**。完整的缺口清单与补齐计划见 `docs/specs/draft/audit-coverage-gap-remediation.md`（该草案经代码核验为准确现状）。
+> 注：用户管理、工单管理、工具书签、大厅内容等写操作 **尚未接入审计**。完整的缺口清单与补齐计划见 `docs/specs/draft/audit-coverage-gap-remediation.md`（该草案经代码核验为准确现状）。
 
 ## 入口
 

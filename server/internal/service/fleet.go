@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -542,8 +543,7 @@ func (s *FleetService) IssuePap(fleetID string, userID uint, userRoles []string)
 	rateMap := s.rateRepo.GetRateMap()
 	walletRate := papImportanceToWalletRate(fleet.Importance, rateMap)
 	tierCfg := getMulticharRewardConfig(s.configRepo)
-	fcSalary := s.getPAPFCSalary()
-	fcSalaryMonthlyLimit := s.getPAPFCSalaryMonthlyLimit()
+	fcCfg := s.readFCSalaryConfig()
 	now := time.Now()
 	scheduledFor := model.NormalizeFleetAutoSrpScheduledFor(now.Add(model.FleetAutoSrpDelay))
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
@@ -559,20 +559,22 @@ func (s *FleetService) IssuePap(fleetID string, userID uint, userRoles []string)
 
 	oldWalletPerUser := buildPapWalletByUser(toPapWalletEntriesFromLogs(oldLogs), walletRate, tierCfg)
 	oldFCSalaryAmount := 0.0
-	if tx, lookupErr := s.walletRepo.GetTransactionByUserRefTypeRefIDInRange(
-		fleet.FCUserID,
-		model.WalletRefPapFCSalary,
-		fleetID,
-		monthStart,
-		nextMonthStart,
-	); lookupErr == nil {
-		oldFCSalaryAmount = tx.Amount
-	} else if !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
-		global.Logger.Warn("[Fleet] 查询 FC 工资历史流水失败",
-			zap.String("fleet_id", fleetID),
-			zap.Uint("user_id", fleet.FCUserID),
-			zap.Error(lookupErr),
-		)
+	if fcCfg.valid {
+		if tx, lookupErr := s.walletRepo.GetTransactionByUserRefTypeRefIDInRange(
+			fleet.FCUserID,
+			model.WalletRefPapFCSalary,
+			fleetID,
+			monthStart,
+			nextMonthStart,
+		); lookupErr == nil {
+			oldFCSalaryAmount = tx.Amount
+		} else if !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+			global.Logger.Warn("[Fleet] 查询 FC 工资历史流水失败",
+				zap.String("fleet_id", fleetID),
+				zap.Uint("user_id", fleet.FCUserID),
+				zap.Error(lookupErr),
+			)
+		}
 	}
 
 	// 4. 构建新 PAP 记录
@@ -618,7 +620,7 @@ func (s *FleetService) IssuePap(fleetID string, userID uint, userRoles []string)
 	}
 	newWalletPerUser := buildPapWalletByUser(newEntries, walletRate, tierCfg)
 	newFCSalaryAmount := 0.0
-	if fcInMembers || oldFCSalaryAmount > 0 {
+	if fcCfg.valid && (fcInMembers || oldFCSalaryAmount > 0) {
 		// monthlyCount is only needed when this is a new entry (no prior salary for this fleet).
 		// When oldFCSalaryAmount > 0, calculateFCSalaryAmount ignores monthlyCount entirely,
 		// so skip the DB query in that case.
@@ -637,10 +639,10 @@ func (s *FleetService) IssuePap(fleetID string, userID uint, userRoles []string)
 					zap.Uint("user_id", fleet.FCUserID),
 					zap.Error(countErr),
 				)
-				monthlyCount = int64(fcSalaryMonthlyLimit)
+				monthlyCount = int64(fcCfg.monthlyLimit)
 			}
 		}
-		newFCSalaryAmount = calculateFCSalaryAmount(fcInMembers, oldFCSalaryAmount, monthlyCount, fcSalaryMonthlyLimit, fcSalary)
+		newFCSalaryAmount = calculateFCSalaryAmount(fcInMembers, oldFCSalaryAmount, monthlyCount, fcCfg.monthlyLimit, fcCfg.amount)
 	}
 	for uid := range newWalletPerUser {
 		allUsers[uid] = struct{}{}
@@ -749,6 +751,14 @@ func buildPapWalletByUser(entries []papWalletEntry, walletRate float64, tierCfg 
 	return result
 }
 
+// fcSalaryConfig 保存已配置的 FC 工资和月上限；缺失或无效时不处理 FC 工资。
+// 配置齐备时，按当月已付金额计算补差或冲销。
+type fcSalaryConfig struct {
+	valid        bool
+	amount       float64
+	monthlyLimit int
+}
+
 // calculateFCSalaryAmount returns the target FC salary amount for a fleet issuance.
 // If the FC is not in the member list, returns 0 (revoke any prior salary for this fleet).
 // If a salary was already issued for this fleet (existingSalaryAmount > 0), the monthly limit
@@ -766,6 +776,26 @@ func calculateFCSalaryAmount(fcInMembers bool, existingSalaryAmount float64, mon
 		return 0
 	}
 	return currentSalary
+}
+
+func (s *FleetService) readFCSalaryConfig() fcSalaryConfig {
+	rawAmount, hasAmount, err := s.configRepo.GetStrict(model.SysConfigPAPFCSalary)
+	if err != nil || !hasAmount {
+		return fcSalaryConfig{}
+	}
+	rawLimit, hasLimit, err := s.configRepo.GetStrict(model.SysConfigPAPFCSalaryLimit)
+	if err != nil || !hasLimit {
+		return fcSalaryConfig{}
+	}
+	amount, err := strconv.ParseFloat(rawAmount, 64)
+	if err != nil || amount < 0 {
+		return fcSalaryConfig{}
+	}
+	limit, err := strconv.Atoi(rawLimit)
+	if err != nil || limit < 0 {
+		return fcSalaryConfig{}
+	}
+	return fcSalaryConfig{valid: true, amount: amount, monthlyLimit: limit}
 }
 
 func validatePapCountHalfStep(v float64) error {
@@ -794,14 +824,6 @@ func papImportanceToWalletRate(importance string, rateMap map[string]float64) fl
 		return rate
 	}
 	return 1
-}
-
-func (s *FleetService) getPAPFCSalary() float64 {
-	return s.configRepo.GetFloat(model.SysConfigPAPFCSalary, model.SysConfigDefaultPAPFCSalary)
-}
-
-func (s *FleetService) getPAPFCSalaryMonthlyLimit() int {
-	return s.configRepo.GetInt(model.SysConfigPAPFCSalaryLimit, model.SysConfigDefaultPAPFCSalaryLimit)
 }
 
 // ListMembersWithPap 分页查询舰队成员（含 PAP 信息）

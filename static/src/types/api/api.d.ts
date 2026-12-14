@@ -86,7 +86,7 @@ declare namespace Api {
       | 'token_invalid'
       | 'corporation_id'
       | 'alliance_id'
-    > & { fuxi_legion_tenure_days?: number | null }
+    > & { tenure_days?: number | null }
 
     /** 用户信息（路由守卫和权限指令使用） */
     interface UserInfo {

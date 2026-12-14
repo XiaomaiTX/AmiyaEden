@@ -2,7 +2,7 @@
 status: active
 doc_type: index
 owner: engineering
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-13
 source_of_truth:
   - docs/ai/repo-rules.md
 ---
@@ -97,6 +97,7 @@ source_of_truth:
 ## 按任务查阅
 
 - **上手或配置环境**：[仓库首页](../README.md)、[本地开发指南](guides/local-development.md)。代理按[任务导航](ai/agent-onboarding.md#change-routing)查阅相关文档。
+- **已有实例手动升级到 3.0.0**：[3.0.0 手动升级指南](guides/generalization-upgrade.md)（一次性 SQL：[3.0-upgrade.sql](guides/3.0-upgrade.sql)，尚未在真实生产库验收）。新军团按仓库首页的空库独立安装步骤操作，不复制旧实例数据。
 - **定位实现或理解模块**：[模块图](architecture/module-map.md)、[当前功能索引](features/README.md)；跨模块变更可参考[架构概览](architecture/overview.md)。
 - **核对工程边界**：[依赖分层](standards/dependency-layering.md)、[API 约定](api/conventions.md)、[认证与权限](architecture/auth-and-permissions.md)，按改动范围选读。
 - **验证与排查**：[完成清单](standards/pre-completion-checklist.md)、[测试与验证](standards/testing-and-verification.md)、[调试指南](guides/debugging-guide.md)。

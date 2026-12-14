@@ -105,8 +105,10 @@
 
   const { t } = useI18n()
 
-  const defaultTickers = ['FUXI', 'FMA.1']
   const currentYear = new Date().getFullYear()
+
+  // Discards responses from superseded requests (e.g. filters cleared while in flight).
+  let requestSeq = 0
 
   const loading = ref(false)
   const records = ref<FleetCorporationPapItem[]>([])
@@ -117,7 +119,7 @@
   }>({
     period: 'last_month',
     year: currentYear,
-    corpTickers: [...defaultTickers]
+    corpTickers: []
   })
   const pagination = reactive({
     current: 1,
@@ -140,12 +142,7 @@
   ])
 
   const corpTickerOptions = computed(() =>
-    Array.from(
-      new Set([
-        ...defaultTickers,
-        ...filters.corpTickers.map((ticker) => ticker.trim()).filter(Boolean)
-      ])
-    )
+    Array.from(new Set(filters.corpTickers.map((ticker) => ticker.trim()).filter(Boolean)))
   )
 
   const statsCards = computed(() => [
@@ -236,16 +233,26 @@
   })
 
   async function loadData() {
+    const corpTickers = filters.corpTickers
+      .map((ticker) => ticker.trim())
+      .filter(Boolean)
+      .join(',')
+    if (!corpTickers) {
+      requestSeq += 1
+      loading.value = false
+      records.value = []
+      pagination.total = 0
+      overview.value = emptyOverview()
+      return
+    }
+    const requestId = ++requestSeq
     loading.value = true
     try {
       const params: GetCorporationPapSummaryParams = {
         current: pagination.current,
         size: pagination.size,
         period: filters.period,
-        corp_tickers: filters.corpTickers
-          .map((ticker) => ticker.trim())
-          .filter(Boolean)
-          .join(',')
+        corp_tickers: corpTickers
       }
 
       if (filters.period === 'at_year') {
@@ -253,17 +260,21 @@
       }
 
       const result = await unwrapContract(getCorporationPapSummary(params))
+      if (requestId !== requestSeq) return
       records.value = result?.list ?? []
       pagination.total = result?.total ?? 0
       pagination.current = result?.page ?? pagination.current
       pagination.size = result?.pageSize ?? pagination.size
       overview.value = result?.overview ?? emptyOverview()
     } catch {
+      if (requestId !== requestSeq) return
       records.value = []
       pagination.total = 0
       overview.value = emptyOverview()
     } finally {
-      loading.value = false
+      if (requestId === requestSeq) {
+        loading.value = false
+      }
     }
   }
 
@@ -275,7 +286,7 @@
   function handleReset() {
     filters.period = 'last_month'
     filters.year = currentYear
-    filters.corpTickers = [...defaultTickers]
+    filters.corpTickers = []
     pagination.current = 1
     pagination.size = 200
     loadData()

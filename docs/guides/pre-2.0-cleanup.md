@@ -2,14 +2,12 @@
 status: active
 doc_type: guide
 owner: engineering
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-13
 source_of_truth:
   - scripts/cleanup-pre-2.0.sql
   - scripts/cleanup-pre-2.0-extra.sql
   - scripts/qq-bot-retirement.sql
   - server/bootstrap/db.go
-  - server/bootstrap/salary_migration.go
-  - server/bootstrap/fuxi_hall_migration.go
 ---
 
 # 手动清理 2.0.0 以前的残留
@@ -58,7 +56,7 @@ psql -X -h "${PG_HOST:?}" -p "${PG_PORT:?}" -U "${PG_USER:?}" -d "${PG_DB:?}" \
 
 - [OneBot / NapCat 下线清理白名单](qq-bot-retirement-cleanup.md#postgresql预览与应用)内的旧专属表、配置和计划；保留旧 QQ 任务执行记录。本脚本已包含该 PostgreSQL 清理，不必再单独运行。
 - 启动迁移已标记为退役的旧队长绑定、资格缓存、归因和结算表，以及两个旧队长任务的计划和执行记录；还有旧抽奖、兑换码、补损发放邮件日志、人物通知表及明确退役的列。启动时已删除的对象会跳过。
-- 旧新人和导师配置；新运营薪资配置迁移齐全后才移除 `pap.admin_award`。旧 Mumble 地址和端口仅在 `mumble.public_nodes` 已存在时清理，否则保留供人工核对。
+- 旧新人和导师配置；仅当四个 `salary.*` 运营工资键已齐全（由管理员在工资管理中显式保存；启动不再自动播种这些配置）后才移除 `pap.admin_award`。旧 Mumble 地址和端口仅在 `mumble.public_nodes` 已存在时清理，否则保留供人工核对。
 - 名人堂新页面已存在时，只移除**没有任何卡片引用**的旧 `leadership` / `contributors` 页面，保留所有卡片及其引用的页面。
 
 清理不会改动账号及联系方式、权限映射、钱包余额、历史流水、订单、旧入团工单、审计、非 OneBot Webhook、QQ 官方机器人或仍在使用的舰队与建筑数据，也不会重跑业务数据迁移。定制表、附件、旧日志和没有可靠退役依据的数据不自动处理。

@@ -1,4 +1,4 @@
-/* The two frontend images build independently. Keep this hall stylesheet and its artwork in sync. */
+/* Shared hall presentation. Kept in sync across the two frontend builds. */
 .fx-gallery,
 .fx-card {
   --fx-paper: #fbfaf7;
@@ -41,24 +41,8 @@
   box-sizing: border-box;
   background:
     linear-gradient(90deg, #0e1421dd, #10162366 47%, transparent 72%),
-    url('./fleet.webp') center 49% / cover no-repeat;
+    url('./hall-background.webp') center 49% / cover no-repeat;
   overflow-wrap: anywhere;
-}
-.fx-banner__signature {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font:
-    600 16px/1.2 Georgia,
-    'Times New Roman',
-    serif;
-  color: #f3d7ae;
-  letter-spacing: 0.05em;
-}
-.fx-banner__signature img {
-  width: 30px;
-  height: 30px;
-  border-radius: 3px;
 }
 .fx-banner__title {
   margin: 16px 0 0;
@@ -251,7 +235,7 @@
   aspect-ratio: 1;
   flex: none;
   overflow: hidden;
-  background: #243040 url('./legion.png') center / cover;
+  background: #243040;
   border: 2px solid #dcc5a1;
   box-shadow:
     0 0 0 3px #14202e,
@@ -465,15 +449,11 @@
     min-height: 218px;
     padding: 22px;
     background-position: 60% center;
-    background-image: linear-gradient(0deg, #0e1421f2, #10162344 80%), url('./fleet.webp');
+    background-image: linear-gradient(0deg, #0e1421f2, #10162344 80%);
   }
   .fx-banner__title,
   .fx-banner__subtitle {
     max-width: 100%;
-  }
-  .fx-banner__signature img {
-    width: 24px;
-    height: 24px;
   }
   .fx-index {
     gap: 2px;

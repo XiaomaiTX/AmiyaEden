@@ -15,7 +15,13 @@ type FuxiHallFloor struct {
 	Capacity int    `json:"capacity"`
 }
 
-func DefaultFuxiHallFloors() []FuxiHallFloor {
+// NewDefaultFuxiHallPage seeds a page without legacy curation.
+func NewDefaultFuxiHallPage(pageKey string) FuxiHallPage {
+	return FuxiHallPage{PageKey: pageKey, Floors: []FuxiHallFloor{}}
+}
+
+// LegacyFuxiHallFloors belongs to the legacy leadership/contributors fold only.
+func LegacyFuxiHallFloors() []FuxiHallFloor {
 	return []FuxiHallFloor{{Key: "top", Capacity: 8}, {Key: "second", Capacity: 12}, {Key: "first", Capacity: 33}}
 }
 

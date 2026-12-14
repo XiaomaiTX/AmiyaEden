@@ -9,6 +9,10 @@ const (
 
 	BlacklistUnresolvedNotFound      = "not_found"
 	BlacklistUnresolvedInvalidFormat = "invalid_format"
+
+	BlacklistRefreshAttemptRunning   = "running"
+	BlacklistRefreshAttemptSucceeded = "succeeded"
+	BlacklistRefreshAttemptFailed    = "failed"
 )
 
 // BlacklistEntry is one independent check value mirrored from the alliance
@@ -56,7 +60,19 @@ type BlacklistRefreshRun struct {
 	NewUnresolved     int       `gorm:"not null"`
 	SkippedUnresolved int       `gorm:"not null"`
 	// Names whose ESI lookup failed or ran out of time; retried next refresh.
-	LookupFailed int `gorm:"not null;default:0"`
+	LookupFailed      int    `gorm:"not null;default:0"`
+	SourceFingerprint string `gorm:"size:64;not null;default:''" json:"-"`
+	AttemptID         uint   `gorm:"not null;default:0" json:"-"`
 }
 
 func (BlacklistRefreshRun) TableName() string { return "blacklist_refresh_run" }
+
+type BlacklistRefreshAttempt struct {
+	ID                uint      `gorm:"primaryKey;index:idx_blacklist_refresh_attempt_source_id,priority:2,sort:desc"`
+	SourceFingerprint string    `gorm:"size:64;not null;default:'';index:idx_blacklist_refresh_attempt_source_id,priority:1"`
+	Status            string    `gorm:"size:16;not null"`
+	StartedAt         time.Time `gorm:"not null"`
+	FinishedAt        *time.Time
+}
+
+func (BlacklistRefreshAttempt) TableName() string { return "blacklist_refresh_attempt" }

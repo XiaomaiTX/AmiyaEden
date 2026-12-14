@@ -50,6 +50,10 @@ func TestAdmissionApplicationLifecycle(t *testing.T) {
 	db := admissionApplicationDB(t, false)
 	char := seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 	seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
+	setWalletCapabilityPolicy(t, db, model.SystemCorporationID, true)
+	if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalaryRecruitment, Value: "10", Desc: "test"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Create(&model.EveCharacter{CharacterID: 9991, CharacterName: "Alternate", UserID: 1, CorporationID: 1001}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -137,6 +141,9 @@ func TestAdmissionWalletPolicyAndRequiredAuditRollback(t *testing.T) {
 			db := admissionApplicationDB(t, false)
 			char := seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 			actor := seedAdmissionUser(t, db, 2, 2002, role)
+			if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalaryRecruitment, Value: "10", Desc: "test"}).Error; err != nil {
+				t.Fatal(err)
+			}
 			if role == model.RoleRecruiter {
 				db.Model(&model.EveCharacter{}).Where("character_id = ?", actor.CharacterID).Update("corporation_id", model.SystemCorporationID)
 				actor.CorporationID = model.SystemCorporationID
@@ -274,6 +281,9 @@ func TestAdmissionInvitedConcurrencyPostgres(t *testing.T) {
 			}
 			seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
 			seedAdmissionUser(t, db, 3, model.SystemCorporationID, model.RoleSuperAdmin)
+			if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalaryRecruitment, Value: "10", Desc: "test"}).Error; err != nil {
+				t.Fatal(err)
+			}
 			svc := NewAdmissionService()
 			input := newAdmissionInput(char.CharacterID)
 			input.Kind = kind

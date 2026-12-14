@@ -85,6 +85,7 @@ func TestBadgeHandlerGetBadgeCountsIncludesTicketAttentionForAdmin(t *testing.T)
 	originalDB := global.DB
 	global.DB = db
 	defer func() { global.DB = originalDB }()
+	synthIdentity(t, allowCorpPrimaryA, "badge-admin")
 
 	response := performBadgeHandlerRequest(t, userID, []string{model.RoleAdmin})
 	if response.Code != 200 {
@@ -337,6 +338,7 @@ func newBadgeHandlerTestDB(t *testing.T) *gorm.DB {
 		&model.CorpStructureInfo{},
 		&model.MentorMenteeRelationship{},
 		&model.Welfare{},
+		&model.AdmissionApplication{},
 		&model.WelfareSkillPlan{},
 		&model.WelfareApplication{},
 		&model.ShopOrder{},

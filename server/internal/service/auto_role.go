@@ -308,7 +308,19 @@ func (s *AutoRoleService) SyncUserAutoRoles(ctx context.Context, userID uint) er
 		return nil
 	}
 
-	allowCorps := utils.GetAllowCorporations()
+	provider, identityErr := global.OrganizationIdentity()
+	if identityErr != nil {
+		return fmt.Errorf("sync auto roles for user %d: %w", userID, identityErr)
+	}
+
+	allowCorps, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		if errors.Is(err, utils.ErrAllowCorporationsConfigInvalid) {
+			return fmt.Errorf("sync auto roles for user %d: %w", userID, utils.ErrAllowCorporationsConfigInvalid)
+		}
+		return fmt.Errorf("sync auto roles for user %d: %w", userID, err)
+	}
+
 	allowCorpSet := make(map[int64]struct{}, len(allowCorps))
 	for _, id := range allowCorps {
 		allowCorpSet[id] = struct{}{}

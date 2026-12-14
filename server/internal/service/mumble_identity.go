@@ -24,6 +24,12 @@ const (
 	mumblePasswordKeyLen    uint32 = 32
 )
 
+const (
+	mumbleAuthenticatedGroup    = "ae_authenticated"
+	mumbleRoleGroupPrefix       = "ae_role_"
+	mumbleGroupNamespaceVersion = "ae-groups-v1"
+)
+
 var (
 	ErrMumbleCredentialNotFound = errors.New("mumble 凭据不存在")
 	ErrMumbleIdentityDenied     = errors.New("mumble 身份不具备登录资格")
@@ -229,10 +235,10 @@ func (s *MumbleIdentityService) resolveBySeatUserID(userID uint, identity *model
 	if !eligible {
 		return MumbleClaims{Eligible: false, StableUserID: identity.StableMumbleUserID(), IdentityVersion: identity.IdentityVersion, PolicyVersion: mumblePolicyVersion(user, char, roles, identity)}, nil
 	}
-	groups := []string{"fuxi_authenticated"}
+	groups := []string{mumbleAuthenticatedGroup}
 	for _, role := range roles {
 		if model.IsValidRoleCode(role) {
-			groups = append(groups, "fuxi_role_"+role)
+			groups = append(groups, mumbleRoleGroupPrefix+role)
 		}
 	}
 	displayName, err := s.formatMumbleDisplayName(user.Nickname, char, roles)
@@ -335,7 +341,7 @@ func (s *MumbleIdentityService) recordAudit(action string, targetUserID uint, re
 
 func mumblePolicyVersion(user *model.User, char *model.EveCharacter, roles []string, identity *model.MumbleIdentity) uint64 {
 	h := fnv.New64a()
-	_, _ = fmt.Fprintf(h, "%d|%d|%d|%s|%d", user.Status, user.PrimaryCharacterID, char.UserID, strings.Join(roles, ","), identity.CredentialVersion)
+	_, _ = fmt.Fprintf(h, "%s|%d|%d|%d|%s|%d", mumbleGroupNamespaceVersion, user.Status, user.PrimaryCharacterID, char.UserID, strings.Join(roles, ","), identity.CredentialVersion)
 	return h.Sum64()
 }
 

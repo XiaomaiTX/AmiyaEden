@@ -153,7 +153,10 @@ func admissionContextDTO(value service.AdmissionContext) apicontract.AdmissionCo
 		IsMember: value.IsMember, CanCreateNewMember: value.CanCreateNewMember, CanCreateAlt: value.CanCreateAlt,
 		Qq: value.QQ, DiscordId: value.DiscordID, ReviewableCorporationIds: value.ReviewableCorporationIDs,
 		Targets: admissionMap(value.Targets, func(target service.AdmissionTarget) apicontract.AdmissionTarget {
-			return apicontract.AdmissionTarget{CorporationId: target.CorporationID, Name: target.Name}
+			return apicontract.AdmissionTarget{
+				CorporationId: target.CorporationID, Name: target.Name,
+				RequiredEvidence: admissionEvidenceKindsDTO(target.RequiredEvidence),
+			}
 		}),
 		Characters: admissionMap(value.Characters, func(character service.AdmissionCharacterOption) apicontract.AdmissionCharacterOption {
 			return apicontract.AdmissionCharacterOption{
@@ -163,6 +166,15 @@ func admissionContextDTO(value service.AdmissionContext) apicontract.AdmissionCo
 	}
 }
 
+func admissionEvidenceKindsDTO(kinds []string) []apicontract.AdmissionEvidenceKind {
+	if kinds == nil {
+		return []apicontract.AdmissionEvidenceKind{}
+	}
+	return admissionMap(kinds, func(kind string) apicontract.AdmissionEvidenceKind {
+		return apicontract.AdmissionEvidenceKind(kind)
+	})
+}
+
 func admissionApplicationDTO(value model.AdmissionApplication) apicontract.AdmissionApplication {
 	return apicontract.AdmissionApplication{
 		Id: value.ID, UserId: value.UserID, Kind: apicontract.AdmissionKind(value.Kind), TargetCorporationId: value.TargetCorporationID,
@@ -170,6 +182,7 @@ func admissionApplicationDTO(value model.AdmissionApplication) apicontract.Admis
 		PrimaryCharacterId: value.PrimaryCharacterID, Qq: value.QQ, DiscordId: value.DiscordID, Note: value.Note,
 		SubmittedAt: value.SubmittedAt, HandledBy: value.HandledBy, HandlerName: value.HandlerName, ClosedAt: value.ClosedAt,
 		RejectionReason: value.RejectionReason, EvidenceExpiresAt: value.EvidenceExpiresAt, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
+		RequiredEvidence: admissionEvidenceKindsDTO(service.ApplicationRequiredEvidence(&value)),
 		Characters: admissionMap(value.Characters, func(character model.AdmissionCharacter) apicontract.AdmissionCharacter {
 			return apicontract.AdmissionCharacter{
 				ApplicationId: character.ApplicationID, CharacterId: character.CharacterID, CharacterName: character.CharacterName,
@@ -180,14 +193,19 @@ func admissionApplicationDTO(value model.AdmissionApplication) apicontract.Admis
 
 func admissionListItemDTO(value service.AdmissionListItem) apicontract.AdmissionListItem {
 	app := admissionApplicationDTO(value.AdmissionApplication)
-	return apicontract.AdmissionListItem{
+	result := apicontract.AdmissionListItem{
 		Id: app.Id, UserId: app.UserId, Kind: app.Kind, TargetCorporationId: app.TargetCorporationId,
 		Status: app.Status, Version: app.Version, ApplicantName: app.ApplicantName, PrimaryCharacterId: app.PrimaryCharacterId,
 		Qq: app.Qq, DiscordId: app.DiscordId, Note: app.Note, SubmittedAt: app.SubmittedAt, HandledBy: app.HandledBy,
 		HandlerName: app.HandlerName, ClosedAt: app.ClosedAt, RejectionReason: app.RejectionReason,
-		EvidenceExpiresAt: app.EvidenceExpiresAt, Characters: app.Characters, CreatedAt: app.CreatedAt, UpdatedAt: app.UpdatedAt,
+		EvidenceExpiresAt: app.EvidenceExpiresAt, Characters: app.Characters, RequiredEvidence: app.RequiredEvidence, CreatedAt: app.CreatedAt, UpdatedAt: app.UpdatedAt,
 		Blacklisted: value.Blacklisted,
 	}
+	if value.BlacklistScreening != "" {
+		screening := apicontract.AdmissionListItemBlacklistScreening(value.BlacklistScreening)
+		result.BlacklistScreening = &screening
+	}
+	return result
 }
 
 func admissionDetailDTO(value service.AdmissionDetail) apicontract.AdmissionDetail {
@@ -209,6 +227,10 @@ func admissionDetailDTO(value service.AdmissionDetail) apicontract.AdmissionDeta
 		BlacklistHits: admissionMap(value.BlacklistHits, func(hit service.BlacklistHit) apicontract.AdmissionBlacklistHit {
 			return apicontract.AdmissionBlacklistHit{Kind: apicontract.BlacklistKind(hit.Kind), Value: hit.Value, Display: hit.Display, Reason: hit.Reason}
 		}),
+	}
+	if value.BlacklistScreening != "" {
+		screening := apicontract.AdmissionDetailBlacklistScreening(value.BlacklistScreening)
+		result.BlacklistScreening = &screening
 	}
 	if salary := value.Salary; salary != nil {
 		result.Salary = &apicontract.AdmissionSalary{

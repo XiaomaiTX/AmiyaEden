@@ -5,7 +5,6 @@ import (
 	"amiya-eden/internal/repository"
 	"amiya-eden/internal/service"
 	"amiya-eden/internal/taskregistry"
-	"amiya-eden/internal/utils"
 	"context"
 
 	"go.uber.org/zap"
@@ -28,9 +27,8 @@ func registerCorpAccessCheckTask(reg *taskregistry.Registry) {
 
 // roleCheckTask 遍历所有用户，根据军团准入列表调整用户权限
 func roleCheckTask(ctx context.Context) {
-	// 未配置允许军团列表时跳过
-	allowCorps := utils.GetAllowCorporations()
-	if len(allowCorps) == 0 {
+	if _, err := global.OrganizationIdentity(); err != nil {
+		global.Logger.Error("[CorpCheck] 组织身份未注入，跳过本轮军团准入检查", zap.Error(err))
 		return
 	}
 

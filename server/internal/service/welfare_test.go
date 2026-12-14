@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
@@ -341,68 +342,101 @@ func TestFillWelfareSkillPlanNamesReturnsEnrichedCopy(t *testing.T) {
 }
 
 func TestWelfareFuxiLegionYearsRestrictionFailed(t *testing.T) {
+	scopeVersion := config.TenureScopeVersionOf([]int64{990088001})
+	staleVersion := scopeVersion + "-stale"
+	days := func(v int) *int { return &v }
+
 	tests := []struct {
 		name         string
 		characters   []model.EveCharacter
 		minimumYears *int
+		scopeVersion string
 		want         bool
 	}{
 		{
 			name:         "nil minimum never blocks",
 			characters:   []model.EveCharacter{{CorporationID: model.SystemCorporationID}},
 			minimumYears: nil,
+			scopeVersion: scopeVersion,
 			want:         false,
 		},
 		{
 			name:         "zero minimum never blocks",
 			characters:   []model.EveCharacter{{CorporationID: model.SystemCorporationID}},
-			minimumYears: func() *int { v := 0; return &v }(),
+			minimumYears: days(0),
+			scopeVersion: scopeVersion,
 			want:         false,
 		},
 		{
-			name: "character with enough cumulative legion tenure passes",
+			name: "character with enough cumulative scoped tenure passes",
 			characters: []model.EveCharacter{{
-				CorporationID:        model.SystemCorporationID,
-				FuxiLegionTenureDays: func() *int { v := 365 * 4; return &v }(),
+				CorporationID:      model.SystemCorporationID,
+				TenureDays:         days(365 * 4),
+				TenureScopeVersion: &scopeVersion,
 			}},
-			minimumYears: func() *int { v := 4; return &v }(),
+			minimumYears: days(4),
+			scopeVersion: scopeVersion,
 			want:         false,
 		},
 		{
-			name: "character below cumulative legion tenure is blocked",
+			name: "character below cumulative scoped tenure is blocked",
 			characters: []model.EveCharacter{{
-				CorporationID:        model.SystemCorporationID,
-				FuxiLegionTenureDays: func() *int { v := 364; return &v }(),
+				CorporationID:      model.SystemCorporationID,
+				TenureDays:         days(364),
+				TenureScopeVersion: &scopeVersion,
 			}},
-			minimumYears: func() *int { v := 1; return &v }(),
+			minimumYears: days(1),
+			scopeVersion: scopeVersion,
 			want:         true,
 		},
 		{
-			name: "former legion member still qualifies once cumulative tenure is enough",
+			name: "former member still qualifies once scoped cumulative tenure is enough",
 			characters: []model.EveCharacter{{
-				CorporationID:        12345,
-				FuxiLegionTenureDays: func() *int { v := 365; return &v }(),
+				CorporationID:      12345,
+				TenureDays:         days(365),
+				TenureScopeVersion: &scopeVersion,
 			}},
-			minimumYears: func() *int { v := 1; return &v }(),
+			minimumYears: days(1),
+			scopeVersion: scopeVersion,
 			want:         false,
 		},
 		{
-			name: "three non-consecutive nine month periods can pass a two year threshold",
-			characters: []model.EveCharacter{
-				{CorporationID: 12345},
-				{
-					CorporationID:        12345,
-					FuxiLegionTenureDays: func() *int { v := 30 * 27; return &v }(),
-				},
-			},
-			minimumYears: func() *int { v := 2; return &v }(),
-			want:         false,
+			name: "legacy derived column alone is blocked",
+			characters: []model.EveCharacter{{
+				CorporationID:        model.SystemCorporationID,
+				FuxiLegionTenureDays: days(365 * 9),
+			}},
+			minimumYears: days(1),
+			scopeVersion: scopeVersion,
+			want:         true,
+		},
+		{
+			name: "stale scope version is blocked",
+			characters: []model.EveCharacter{{
+				CorporationID:      model.SystemCorporationID,
+				TenureDays:         days(365 * 9),
+				TenureScopeVersion: &staleVersion,
+			}},
+			minimumYears: days(1),
+			scopeVersion: scopeVersion,
+			want:         true,
+		},
+		{
+			name: "without an effective scope version no tenure qualifies",
+			characters: []model.EveCharacter{{
+				CorporationID:      model.SystemCorporationID,
+				TenureDays:         days(365 * 9),
+				TenureScopeVersion: &staleVersion,
+			}},
+			minimumYears: days(1),
+			scopeVersion: "",
+			want:         true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := welfareFuxiLegionYearsRestrictionFailed(tt.characters, tt.minimumYears)
+			got := welfareFuxiLegionYearsRestrictionFailed(tt.characters, tt.minimumYears, tt.scopeVersion)
 			if got != tt.want {
 				t.Fatalf("welfareFuxiLegionYearsRestrictionFailed() = %v, want %v", got, tt.want)
 			}
@@ -686,6 +720,14 @@ func TestApplyForWelfareSmallFuxiCoinClaimsAutoDeliver(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
 
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigWelfareAutoApproveFuxiCoinThreshold,
+		Value: "500",
+		Desc:  "test auto-approve threshold",
+	}).Error; err != nil {
+		t.Fatalf("seed auto approve threshold: %v", err)
+	}
+
 	user := &model.User{
 		Nickname:           "Pilot",
 		QQ:                 "123456",
@@ -770,6 +812,14 @@ func TestApplyForWelfareAutoDeliveredClaimClearsEvidenceImage(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
 
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigWelfareAutoApproveFuxiCoinThreshold,
+		Value: "500",
+		Desc:  "test auto-approve threshold",
+	}).Error; err != nil {
+		t.Fatalf("seed auto approve threshold: %v", err)
+	}
+
 	user := &model.User{
 		Nickname:           "Pilot",
 		QQ:                 "123456",
@@ -828,6 +878,14 @@ func TestApplyForWelfareAutoDeliveredClaimClearsEvidenceImage(t *testing.T) {
 func TestApplyForWelfareAtAutoApprovalThresholdStaysRequested(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigWelfareAutoApproveFuxiCoinThreshold,
+		Value: "500",
+		Desc:  "test auto-approve threshold",
+	}).Error; err != nil {
+		t.Fatalf("seed auto approve threshold: %v", err)
+	}
 
 	user := &model.User{
 		Nickname:           "Pilot",
@@ -947,6 +1005,7 @@ func TestApplyForWelfareUsesConfiguredAutoApproveThreshold(t *testing.T) {
 func TestApplyForWelfareRejectsMissingFuxiLegionTenure(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+	useWelfareServiceTenureScope(t)
 
 	user := &model.User{
 		Nickname:           "Pilot",
@@ -983,7 +1042,7 @@ func TestApplyForWelfareRejectsMissingFuxiLegionTenure(t *testing.T) {
 	svc := NewWelfareService()
 	_, err := svc.ApplyForWelfare(user.ID, &ApplyForWelfareRequest{WelfareID: welfare.ID})
 	if err == nil {
-		t.Fatal("expected ApplyForWelfare to reject users without enough Fuxi Legion tenure")
+		t.Fatal("expected ApplyForWelfare to reject users without enough scoped Fuxi Legion tenure")
 	}
 }
 
@@ -1149,112 +1208,22 @@ func TestApplyForWelfareAvoidsEligibilityRefetchESIAfterApply(t *testing.T) {
 	}
 }
 
-func TestEnsureFuxiLegionTenureDaysSkipsCachedValuesForFormerMembers(t *testing.T) {
-	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		requests++
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("[]"))
-	}))
-	t.Cleanup(server.Close)
-
-	existingTenureDays := 730
-	svc := &WelfareService{esiClient: esi.NewClientWithConfig(server.URL, "")}
-	characters := []model.EveCharacter{{
-		CharacterID:          93000004,
-		CorporationID:        12345,
-		FuxiLegionTenureDays: &existingTenureDays,
-	}}
-
-	svc.ensureFuxiLegionTenureDays(characters)
-
-	if requests != 0 {
-		t.Fatalf("expected cached tenure for former member to skip ESI fetch, got %d requests", requests)
-	}
-	if characters[0].FuxiLegionTenureDays == nil || *characters[0].FuxiLegionTenureDays != existingTenureDays {
-		t.Fatalf("expected cached tenure to remain unchanged, got %+v", characters[0].FuxiLegionTenureDays)
-	}
-}
-
-func TestEnsureFuxiLegionTenureDaysSkipsFormerMembersWithoutCachedValues(t *testing.T) {
-	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		requests++
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("[]"))
-	}))
-	t.Cleanup(server.Close)
-
-	svc := &WelfareService{esiClient: esi.NewClientWithConfig(server.URL, "")}
-	characters := []model.EveCharacter{{
-		CharacterID:   93000006,
-		CorporationID: 12345,
-	}}
-
-	svc.ensureFuxiLegionTenureDays(characters)
-
-	if requests != 0 {
-		t.Fatalf("expected former member without cached tenure to skip ESI fetch, got %d requests", requests)
-	}
-	if characters[0].FuxiLegionTenureDays != nil {
-		t.Fatalf("expected former member tenure to stay nil, got %+v", characters[0].FuxiLegionTenureDays)
-	}
-}
-
-func TestEnsureFuxiLegionTenureDaysUsesPersistedValuesForCurrentMembers(t *testing.T) {
-	db := newWelfareServiceTestDB(t)
-	useWelfareServiceTestDB(t, db)
-
-	persistedTenureDays := 12
-	character := &model.EveCharacter{
-		CharacterID:          93000005,
-		CharacterName:        "Pilot Current Fuxi",
-		UserID:               1,
-		CorporationID:        model.SystemCorporationID,
-		FuxiLegionTenureDays: &persistedTenureDays,
-	}
-	if err := db.Create(character).Error; err != nil {
-		t.Fatalf("create character: %v", err)
-	}
-
-	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		requests++
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("[]"))
-	}))
-	t.Cleanup(server.Close)
-
-	svc := NewWelfareService()
-	svc.esiClient = esi.NewClientWithConfig(server.URL, "")
-	characters := []model.EveCharacter{{
-		CharacterID:   character.CharacterID,
-		CharacterName: character.CharacterName,
-		UserID:        character.UserID,
-		CorporationID: model.SystemCorporationID,
-	}}
-
-	svc.ensureFuxiLegionTenureDays(characters)
-
-	if requests != 0 {
-		t.Fatalf("expected current member tenure to reuse persisted state without ESI fetch, got %d requests", requests)
-	}
-	if characters[0].FuxiLegionTenureDays == nil || *characters[0].FuxiLegionTenureDays != persistedTenureDays {
-		t.Fatalf("expected current member to load persisted tenure days, got %+v", characters[0].FuxiLegionTenureDays)
-	}
-
-	dbChar, err := svc.charRepo.GetByCharacterID(character.CharacterID)
-	if err != nil {
-		t.Fatalf("reload character: %v", err)
-	}
-	if dbChar.FuxiLegionTenureDays == nil || *dbChar.FuxiLegionTenureDays != persistedTenureDays {
-		t.Fatalf("expected persisted tenure days to remain unchanged, got %+v", dbChar.FuxiLegionTenureDays)
+func seedWelfareDeliverySalaryConfig(t *testing.T, db *gorm.DB, value string) {
+	t.Helper()
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigSalaryWelfare,
+		Value: value,
+		Desc:  "admin award",
+	}).Error; err != nil {
+		t.Fatalf("create system config: %v", err)
 	}
 }
 
 func TestAdminReviewApplicationDeliverCreditsConfiguredFuxiCoin(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+
+	seedWelfareDeliverySalaryConfig(t, db, "10")
 
 	payout := 25
 	welfare := &model.Welfare{
@@ -1588,8 +1557,8 @@ func TestBuildWelfareDeliveryMailContentIncludesBilingualOfficerNotice(t *testin
 	if !strings.Contains(body, "福利名称：Starter Pack") {
 		t.Fatalf("expected Chinese body to include welfare name detail, got %q", body)
 	}
-	if !strings.Contains(body, "请检查你的伏羲币钱包或合同") {
-		t.Fatalf("expected Chinese body to mention FuxiCoin wallet or contract, got %q", body)
+	if !strings.Contains(body, "请检查你的积分钱包或合同") {
+		t.Fatalf("expected Chinese body to mention the credit wallet or contract, got %q", body)
 	}
 	if !strings.Contains(body, "如有疑问，请联系处理此申请的福利官。") {
 		t.Fatalf("expected Chinese body to include a professional follow-up note, got %q", body)
@@ -1600,8 +1569,8 @@ func TestBuildWelfareDeliveryMailContentIncludesBilingualOfficerNotice(t *testin
 	if !strings.Contains(body, "Welfare: Starter Pack") {
 		t.Fatalf("expected English body to include welfare detail, got %q", body)
 	}
-	if !strings.Contains(body, "Please check your FuxiCoin wallet or contract.") {
-		t.Fatalf("expected English body to mention FuxiCoin wallet or contract, got %q", body)
+	if !strings.Contains(body, "Please check your credit wallet or contract.") {
+		t.Fatalf("expected English body to mention the credit wallet or contract, got %q", body)
 	}
 	if !strings.Contains(body, "If anything looks incorrect, please contact the officer who handled this delivery.") {
 		t.Fatalf("expected English body to include a professional follow-up note, got %q", body)
@@ -1611,6 +1580,7 @@ func TestBuildWelfareDeliveryMailContentIncludesBilingualOfficerNotice(t *testin
 func TestAdminReviewApplicationDeliverWithoutConfiguredPayoutStillCreditsAdminAward(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+	seedWelfareDeliverySalaryConfig(t, db, "10")
 
 	welfare := &model.Welfare{
 		Name:      "Starter Pack",
@@ -1661,6 +1631,8 @@ func TestAdminReviewApplicationDeliverWithoutConfiguredPayoutStillCreditsAdminAw
 func TestAdminReviewApplicationDeliverUsesApprovalTimePayoutConfig(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+
+	seedWelfareDeliverySalaryConfig(t, db, "10")
 
 	initialPayout := 10
 	welfare := &model.Welfare{
@@ -1974,6 +1946,8 @@ func TestAdminReviewApplicationSecondDeliverAttemptDoesNotCreateSecondPayoutOrAw
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
 
+	seedWelfareDeliverySalaryConfig(t, db, "10")
+
 	payout := 25
 	welfare := &model.Welfare{
 		Name:          "Starter Pack",
@@ -2019,14 +1993,7 @@ func TestAdminReviewApplicationSecondDeliverAttemptDoesNotCreateSecondPayoutOrAw
 func TestAdminReviewApplicationDeliverWithZeroAdminAwardSkipsAwardCredit(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
-
-	if err := db.Create(&model.SystemConfig{
-		Key:   model.SysConfigSalaryWelfare,
-		Value: "0",
-		Desc:  "admin award",
-	}).Error; err != nil {
-		t.Fatalf("create system config: %v", err)
-	}
+	seedWelfareDeliverySalaryConfig(t, db, "0")
 
 	welfare := &model.Welfare{
 		Name:      "Starter Pack",
@@ -2068,14 +2035,7 @@ func TestAdminReviewApplicationDeliverWithZeroAdminAwardSkipsAwardCredit(t *test
 func TestAdminReviewApplicationDeliverWithCustomAdminAwardUsesConfiguredAmount(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
-
-	if err := db.Create(&model.SystemConfig{
-		Key:   model.SysConfigSalaryWelfare,
-		Value: "18",
-		Desc:  "admin award",
-	}).Error; err != nil {
-		t.Fatalf("create system config: %v", err)
-	}
+	seedWelfareDeliverySalaryConfig(t, db, "18")
 
 	welfare := &model.Welfare{
 		Name:      "Starter Pack",
@@ -2117,6 +2077,8 @@ func TestAdminReviewApplicationDeliverWithCustomAdminAwardUsesConfiguredAmount(t
 func TestAdminReviewApplicationDeliverByWelfareOfficerEarnsSalary(t *testing.T) {
 	db := newWelfareServiceTestDB(t)
 	useWelfareServiceTestDB(t, db)
+
+	seedWelfareDeliverySalaryConfig(t, db, "10")
 
 	payout := 25
 	welfare := &model.Welfare{
@@ -2347,4 +2309,18 @@ func useWelfareServiceTestDB(t *testing.T, db *gorm.DB) {
 	t.Cleanup(func() {
 		global.DB = oldDB
 	})
+}
+
+// useWelfareServiceTenureScope 安装显式军龄范围配置并返回其生效版本。
+func useWelfareServiceTenureScope(t *testing.T) string {
+	t.Helper()
+
+	old := global.Config
+	global.Config = &config.Config{Organization: &config.OrganizationConfig{
+		Tenure: &config.TenureScopeConfig{CorporationIDs: []int64{990088001}},
+	}}
+	t.Cleanup(func() {
+		global.Config = old
+	})
+	return config.TenureScopeVersionOf([]int64{990088001})
 }

@@ -12,6 +12,27 @@ import (
 	"gorm.io/gorm"
 )
 
+func admissionTrustedSnapshot(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	for _, row := range []any{&model.BlacklistRefreshRun{}, &model.BlacklistRefreshAttempt{}} {
+		if err := db.Where("1 = 1").Delete(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	fingerprint, configured, err := admissionBlacklistSourceFingerprint()
+	if err != nil || !configured {
+		t.Fatalf("trusted snapshot requires a configured source: %v", err)
+	}
+	now := time.Now().UTC()
+	attempt := model.BlacklistRefreshAttempt{SourceFingerprint: fingerprint, Status: model.BlacklistRefreshAttemptSucceeded, StartedAt: now}
+	if err := db.Create(&attempt).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.BlacklistRefreshRun{OperatorUserID: 2, FinishedAt: now, SourceFingerprint: fingerprint, AttemptID: attempt.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func pendingBlacklistApplication(t *testing.T, db *gorm.DB, userID uint, qq, discord string, characters ...int64) model.AdmissionApplication {
 	t.Helper()
 	app := model.AdmissionApplication{UserID: userID, Kind: model.AdmissionKindNewMember, TargetCorporationID: model.SystemCorporationID, Status: model.AdmissionStatusPending, Version: 1, ApplicantName: "Applicant", QQ: qq, DiscordID: discord, SubmittedAt: time.Now()}
@@ -51,6 +72,7 @@ func admissionHitValues(hits []BlacklistHit) string {
 }
 
 func TestAdmissionBlacklistScreeningCoversAccountAndApplication(t *testing.T) {
+	configureBlacklistSourceForTest(t)
 	db := admissionApplicationDB(t, false)
 	seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 	seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
@@ -63,6 +85,7 @@ func TestAdmissionBlacklistScreeningCoversAccountAndApplication(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := pendingBlacklistApplication(t, db, 1, "11111111", "@tester", 9001, 9555)
+	admissionTrustedSnapshot(t, db)
 	svc := NewAdmissionService()
 	entry := admissionBlacklistEntry
 	for _, tc := range []struct {
@@ -86,6 +109,9 @@ func TestAdmissionBlacklistScreeningCoversAccountAndApplication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if detail.BlacklistScreening != AdmissionBlacklistScreeningAvailable {
+				t.Fatalf("screening = %q, want available", detail.BlacklistScreening)
+			}
 			if got := admissionHitValues(detail.BlacklistHits); got != tc.want {
 				t.Fatalf("hits = %s, want %s", got, tc.want)
 			}
@@ -106,6 +132,7 @@ func TestAdmissionBlacklistScreeningCoversAccountAndApplication(t *testing.T) {
 }
 
 func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
+	configureBlacklistSourceForTest(t)
 	db := admissionApplicationDB(t, false)
 	seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 	seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
@@ -116,6 +143,7 @@ func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
 	hit := pendingBlacklistApplication(t, db, 1, "", "", 9001)
 	clean := pendingBlacklistApplication(t, db, 3, "", "", 9003)
 	own := pendingBlacklistApplication(t, db, 2, "", "", 9002)
+	admissionTrustedSnapshot(t, db)
 	setAdmissionBlacklist(t, db,
 		admissionBlacklistEntry(model.BlacklistKindCharacter, "9001"),
 		admissionBlacklistEntry(model.BlacklistKindQQ, "22222222"),
@@ -136,12 +164,12 @@ func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		body, _ := json.Marshal(detail)
-		if !strings.Contains(string(body), `"blacklist_hits":[]`) {
+		if !strings.Contains(string(body), `"blacklist_hits":[]`) || strings.Contains(string(body), `"blacklist_screening"`) {
 			t.Fatalf("%s received hits: %s", reader.name, body)
 		}
 	}
 	history, _, err := svc.List(1, false, "", "", 0, 1, 20)
-	if err != nil || len(history) != 1 || history[0].Blacklisted {
+	if err != nil || len(history) != 1 || history[0].Blacklisted || history[0].BlacklistScreening != "" {
 		t.Fatalf("own history flagged: %+v, %v", history, err)
 	}
 
@@ -153,6 +181,13 @@ func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
 		}
 		flags := map[uint]bool{}
 		for _, row := range rows {
+			want := AdmissionBlacklistScreening("")
+			if row.ID != own.ID && row.Status == model.AdmissionStatusPending {
+				want = AdmissionBlacklistScreeningAvailable
+			}
+			if row.BlacklistScreening != want {
+				t.Fatalf("row %d screening = %q, want %q", row.ID, row.BlacklistScreening, want)
+			}
 			flags[row.ID] = row.Blacklisted
 		}
 		return flags
@@ -172,7 +207,7 @@ func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
 	if _, err = svc.Process(2, hit.ID, 1, false, "On the alliance blacklist"); err != nil {
 		t.Fatal(err)
 	}
-	if detail, err = svc.Detail(2, hit.ID); err != nil || len(detail.BlacklistHits) != 0 || detail.BlacklistHits == nil {
+	if detail, err = svc.Detail(2, hit.ID); err != nil || len(detail.BlacklistHits) != 0 || detail.BlacklistHits == nil || detail.BlacklistScreening != "" {
 		t.Fatalf("closed application screened: %+v, %v", detail, err)
 	}
 	if got := flagged(""); got[hit.ID] {
@@ -181,6 +216,7 @@ func TestAdmissionBlacklistHitsAreShownToReviewersOnly(t *testing.T) {
 }
 
 func TestAdmissionInvitedRefusedForBlacklistedApplicant(t *testing.T) {
+	configureBlacklistSourceForTest(t)
 	db := admissionApplicationDB(t, false)
 	seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 	seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
@@ -190,8 +226,8 @@ func TestAdmissionInvitedRefusedForBlacklistedApplicant(t *testing.T) {
 	if err != nil || len(detail.BlacklistHits) != 0 {
 		t.Fatalf("hits before refresh = %+v, %v", detail, err)
 	}
-	// The blacklist is refreshed after the reviewer loaded the page.
 	setAdmissionBlacklist(t, db, admissionBlacklistEntry(model.BlacklistKindQQ, "11111111"))
+	admissionTrustedSnapshot(t, db)
 	if _, err = svc.Process(2, app.ID, 1, true, ""); !errors.Is(err, ErrAdmissionBlacklisted) {
 		t.Fatalf("invite blacklisted applicant: %v", err)
 	}

@@ -1,11 +1,62 @@
 <!-- 系统管理 - 基础配置 -->
 <template>
   <div class="basic-config-page">
+    <ElCard shadow="never" style="margin-bottom: 16px">
+      <template #header>
+        <h2 class="section-title">{{ $t('system.basicConfig.displayLabels') }}</h2>
+      </template>
+      <ElForm
+        :model="displayLabelsForm"
+        label-width="160px"
+        style="max-width: 680px"
+        v-loading="loadingDisplayLabels"
+      >
+        <ElFormItem :label="$t('system.basicConfig.walletLabel')">
+          <ElInput
+            v-model="displayLabelsForm.wallet_label"
+            :placeholder="$t('system.basicConfig.defaultWalletLabel')"
+            maxlength="40"
+            clearable
+            :disabled="!canManageBasicConfig || savingDisplayLabels"
+          />
+        </ElFormItem>
+        <ElFormItem :label="$t('system.basicConfig.hallLabel')">
+          <ElInput
+            v-model="displayLabelsForm.hall_label"
+            :placeholder="$t('system.basicConfig.defaultHallLabel')"
+            maxlength="40"
+            clearable
+            :disabled="!canManageBasicConfig || savingDisplayLabels"
+          />
+        </ElFormItem>
+        <ElFormItem>
+          <div class="form-hint">{{ $t('system.basicConfig.displayLabelsHint') }}</div>
+        </ElFormItem>
+        <ElFormItem>
+          <ElButton
+            v-if="canManageBasicConfig"
+            type="primary"
+            :loading="savingDisplayLabels"
+            :disabled="loadingDisplayLabels || displayLabelsLoadFailed"
+            @click="handleSaveDisplayLabels"
+          >
+            {{ $t('system.basicConfig.save') }}
+          </ElButton>
+        </ElFormItem>
+      </ElForm>
+    </ElCard>
     <ElCard shadow="never">
       <template #header>
         <h2 class="section-title">{{ $t('system.basicConfig.allowCorporations') }}</h2>
       </template>
 
+      <ElAlert
+        v-if="allowCorpsLoadFailed"
+        :title="$t('system.basicConfig.allowCorporationsLoadFailed')"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
       <ElForm
         :model="allowCorpsForm"
         label-width="120px"
@@ -21,12 +72,22 @@
             type="textarea"
             :rows="6"
             clearable
-            :placeholder="$t('system.basicConfig.allowCorporationsPlaceholder')"
+            :disabled="loadingAllowCorpsConfig || savingAllowCorps"
+            :placeholder="
+              $t(
+                allowCorpsLoadFailed
+                  ? 'system.basicConfig.allowCorporationsReplacePlaceholder'
+                  : 'system.basicConfig.allowCorporationsPlaceholder'
+              )
+            "
           />
           <div class="form-hint">
-            {{ $t('system.basicConfig.allowCorporationsHint', SYSTEM_IDENTITY_I18N) }}
+            {{ $t('system.basicConfig.allowCorporationsHint') }}
           </div>
-          <div class="saved-corporations-block">
+          <div
+            v-if="!allowCorpsLoadFailed && !loadingAllowCorpsConfig"
+            class="saved-corporations-block"
+          >
             <div class="saved-corporations-title">
               {{ $t('system.basicConfig.savedCorporations') }}
             </div>
@@ -44,8 +105,19 @@
         </ElFormItem>
 
         <ElFormItem>
-          <ElButton type="primary" :loading="savingAllowCorps" @click="handleSaveAllowCorps">
-            {{ $t('system.basicConfig.save') }}
+          <ElButton
+            type="primary"
+            :loading="savingAllowCorps"
+            :disabled="loadingAllowCorpsConfig"
+            @click="handleSaveAllowCorps"
+          >
+            {{
+              $t(
+                allowCorpsLoadFailed
+                  ? 'system.basicConfig.allowCorporationsReplace'
+                  : 'system.basicConfig.save'
+              )
+            }}
           </ElButton>
         </ElFormItem>
       </ElForm>
@@ -263,7 +335,14 @@
         <h2 class="section-title">{{ $t('system.basicConfig.corporationAccessPolicies') }}</h2>
       </template>
 
-      <div v-loading="loadingCorpPolicies">
+      <ElAlert
+        v-if="allowCorpsLoadFailed"
+        :title="$t('system.basicConfig.allowCorporationsPolicyUnavailable')"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+      <div v-else v-loading="loadingAllowCorpsConfig || loadingCorpPolicies">
         <div class="form-hint">{{ $t('system.basicConfig.corporationAccessPoliciesHint') }}</div>
 
         <ElFormItem
@@ -376,6 +455,7 @@
     ElInput,
     ElButton,
     ElMessage,
+    ElMessageBox,
     ElAlert,
     ElSwitch,
     ElCheckboxGroup,
@@ -386,6 +466,8 @@
     ElTag
   } from 'element-plus'
   import {
+    getBasicConfig,
+    updateDisplayLabels,
     getSDEConfig,
     updateSDEConfig,
     getSDEStatus,
@@ -401,13 +483,56 @@
     updateCorporationAccessPolicies
   } from '@/api/generated/client'
   import { unwrapContract } from '@/api/response'
-  import { SYSTEM_IDENTITY, SYSTEM_IDENTITY_I18N } from '@/constants/system-identity'
   import { formatTime } from '@/utils/common'
   import { isHttpError } from '@/utils/http/error'
+  import { useCorpCapability } from '@/hooks/core/useCorpCapability'
+  import { useSysConfigStore } from '@/store/modules/sys-config'
 
   defineOptions({ name: 'BasicConfig' })
 
   const { t } = useI18n()
+  const { hasCapability } = useCorpCapability()
+  const canManageBasicConfig = computed(() => hasCapability('system.basic_config.manage'))
+  const sysConfigStore = useSysConfigStore()
+  const loadingDisplayLabels = ref(true)
+  const displayLabelsLoadFailed = ref(false)
+  const savingDisplayLabels = ref(false)
+  const displayLabelsForm = reactive({ wallet_label: '', hall_label: '' })
+
+  const loadDisplayLabels = async () => {
+    loadingDisplayLabels.value = true
+    try {
+      const config = await unwrapContract(getBasicConfig())
+      displayLabelsForm.wallet_label = config.wallet_label || ''
+      displayLabelsForm.hall_label = config.hall_label || ''
+      displayLabelsLoadFailed.value = false
+    } catch {
+      displayLabelsLoadFailed.value = true
+      ElMessage.error(t('system.basicConfig.loadFailed'))
+    } finally {
+      loadingDisplayLabels.value = false
+    }
+  }
+
+  const handleSaveDisplayLabels = async () => {
+    if (
+      !canManageBasicConfig.value ||
+      loadingDisplayLabels.value ||
+      displayLabelsLoadFailed.value ||
+      savingDisplayLabels.value
+    )
+      return
+    savingDisplayLabels.value = true
+    try {
+      await unwrapContract(updateDisplayLabels({ ...displayLabelsForm }))
+      await sysConfigStore.refresh()
+      ElMessage.success(t('system.basicConfig.saveSuccess'))
+    } catch {
+      /* API errors are shown by the shared client. */
+    } finally {
+      savingDisplayLabels.value = false
+    }
+  }
   const loadingSDEConfig = ref(false)
   const savingSDE = ref(false)
   const checkingSDE = ref(false)
@@ -416,11 +541,11 @@
   const savingAlliancePAP = ref(false)
   const loadingMumble = ref(false)
   const savingMumble = ref(false)
-  const loadingAllowCorpsConfig = ref(false)
+  const loadingAllowCorpsConfig = ref(true)
+  const allowCorpsLoadFailed = ref(false)
   const savingAllowCorps = ref(false)
   const loadingCorpPolicies = ref(false)
   const savingCorpPolicies = ref(false)
-  const REQUIRED_ALLOW_CORPORATION_ID = SYSTEM_IDENTITY.corporationId
   const corpCapabilityGroups: Array<{
     labelKey: string
     capabilities: Api.SysConfig.CorporationCapability[]
@@ -725,17 +850,14 @@
   })
 
   const normalizeAllowCorporations = (corporations: number[]) => {
-    const seen = new Set<number>([REQUIRED_ALLOW_CORPORATION_ID])
-    return [
-      REQUIRED_ALLOW_CORPORATION_ID,
-      ...corporations.filter((corporationID) => {
-        if (seen.has(corporationID)) {
-          return false
-        }
-        seen.add(corporationID)
-        return true
-      })
-    ]
+    const seen = new Set<number>()
+    return corporations.filter((corporationID) => {
+      if (seen.has(corporationID)) {
+        return false
+      }
+      seen.add(corporationID)
+      return true
+    })
   }
 
   const parseCorporationId = (value: string) => {
@@ -920,14 +1042,18 @@
             }))
         : []
       allowCorpsInput.value = corporations.join('\n')
+      allowCorpsLoadFailed.value = false
     } catch {
-      /* empty */
+      allowCorpsLoadFailed.value = true
     } finally {
       loadingAllowCorpsConfig.value = false
     }
   }
 
   const handleSaveAllowCorps = async () => {
+    if (loadingAllowCorpsConfig.value || savingAllowCorps.value) return
+
+    savingAllowCorps.value = true
     try {
       const lines = allowCorpsInput.value
         .split('\n')
@@ -935,11 +1061,31 @@
         .filter((line) => line !== '')
       const corps = normalizeAllowCorporations(lines.map(parseCorporationId))
 
-      savingAllowCorps.value = true
+      const replacing = allowCorpsLoadFailed.value
+      if (replacing) {
+        try {
+          await ElMessageBox.confirm(
+            t('system.basicConfig.allowCorporationsReplaceConfirm'),
+            t('system.basicConfig.allowCorporationsReplace'),
+            {
+              type: 'warning',
+              confirmButtonText: t('system.basicConfig.allowCorporationsReplace'),
+              cancelButtonText: t('common.cancel'),
+              closeOnClickModal: false
+            }
+          )
+        } catch {
+          return
+        }
+      }
+
       await unwrapContract(updateAllowCorporations({ allow_corporations: corps }))
       allowCorpsForm.allow_corporations = corps
       allowCorpsInput.value = corps.join('\n')
       await loadAllowCorpsConfig()
+      if (replacing && !allowCorpsLoadFailed.value) {
+        await loadCorpPolicies()
+      }
       ElMessage.success(t('system.basicConfig.saveSuccess'))
     } catch (error) {
       ElMessage.error(
@@ -1080,7 +1226,7 @@
       await unwrapContract(
         updateCorporationAccessPolicies({
           version: latestPoliciesConfig.version || corpPoliciesVersion.value,
-          default_mode: 'allow',
+          default_mode: latestPoliciesConfig.default_mode === 'allow' ? 'allow' : 'deny',
           policies: Array.from(mergedPolicyMap.values()).sort(
             (left, right) => left.corporation_id - right.corporation_id
           )
@@ -1096,7 +1242,10 @@
   }
 
   onMounted(() => {
-    loadAllowCorpsConfig().then(loadCorpPolicies)
+    loadDisplayLabels()
+    loadAllowCorpsConfig().then(() => {
+      if (!allowCorpsLoadFailed.value) return loadCorpPolicies()
+    })
     loadSDEConfig()
     loadSDEStatus()
     loadAlliancePAPConfig()

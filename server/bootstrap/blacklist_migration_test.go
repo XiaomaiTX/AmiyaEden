@@ -63,7 +63,7 @@ func checkBlacklistMigration(t *testing.T, db *gorm.DB) {
 	if err := db.Create(&run).Error; err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"blacklist_entry", "blacklist_unresolved_name", "blacklist_refresh_run"} {
+	for _, table := range []string{"blacklist_entry", "blacklist_unresolved_name", "blacklist_refresh_run", "blacklist_refresh_attempt"} {
 		if !db.Migrator().HasTable(table) {
 			t.Fatalf("missing table %s", table)
 		}
@@ -91,4 +91,5 @@ func checkBlacklistMigration(t *testing.T, db *gorm.DB) {
 	if err := db.First(&saved, run.ID).Error; err != nil || saved.LookupFailed != 7 {
 		t.Fatalf("lookup_failed not persisted: %+v, %v", saved, err)
 	}
+
 }

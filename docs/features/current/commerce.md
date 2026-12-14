@@ -2,7 +2,7 @@
 status: active
 doc_type: feature
 owner: engineering
-last_reviewed: 2026-11-11
+last_reviewed: 2026-12-09
 source_of_truth:
   - server/internal/router/router.go
   - server/internal/service/shop.go
@@ -20,7 +20,7 @@ source_of_truth:
 - 商品浏览、购买、订单
 - 管理员商品管理、订单发放/拒绝、订单历史；
 - `shop_order_manage` 仅开放订单管理 / 订单历史页及对应订单审批接口，不开放商品管理或钱包管理；
-- 商店订单人工发放成功后，所有有权限的执行人按工资管理的商城类别逐单领取工资；默认 10，0 停发，流水 `shop_delivery_salary`，与订单完成同一事务。详见 [工资管理](operation-salaries.md)。
+- 商店订单人工发放成功后，有权限的执行人按工资管理的商城类别逐单领取工资；该工资不预置，缺行或显式 0 均停发，流水 `shop_delivery_salary`，与订单完成同一事务。详见 [工资管理](operation-salaries.md)。
 - 订单发放成功后，系统会以执行发放官员的主人物为发件人异步尽力发送一封双语游戏内邮件，并附带下单备注与发放备注（若有）；若发件人未绑定可用主人物、未授权 `esi-mail.send_mail.v1` 或 ESI 发送失败，不影响发放结果，也不会阻塞继续处理下一单
 - 管理员伏羲币调整、流水、日志
 - 管理员伏羲币分析概览（按时间窗聚合 summary / trend / ref_type / 异常面板）
@@ -110,11 +110,11 @@ source_of_truth:
 - **订单历史**（`shop/order-manage` → 订单历史 Tab）：展示 `delivered` + `rejected` 订单，支持相同关键字搜索，只读，并展示操作人与发放备注。
 - **我的订单**（`shop/browse` → 我的订单 Tab）：展示订单状态，以及在已发放/已拒绝时展示操作人；同时展示下单备注，并在任一订单带有发放/拒绝备注时额外展示“处理备注”列。
 - 两个 Tab 都为 `订单号` 与 `主人物` 提供共享内联复制按钮，便于发放时复制合同描述或转账备注所需文本。
-- 若商品名包含独立单词 `ISK`（不匹配 `Risk` 这类仅包含 `isk` 子串的名称），订单管理与订单历史会在数量前展示 `ISK总和` 列，按 `total_price * 1,000,000` 计算，使用 compact 风格显示，并提供复制原始 ISK 数值的内联按钮。
+- 订单管理与订单历史不展示按固定比例折算的 ISK 列：商品名或订单字段中没有权威的 ISK 数值，任何 `total_price * 1,000,000` 之类的折算均属虚构，金额以伏羲币总价（`total_price`）为唯一权威展示。
 
 `/shop/manage` 仍保留为管理员专用的商品管理入口。
 
-管理后台订单视图的表格列包含：订单号、主人物、昵称、联系方式（QQ/Discord）、商品、`ISK总和`、数量、总价、操作人；历史视图额外显示发放备注。
+管理后台订单视图的表格列包含：订单号、主人物、昵称、联系方式（QQ/Discord）、商品、数量、总价、操作人；历史视图额外显示发放备注。
 
 ## 关键不变量
 
@@ -132,13 +132,13 @@ source_of_truth:
 - 商店商品图片上传当前通过 `/upload/image` 返回 base64 data URL，不写入项目文件夹；大小上限 2MB，仅支持 jpeg/png/webp
 - 钱包在下单时立即扣款；拒绝订单时通过 `CreditUser` 退款，流水类型为 `shop_refund`
 - 若用户军团未启用 `wallet.user.enabled` 能力，伏羲币钱包余额恒为 `0`，并拒绝所有余额变动（包括扣款、退款、奖励、调账等）。
-- 管理员执行订单人工发放成功且 `pap.admin_award > 0` 时，系统会在同一事务内给执行人写入一条 `wallet_transaction`，`ref_type = admin_award`；仅有 `shop_order_manage` 职权的执行人不会写入
+- 管理员执行订单人工发放成功时的发货工资走工资管理的 `salary.shop_delivery` 键与 `shop_delivery_salary` 流水，与订单完成同一事务；缺行或 0 停发。旧 `pap.admin_award` 拆分发放已退役，仅可能作为历史流水的 `admin_award` 类型存在，不再写入
 - `requested -> delivered` 成功后，服务会异步尽力向下单用户主人物发送一封双语发放通知邮件，发件人为执行发放的官员主人物；邮件失败只记录告警、不回滚订单发放，也不阻塞管理端继续处理下一单
 - 订单发放接口仍复用通用邮件结果结构，但异步路径下成功响应不等待即时邮件结果；具体字段以代码契约为准
 
 ## 招新官工资
 
-新人军团申请人工登记 Invited 后，实际处理人即时获得工资管理所配置的整单工资（默认 10 伏羲币），管理员和超管也计薪。招新工资只奖励新成员入团，小号申请登记 Invited 不计薪、不产生流水。流水类型为 `recruitment_invitation_salary`，`ref_id=admission:<申请ID>`，工资表保存唯一流水关联；双端钱包筛选、标签和分析使用“招新官工资 / Recruiter salary”。
+新人军团申请人工登记 Invited 后，实际处理人即时获得工资管理所配置的整单工资（严格读取显式配置，缺行不发薪），管理员和超管也计薪。招新工资只奖励新成员入团，小号申请登记 Invited 不计薪、不产生流水。流水类型为 `recruitment_invitation_salary`，`ref_id=admission:<申请ID>`，工资表保存唯一流水关联；双端钱包筛选、标签和分析使用“招新官工资 / Recruiter salary”。
 
 工资不是招募链接奖励例外，遵守 `wallet.user.enabled`。新人申请的处理人钱包被军团策略禁用时整个结案事务回滚，提示联系超管调整后重试；不改变钱包清零及招募链接奖励既有规则。申请、工资、钱包、历史与必需审计必须原子提交，缺失审计表也不能结案。完整流程见[军团申请](corporation-admissions.md)。
 

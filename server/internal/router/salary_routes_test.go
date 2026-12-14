@@ -3,6 +3,7 @@ package router
 import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
+	"amiya-eden/internal/service"
 	"amiya-eden/pkg/jwt"
 	"bytes"
 	"github.com/alicebob/miniredis/v2"
@@ -24,6 +25,16 @@ func TestSalaryRoutesRequireAdminAndAcceptZero(t *testing.T) {
 		if err := global.DB.Create(row).Error; err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := service.NewCorporationPolicyService().UpdatePolicies(service.CorporationPolicyConfig{
+		Version:     1,
+		DefaultMode: "deny",
+		Policies: []service.CorporationPolicy{{
+			CorporationID: model.SystemCorporationID,
+			Capabilities:  []string{model.CorpCapabilitySystemManage},
+		}},
+	}); err != nil {
+		t.Fatal(err)
 	}
 	adminToken, err := jwt.GenerateToken(400, 1004, model.RoleAdmin, 1)
 	if err != nil {

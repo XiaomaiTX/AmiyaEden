@@ -57,7 +57,7 @@ vi.mock('@/components/rich-text-editor', () => ({
 const samplePage: FuxiHallPageConfig = {
   id: 1,
   page_key: 'hall-of-fame',
-  title: '伏羲名人堂',
+  title: '荣誉墙',
   subtitle: '',
   description_html: '',
   floors: [{ key: 'first', name: '一楼', capacity: 12 }],
@@ -126,7 +126,7 @@ test('floor capacity input truncates decimals and blocks empty submission before
   await user.click(screen.getByRole('button', { name: '保存' }))
   await waitFor(() => expect(updateHallPageConfig).toHaveBeenCalledTimes(1))
   expect(updateHallPageConfig).toHaveBeenCalledWith('hall-of-fame', {
-    title: '伏羲名人堂',
+    title: '荣誉墙',
     subtitle: '',
     description_html: '',
     floors: [{ key: 'first', name: '一楼', capacity: 2 }],

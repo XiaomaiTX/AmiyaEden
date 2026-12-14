@@ -19,6 +19,7 @@ import (
 func qqBusinessFixture(t *testing.T) (*QQOfficialService, *gorm.DB, *time.Time) {
 	t.Helper()
 	qq, db, now := qqFixture(t)
+	initialStateInjectIdentity(t, model.SystemCorporationID)
 	if err := db.AutoMigrate(&model.Fleet{}, &model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}, &model.CorpStructureInfo{}); err != nil {
 		t.Fatal(err)
 	}
@@ -216,18 +217,18 @@ func TestQQBusinessStructureVersionsStalenessAndDispatchGuards(t *testing.T) {
 			t.Fatalf("private structure ID or unexpected markup in notification: %q", row.Text)
 		}
 		tasks[kind] = row
-		valid, err := qq.businessStillValid(ctx, nil, row, group, *now)
+		valid, err := qq.businessStillValid(ctx, db, row, group, *now)
 		if !valid || err != nil {
 			t.Fatalf("original alert blocked %t %v", valid, err)
 		}
-		if valid, err := qq.businessStillValid(ctx, nil, row, wrongGroup, *now); valid || err != nil {
+		if valid, err := qq.businessStillValid(ctx, db, row, wrongGroup, *now); valid || err != nil {
 			t.Fatalf("wrong corporation allowed %t %v", valid, err)
 		}
 	}
 	if err := db.Model(&model.EveCharacterCorpRole{}).Where("character_id = ?", char).Update("corporation_id", corp+1).Error; err != nil {
 		t.Fatal(err)
 	}
-	if valid, err := qq.businessStillValid(ctx, nil, tasks[qqStructureFuel], group, *now); valid || err != nil {
+	if valid, err := qq.businessStillValid(ctx, db, tasks[qqStructureFuel], group, *now); valid || err != nil {
 		t.Fatalf("stale Director provenance allowed %t %v", valid, err)
 	}
 	if err := db.Model(&model.EveCharacterCorpRole{}).Where("character_id = ?", char).Update("corporation_id", corp).Error; err != nil {
@@ -238,7 +239,7 @@ func TestQQBusinessStructureVersionsStalenessAndDispatchGuards(t *testing.T) {
 	fresh.StateTimerEnd = now.Add(time.Hour).Format(time.RFC3339)
 	qqBusinessWrite(t, db, &fresh)
 	for _, task := range tasks {
-		if valid, err := qq.businessStillValid(ctx, nil, task, group, *now); valid || err != nil {
+		if valid, err := qq.businessStillValid(ctx, db, task, group, *now); valid || err != nil {
 			t.Fatalf("missing or changed event allowed %t %v", valid, err)
 		}
 	}
@@ -256,7 +257,7 @@ func TestQQBusinessStructureVersionsStalenessAndDispatchGuards(t *testing.T) {
 	}
 	fuelConfig := model.SystemConfig{Key: model.SysConfigDashboardCorpStructuresFuelNoticeThresholdDays, Value: "0"}
 	qqBusinessWrite(t, db, &fuelConfig)
-	if valid, err := qq.businessStillValid(ctx, nil, tasks[qqStructureFuel], group, *now); valid || err != nil {
+	if valid, err := qq.businessStillValid(ctx, db, tasks[qqStructureFuel], group, *now); valid || err != nil {
 		t.Fatalf("disabled threshold allowed %t %v", valid, err)
 	}
 	qqBusinessScan(t, qq)

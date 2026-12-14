@@ -25,9 +25,6 @@ var (
 	fuxiHallAllowedPageKeys = map[string]struct{}{
 		string(model.FuxiHallPageFame): {},
 	}
-	fuxiHallDefaultPageTitles = map[string]string{
-		string(model.FuxiHallPageFame): "伏羲名人堂",
-	}
 	fuxiHallAvatarShapes = map[string]struct{}{
 		"circle":  {},
 		"rounded": {},
@@ -545,17 +542,11 @@ func (s *FuxiHallService) ensurePage(pageKey string) (*model.FuxiHallPage, error
 		return page, nil
 	}
 
-	def := &model.FuxiHallPage{
-		Floors:          model.DefaultFuxiHallFloors(),
-		PageKey:         pageKey,
-		Title:           fuxiHallDefaultPageTitles[pageKey],
-		Subtitle:        "",
-		DescriptionHTML: "",
-	}
-	if err := s.repo.UpsertPage(def); err != nil {
+	def := model.NewDefaultFuxiHallPage(pageKey)
+	if err := s.repo.UpsertPage(&def); err != nil {
 		return nil, err
 	}
-	return def, nil
+	return &def, nil
 }
 
 func normalizeFuxiHallColor(input string, defaultColor string, label string) (string, error) {

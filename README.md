@@ -1,7 +1,7 @@
 # AmiyaEden
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1.1-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.0.0-brightgreen.svg)](CHANGELOG.md)
 [![CI](https://github.com/XiaomaiTX/AmiyaEden/actions/workflows/verify-ci.yaml/badge.svg)](https://github.com/XiaomaiTX/AmiyaEden/actions/workflows/verify-ci.yaml)
 
 > 面向 EVE Online 联盟 / 军团的一体化运营平台。
@@ -19,7 +19,7 @@ EVE 联盟和军团的日常运营，往往散落在表格、聊天记录和游�
 | 补损与审批 | SRP（舰船损失补偿）申请与审核、福利申请、队长退税、工单系统；审批通过即在事务内发放并记账 |
 | 招募与培养 | 入团申请与审核（凭证上传、邀请链接、联盟黑名单筛查）；新人引导、导师系统、徽章 |
 | 个人信息 | 来自 ESI 的钱包 / 技能 / 舰船 / 植入体 / 资产 / 合同 / 装配查询；NPC 击杀与收入报告；技能规划（支持导入 EFT）与军团技能就绪度看板 |
-| 经济与荣誉 | 伏羲币（内部积分货币）、商店与订单、统一运营薪资发放、伏羲名人堂、钱包收支分析 |
+| 经济与荣誉 | 内部余额、商店与订单、统一运营薪资发放、荣誉墙、钱包收支分析 |
 | 信息传达 | 站内公告与未读提醒 |
 | 系统管理 | RBAC 职权与自动权限映射、军团维度的能力策略、军团建筑燃料看板、审计日志与导出、后台任务管理、Webhook |
 
@@ -75,9 +75,52 @@ make dev
 
 ## 部署
 
-`docker-compose.example.yml` 是一份可直接参考的完整编排：后端、PostgreSQL、Redis，以及 Vue 和 React 两个前端容器；两个前端都通过 Nginx 把 `/api` 代理到后端。后端配置、日志和上传目录通过卷挂载持久化。
+[Docker Compose 示例](docker-compose.example.yml)用于全新独立安装：每套包含后端、PostgreSQL、Redis 和一个前端，前端通过 Nginx 将 `/api` 代理到后端。每套安装使用独立配置、数据库和数据卷。
 
-镜像发布在 Docker Hub（`xiaomaitx/amiya-eden-backend` / `-frontend` / `-frontend-react`）：`main` 分支推送 `latest` 和提交短 SHA 标签，`preview` 分支推送 `preview` 标签。从 2.0 以前的版本升级前请先备份数据库，并按 [升级清理指南](docs/guides/pre-2.0-cleanup.md) 处理残留数据。
+### 同一主机上的两套独立安装
+
+为每套安装分别准备一个 `--env-file` 和一份从[后端配置示例](server/config/config.example.yaml)复制的 `config.yaml`。例如，先用以下内容创建 `.env.eden-a`，再为 `.env.eden-b` 使用另一份配置文件、空闲端口（如 `18082`）和独立生成的密码：
+
+```dotenv
+AMIYA_CONFIG_PATH=./deploy/eden-a/config.yaml
+FRONTEND_PORT=18081
+BACKEND_IMAGE_TAG=<已发布且选定的后端标签>
+FRONTEND_IMAGE_TAG=<所选前端仓库中已发布的标签>
+POSTGRES_IMAGE_TAG=<与示例数据卷路径兼容的标签>
+REDIS_IMAGE_TAG=<选定的 Redis 标签>
+POSTGRES_PASSWORD=<本安装独有的 PostgreSQL 密码>
+REDIS_PASSWORD=<本安装独有的 Redis 密码>
+# 可选：使用自己的镜像仓库时取消注释并替换。
+# BACKEND_IMAGE=registry.example/your-org/amiya-eden-backend
+# 可选：不设置时使用 Vue；使用 React 时取消下行注释。
+# FRONTEND_IMAGE=xiaomaitx/amiya-eden-frontend-react
+# 可选：容器环境时区；不设置时为 UTC。
+# CONTAINER_TZ=Asia/Shanghai
+```
+
+先替换所有占位值，并创建 `AMIYA_CONFIG_PATH` 指向的文件；`eden-b` 例如使用 `./deploy/eden-b/config.yaml`。默认后端镜像仓库为 `xiaomaitx/amiya-eden-backend`，默认前端仓库为 `xiaomaitx/amiya-eden-frontend`；可分别用 `BACKEND_IMAGE` / `FRONTEND_IMAGE` 覆盖仓库，标签仍分别由对应 `*_IMAGE_TAG` 指定。部署前确认前后端标签确实存在且相互兼容；这里不承诺某个应用版本标签已经发布或与其他标签兼容。示例挂载 `/var/lib/postgresql/data`，应选择与此路径匹配的 PostgreSQL 官方镜像（例如 `17-alpine`），不要直接套用 PostgreSQL 18+ 的镜像布局。
+
+每套后端配置分别填写：
+
+- `database.host: postgres`、`database.port: 5432`、`database.user: postgres`、`database.dbname: amiya_eden`，并将 `database.password` 设为同一套安装的 `POSTGRES_PASSWORD`。
+- `redis.addr: redis:6379`，并将 `redis.password` 设为同一套安装的 `REDIS_PASSWORD`。`postgres` 和 `redis` 是各自 Compose 项目网络中的服务名，不使用宿主机地址。
+- 为每套安装在 [EVE Developers](https://developers.eveonline.com/) 单独注册 SSO 应用，配置自己的 `eve_sso.client_id`、`eve_sso.client_secret` 和 `eve_sso.callback_url`。回调地址必须与注册值完全一致，使用该安装浏览器可访问的前端地址加 `/api/v1/sso/eve/callback`。
+- 业务切日、数据库会话与任务调度使用后端 `business_timezone`，应显式确认；Compose 的 `CONTAINER_TZ` 只设置容器环境时区（默认 `UTC`），不替代业务配置，也不会自动跟随它。原北京时间部署如需一致的容器日志时区，可显式设为 `Asia/Shanghai`。
+- 填写本安装自己的 `organization` 配置，设置独立的 `jwt.secret`，不要复用生产凭据。不要将包含密钥的环境文件或后端配置提交到版本库。
+- 余额汇率 `currency.isk_per_credit` 没有内置默认值；工资、奖励与汇率需要管理员明确配置。外部集成使用各自地址和凭据，不使用额外的 `features` 总开关。
+
+从仓库根目录执行，始终显式指定各自的 Compose 项目名（`-p`）和环境文件：
+
+```bash
+docker compose --env-file .env.eden-a -p eden-a -f docker-compose.example.yml up -d
+docker compose --env-file .env.eden-b -p eden-b -f docker-compose.example.yml up -d
+```
+
+不同项目名使默认网络以及 `database`、`redis_data`、`logs`、`uploads` 命名卷分别归属各自项目（例如 `eden-a_database` 和 `eden-b_database`），无需共享或预建外部卷。两套安装都从各自的空数据库开始；不要把已有部署的卷或生产备份用作第二套安装的数据源。
+
+### 已有实例升级
+
+3.0.0 保留旧实例数据的升级由维护者手动执行：先停机备份数据库、配置和上传文件，在隔离副本上运行一次性 SQL 并核对，再切换正式环境。应用不提供旧库绑定、迁移审批或运行时兼容路径。具体范围和步骤见[3.0.0 手动升级指南](docs/guides/generalization-upgrade.md)；新部署直接使用独立空库和空数据目录。
 
 ## 文档
 

@@ -13,6 +13,11 @@ database:
   max_idle_conns: 10
   max_open_conns: 100
 
+# 业务时区（IANA 名称）：统一进程 time.Local、数据库会话 TimeZone 与定时任务调度口径。
+# 缺省（不配置）= UTC；非法或不存在的时区名启动即拒绝，不静默回退。
+# 旧实例升级前若要保持原按北京时间切日行为，必须显式设置：business_timezone: "Asia/Shanghai"
+# business_timezone: "UTC"
+
 log:
   level: "debug"          # debug | info | warn | error
   filename: "logs/app.log"
@@ -42,4 +47,29 @@ eve_sso:
 
 app:
   super_admins: []  # 超级管理员角色 ID 列表，仅通过配置文件管理，例如 [123456789, 987654321]
+
+# 积分发放汇率（ISK/积分）。仅注释占位：不配置 = 积分出账停用，没有内置默认汇率。
+# 未设置 currency.isk_per_credit 时，SRP 积分补损与团长返还结算在读取数据和任何出网之前直接拒绝；
+# 手动打钱等非积分路径不受影响。取值为正整数（上限 2^53，超出后两位精度不可精确表示），非法值启动即失败。
+# 曾有固定每币百万 ISK 换算的旧部署：升级后须显式填写本安装实际使用的数值才能继续积分出账。
+# currency:
+#   isk_per_credit: 1000  # 示例占位值，替换为本安装实际汇率
+
+organization:
+  primary_corporation_id: 123456789
+  slug: "example-corp"
+  display_name: "Example Corp"
+  # site_title: "站点标题"           # 可选；留空由展示层回退到 display_name
+  # admission_targets 的 required_evidence 声明该目标新成员申请的必交材料（可选值：launcher 登录器截图、seat_profile 联盟 SeAT 完成页截图）。
+  # 缺省或空列表 = 不要求任何截图，绝不回退为历史两图；未知或重复类型启动即失败；小号申请始终不接收材料。
+  # 已提交申请沿用提交时的材料快照，之后修改本配置不隐式改变在途或历史申请。
+  admission_targets:
+    - corporation_id: 123456789
+      display_name: "Example Legion"
+      required_evidence: [launcher, seat_profile]
+    - corporation_id: 987654321
+      display_name: "Example Academy"
+      required_evidence: [launcher]
+  # tenure:
+  #   corporation_ids: [123456789]   # 合成占位：替换为你的军龄计入军团 ID 列表
 

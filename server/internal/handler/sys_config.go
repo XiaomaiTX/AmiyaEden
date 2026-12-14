@@ -1,9 +1,13 @@
 package handler
 
 import (
+	"amiya-eden/global"
 	"amiya-eden/internal/middleware"
 	"context"
 	"errors"
+	"fmt"
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"amiya-eden/internal/apicontract"
@@ -51,9 +55,85 @@ func newSysConfigHandlerWithDeps(
 	}
 }
 
-func systemBasicConfig() apicontract.SystemBasicConfig {
-	identity := model.DefaultSystemIdentity()
-	return apicontract.SystemBasicConfig{CorpId: identity.CorpID, SiteTitle: identity.SiteTitle}
+func systemBasicConfig() (apicontract.SystemBasicConfig, error) {
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return apicontract.SystemBasicConfig{}, fmt.Errorf("读取组织身份失败: %w", err)
+	}
+	return apicontract.SystemBasicConfig{
+		CorpId:    provider.PrimaryCorporationID(),
+		SiteTitle: provider.SiteTitle(),
+	}, nil
+}
+
+var publicSiteConfigLinkWhitelist = []struct {
+	configKey string
+	assign    func(*apicontract.PublicSiteConfigLinks, string)
+}{
+	{"srp_help", func(l *apicontract.PublicSiteConfigLinks, v string) { l.SrpHelp = &v }},
+	{"seat_directory", func(l *apicontract.PublicSiteConfigLinks, v string) { l.SeatDirectory = &v }},
+	{"seat_profile_base", func(l *apicontract.PublicSiteConfigLinks, v string) { l.SeatProfileBase = &v }},
+	{"discord", func(l *apicontract.PublicSiteConfigLinks, v string) { l.Discord = &v }},
+	{"recruit_guide", func(l *apicontract.PublicSiteConfigLinks, v string) { l.RecruitGuide = &v }},
+}
+
+func publicSiteConfig() (apicontract.PublicSiteConfig, error) {
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return apicontract.PublicSiteConfig{}, fmt.Errorf("读取组织身份失败: %w", err)
+	}
+	site := apicontract.PublicSiteConfig{
+		DisplayName: provider.DisplayName(),
+		SiteTitle:   provider.SiteTitle(),
+	}
+	if links := publicSiteConfigLinks(); links != nil {
+		site.Links = links
+	}
+	return site, nil
+}
+
+func publicSiteConfigLinks() *apicontract.PublicSiteConfigLinks {
+	var configured map[string]string
+	if global.Config != nil && global.Config.Organization != nil {
+		configured = global.Config.Organization.Links
+	}
+	if len(configured) == 0 {
+		return nil
+	}
+	links := &apicontract.PublicSiteConfigLinks{}
+	found := false
+	for _, entry := range publicSiteConfigLinkWhitelist {
+		raw, ok := configured[entry.configKey]
+		if !ok || raw == "" {
+			continue
+		}
+		value := raw
+		entry.assign(links, value)
+		found = true
+	}
+	if !found {
+		return nil
+	}
+	return links
+}
+
+func displayLabelProjection(labels service.DisplayLabels) (wallet, hall *string) {
+	if labels.WalletLabel != "" {
+		wallet = &labels.WalletLabel
+	}
+	if labels.HallLabel != "" {
+		hall = &labels.HallLabel
+	}
+	return wallet, hall
+}
+
+func (h *SysConfigHandler) GetPublicSiteConfig(_ context.Context, _ apicontract.GetPublicSiteConfigRequestObject) (apicontract.GetPublicSiteConfigResponseObject, error) {
+	site, err := publicSiteConfig()
+	if err != nil {
+		return nil, err
+	}
+	site.WalletLabel, site.HallLabel = displayLabelProjection(h.cfgSvc.GetDisplayLabels())
+	return apicontract.GetPublicSiteConfig200JSONResponse{Code: response.CodeOK, Msg: "success", Data: site}, nil
 }
 
 func (h *SysConfigHandler) getSDEConfig() apicontract.SystemSDEConfig {
@@ -147,16 +227,21 @@ func systemSDEStatus(status service.SDEStatus) apicontract.SystemSDEStatus {
 	}
 }
 
-func (h *SysConfigHandler) getAllowCorporations(ctx context.Context) apicontract.SystemAllowedCorporations {
-	allowed := h.cfgSvc.GetAllowCorporations()
-	displays := h.cfgSvc.GetAllowCorporationDisplays(ctx)
+func (h *SysConfigHandler) getAllowCorporations(ctx context.Context) (apicontract.SystemAllowedCorporations, error) {
+	displays, err := h.cfgSvc.GetAllowCorporationScope(ctx)
+	if err != nil {
+		return apicontract.SystemAllowedCorporations{}, err
+	}
+
+	allowed := make([]int64, 0, len(displays))
 	corporations := make([]apicontract.SystemConfigCorporationDisplay, 0, len(displays))
 	for _, display := range displays {
+		allowed = append(allowed, display.CorporationID)
 		corporations = append(corporations, apicontract.SystemConfigCorporationDisplay{
 			CorporationId: display.CorporationID, CorporationName: display.CorporationName,
 		})
 	}
-	return apicontract.SystemAllowedCorporations{AllowCorporations: allowed, Corporations: corporations}
+	return apicontract.SystemAllowedCorporations{AllowCorporations: allowed, Corporations: corporations}, nil
 }
 
 func (h *SysConfigHandler) updateAllowCorporations(req apicontract.SystemAllowedCorporationsInput) *contractOperationFailure {
@@ -229,7 +314,46 @@ func sysConfigUnauthorized() apicontract.UnauthorizedJSONResponse {
 }
 
 func (h *SysConfigHandler) GetBasicConfig(_ context.Context, _ apicontract.GetBasicConfigRequestObject) (apicontract.GetBasicConfigResponseObject, error) {
-	return apicontract.GetBasicConfig200JSONResponse{Code: response.CodeOK, Msg: "success", Data: systemBasicConfig()}, nil
+	basic, err := systemBasicConfig()
+	if err != nil {
+		return nil, err
+	}
+	basic.WalletLabel, basic.HallLabel = displayLabelProjection(h.cfgSvc.GetDisplayLabels())
+	return apicontract.GetBasicConfig200JSONResponse{Code: response.CodeOK, Msg: "success", Data: basic}, nil
+}
+
+func (h *SysConfigHandler) UpdateDisplayLabels(ctx context.Context, request apicontract.UpdateDisplayLabelsRequestObject) (apicontract.UpdateDisplayLabelsResponseObject, error) {
+	c, _ := ctx.(*gin.Context)
+	if c == nil {
+		return apicontract.UpdateDisplayLabels401JSONResponse{UnauthorizedJSONResponse: sysConfigUnauthorized()}, nil
+	}
+	if !model.IsSuperAdmin(middleware.GetUserRoles(c)) {
+		return apicontract.UpdateDisplayLabels403JSONResponse{
+			ForbiddenJSONResponse: apicontract.ForbiddenJSONResponse{Code: response.CodeForbidden, Msg: sysConfigSuperAdminMessage},
+		}, nil
+	}
+	var out apicontract.UpdateDisplayLabels200JSONResponse
+	if request.Body == nil || request.Body.WalletLabel == nil || request.Body.HallLabel == nil {
+		return &out, out.FromBusinessError(contractBusinessError(response.CodeParamError, sysConfigInvalidInputMessage))
+	}
+	if failure := h.updateDisplayLabels(c.Request.Context(), middleware.GetUserID(c), *request.Body); failure != nil {
+		return &out, out.FromBusinessError(contractBusinessError(failure.code, failure.message))
+	}
+	return &out, out.FromNullSuccess(apicontract.NullSuccess{Code: response.CodeOK, Msg: "success"})
+}
+
+func (h *SysConfigHandler) updateDisplayLabels(ctx context.Context, actorID uint, req apicontract.SystemDisplayLabelsInput) *contractOperationFailure {
+	wallet, hall := *req.WalletLabel, *req.HallLabel
+	if err := h.cfgSvc.UpdateDisplayLabels(wallet, hall); err != nil {
+		if errors.Is(err, service.ErrInvalidDisplayLabel) {
+			return &contractOperationFailure{code: response.CodeParamError, message: err.Error()}
+		}
+		return &contractOperationFailure{code: response.CodeBizError, message: err.Error()}
+	}
+	h.recordConfigAudit(ctx, actorID, "display_labels_update", model.SysConfigDisplayWalletLabel, map[string]any{
+		"wallet_label": strings.TrimSpace(wallet), "hall_label": strings.TrimSpace(hall),
+	})
+	return nil
 }
 
 func (h *SysConfigHandler) GetSDEConfig(_ context.Context, _ apicontract.GetSDEConfigRequestObject) (apicontract.GetSDEConfigResponseObject, error) {
@@ -320,7 +444,11 @@ func (h *SysConfigHandler) GetAllowCorporations(ctx context.Context, _ apicontra
 	if c, ok := ctx.(*gin.Context); ok && c != nil {
 		ctx = c.Request.Context()
 	}
-	return apicontract.GetAllowCorporations200JSONResponse{Code: response.CodeOK, Msg: "success", Data: h.getAllowCorporations(ctx)}, nil
+	data, err := h.getAllowCorporations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return apicontract.GetAllowCorporations200JSONResponse{Code: response.CodeOK, Msg: "success", Data: data}, nil
 }
 
 func (h *SysConfigHandler) UpdateAllowCorporations(_ context.Context, request apicontract.UpdateAllowCorporationsRequestObject) (apicontract.UpdateAllowCorporationsResponseObject, error) {

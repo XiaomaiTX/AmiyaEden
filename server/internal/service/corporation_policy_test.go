@@ -270,8 +270,8 @@ func TestCorporationPolicyServiceNormalizeDefaultMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("normalize empty mode: %v", err)
 	}
-	if cfg.DefaultMode != "allow" {
-		t.Fatalf("default_mode = %q, want allow", cfg.DefaultMode)
+	if cfg.DefaultMode != "deny" {
+		t.Fatalf("default_mode = %q, want deny", cfg.DefaultMode)
 	}
 
 	if _, err := normalizeCorpPolicyConfig(CorporationPolicyConfig{

@@ -10,7 +10,7 @@ export type EveCharacter = Pick<
   | 'token_invalid'
   | 'corporation_id'
   | 'alliance_id'
-> & { fuxi_legion_tenure_days?: number | null }
+> & { tenure_days?: number | null }
 
 export interface UserInfo {
   roles: string[]

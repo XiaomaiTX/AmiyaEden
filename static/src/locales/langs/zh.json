@@ -93,12 +93,12 @@
   },
   "refund": {
     "isk": "ISK",
-    "coin": "伏羲币",
+    "coin": "[[wallet]]",
     "title": "队长退税申请",
     "manage": "队长退税审批",
     "settings": "队长退税设置",
     "settingsTitle": "队长退税与新人资格设置",
-    "settingsHint": "新人资格规则统一用于队长退税与导师申请。所有绑定角色的 SP 总和及最老角色年龄都必须小于或等于配置上限；没有绑定角色或任一角色资料缺失时不符合新人资格。年龄按游戏角色生日计算，不使用网站注册时间。1 伏羲币 = 100 万 ISK。",
+    "settingsHint": "新人资格规则统一用于队长退税与导师申请。所有绑定角色的 SP 总和及最老角色年龄都必须小于或等于配置上限；没有绑定角色或任一角色资料缺失时不符合新人资格。年龄按游戏角色生日计算，不使用网站注册时间。退税按本站配置汇率结算。",
     "hint": "使用本地已同步的赏金流水，时间段须在最近 30 天内并按 EVE UTC 输入。队长在所选星系的赏金直接计入；队员赏金仅在同星系、同类流水与队长流水相差不超过 5 分钟时计入。至少一名新人队员须有有效赏金；任一计奖流水已被其他申请占用时整单不能提交。",
     "captain": "队长角色",
     "system": "星系",
@@ -112,7 +112,7 @@
     "details": "查看详情",
     "bounty": "赏金",
     "taxRate": "退税税率",
-    "reward": "奖励（伏羲币）",
+    "reward": "奖励（[[wallet]]）",
     "character": "角色",
     "newbro": "新人资格",
     "sp": "用户角色 SP 总和",
@@ -266,6 +266,7 @@
   },
   "common": {
     "tips": "提示",
+    "notProvided": "未配置",
     "cancel": "取消",
     "confirm": "确定",
     "close": "关闭",
@@ -599,9 +600,9 @@
       "territoryFacilities": "领地与设施",
       "finance": "财务结算",
       "iskWallet": "ISK 钱包流水",
-      "fuxiShop": "伏羲商店",
-      "fuxiWallet": "伏羲币钱包",
-      "fuxiWalletManagement": "伏羲币钱包管理"
+      "fuxiShop": "商店",
+      "fuxiWallet": "[[wallet]]",
+      "fuxiWalletManagement": "[[wallet]]管理"
     },
     "login": {
       "title": "登录"
@@ -645,7 +646,7 @@
       "browse": "浏览商品",
       "manage": "商店管理",
       "orderManage": "订单管理",
-      "wallet": "我的钱包"
+      "wallet": "我的[[wallet]]"
     },
     "characters": {
       "title": "人物管理"
@@ -713,7 +714,7 @@
       "userCenter": "个人中心",
       "menu": "菜单管理",
       "taskManager": "任务管理",
-      "wallet": "钱包管理",
+      "wallet": "[[wallet]]管理",
       "ticketManagement": "工单管理",
       "ticketCategories": "工单分类",
       "ticketStatistics": "工单统计",
@@ -731,9 +732,9 @@
       "newbroSettings": "@:refund.settings"
     },
     "fuxiHall": {
-      "title": "伏羲大厅",
-      "manage": "伏羲大厅管理",
-      "fame": "伏羲名人堂"
+      "title": "[[hall]]",
+      "manage": "[[hall]]管理",
+      "fame": "[[hall]]"
     },
     "announcements": {
       "title": "军团公告"
@@ -763,7 +764,7 @@
       "assignRole": "分配职权",
       "executeTask": "执行任务",
       "updateSchedule": "修改调度",
-      "adjustBalance": "调整余额",
+      "adjustBalance": "调整[[wallet]]",
       "viewLog": "查看日志",
       "viewAuditDetail": "查看审计明细",
       "editExchangeRate": "编辑兑换率",
@@ -798,7 +799,7 @@
     "public": {
       "emptyTitle": "暂无成员",
       "emptySubtitle": "管理员可在管理页添加卡片内容",
-      "loadFailed": "加载伏羲大厅页面失败"
+      "loadFailed": "加载[[hall]]页面失败"
     },
     "manage": {
       "addCard": "新增卡片",
@@ -839,12 +840,11 @@
       "saveSuccess": "保存成功",
       "saveFailed": "保存失败",
       "deleteSuccess": "删除成功",
-      "loadFailed": "加载伏羲大厅管理数据失败",
+      "loadFailed": "加载[[hall]]管理数据失败",
       "sortFailed": "排序保存失败",
       "uploadSuccess": "图片上传成功"
     },
     "fame": {
-      "title": "伏羲名人堂",
       "current": "在职管理",
       "qq": "QQ",
       "copyQQ": "复制 QQ 号",
@@ -1703,16 +1703,16 @@
     "minimumPap": "最低 PAP",
     "minimumPapPlaceholder": "数量（0 = 不限制）",
     "minimumPapHint": "设置后会检查军团舰队 PAP，总数需大于该值才可申请",
-    "minimumFuxiLegionYears": "伏羲军团最短服役年限",
+    "minimumFuxiLegionYears": "本组织最短服役年限",
     "minimumFuxiLegionYearsPlaceholder": "年数（0 = 不限制）",
-    "minimumFuxiLegionYearsHint": "设置后会检查用户是否拥有至少一个人物，其在伏羲军团的累计服役时长达到该年数",
-    "payByFuxiCoin": "按伏羲币发放",
+    "minimumFuxiLegionYearsHint": "设置后会检查用户是否拥有至少一个人物，其在本组织的累计服役时长达到该年数",
+    "payByFuxiCoin": "按[[wallet]]发放",
     "payByFuxiCoinPlaceholder": "数量（0 = 不发放）",
-    "payByFuxiCoinHint": "若大于 0，则审批发放时会自动向申请人钱包发放对应数量的伏羲币",
+    "payByFuxiCoinHint": "若大于 0，则审批发放时会自动向申请人钱包发放对应数量的[[wallet]]",
     "autoApproveThreshold": "自动审批阈值",
     "autoApproveThresholdPlaceholder": "数量（0 = 关闭自动审批）",
-    "autoApproveThresholdHint": "仅管理员可修改该阈值。满足资格且发放伏羲币数量小于此值的福利申请会自动发放。",
-    "autoApproveThresholdDetail": "当福利配置的伏羲币数量大于 0 且小于该阈值时，申请提交后会直接发放并写入钱包流水。",
+    "autoApproveThresholdHint": "仅管理员可修改该阈值。满足资格且发放[[wallet]]数量小于此值的福利申请会自动发放。",
+    "autoApproveThresholdDetail": "当福利配置的[[wallet]]数量大于 0 且小于该阈值时，申请提交后会直接发放并写入钱包流水。",
     "loadConfigFailed": "加载自动审批配置失败",
     "saveConfigSuccess": "自动审批配置保存成功",
     "saveConfigFailed": "自动审批配置保存失败",
@@ -1766,7 +1766,7 @@
     "ineligibleReasonJoiner": "，",
     "ineligibleReasonPap": "军团PAP数不足",
     "ineligibleReasonSkill": "技能未达标",
-    "ineligibleReasonLegionYears": "伏羲军团服役年限不足",
+    "ineligibleReasonLegionYears": "本组织服役年限不足",
     "ineligibleReasonSkillPlan": "技能规划{plans}未达成",
     "evidenceDialogTitle": "上传证明图片",
     "evidenceDialogHint": "该福利需要您上传一张证明图片才能申请。",
@@ -1774,7 +1774,7 @@
     "uploadEvidenceBtn": "选择图片",
     "skillPlanningAlertPrefix": "如有技能不达标，可前往",
     "skillPlanningCheckLink": "技能规划-检查完成度",
-    "multicharRewardBanner": "多人物福利发放规则：按人物发放且附带伏羲币的福利，同一用户前 3 个人物获得 100% 伏羲币，第 4-6 个人物获得 50%，其余人物不获得伏羲币。具体数值以管理员配置为准。"
+    "multicharRewardBanner": "多人物福利发放规则：按人物发放且附带[[wallet]]的福利，同一用户前 3 个人物获得 100% [[wallet]]，第 4-6 个人物获得 50%，其余人物不获得[[wallet]]。具体数值以管理员配置为准。"
   },
   "welfareApproval": {
     "pendingTab": "待发放",
@@ -1804,7 +1804,7 @@
       "character_not_owned": "所选人物已不属于申请人",
       "age_limit": "人物年龄超过限制",
       "minimum_pap": "军团 PAP 未达到最低要求",
-      "minimum_fuxi_legion_years": "伏羲军团服役年限未达到要求",
+      "minimum_fuxi_legion_years": "本组织服役年限未达到要求",
       "evidence_missing": "缺少所需证明图片",
       "skill_plan": "未满足技能计划要求",
       "unknown": "未满足某项资格条件"
@@ -1820,11 +1820,11 @@
     "deleteHistorySuccess": "申请记录已删除"
   },
   "shop": {
-    "currency": "伏羲币",
+    "currency": "[[wallet]]",
     "products": "商品列表",
     "allTypes": "全部类型",
     "typeNormal": "普通商品",
-    "myBalance": "我的余额",
+    "myBalance": "我的[[wallet]]",
     "unlimitedStock": "库存充足",
     "stockRemaining": "库存: {n}",
     "limitPerUser": "限购 {n} 件",
@@ -1842,8 +1842,8 @@
     "orderNo": "订单号",
     "productName": "商品名称",
     "quantity": "数量",
-    "unitPrice": "单价（伏羲币）",
-    "totalPrice": "总价（伏羲币）",
+    "unitPrice": "单价（[[wallet]]）",
+    "totalPrice": "总价（[[wallet]]）",
     "status": "@:common.status",
     "reviewerName": "操作人",
     "submitterRemark": "下单备注",
@@ -2073,7 +2073,7 @@
       "totalPap": "军团 PAP",
       "daysActive": "活跃天数",
       "distributedStages": "已发奖励阶段",
-      "distributedRewardAmount": "累计已发伏羲币",
+      "distributedRewardAmount": "累计已发[[wallet]]",
       "noDistributedStages": "暂无",
       "accept": "接受",
       "reject": "@:welfareApproval.rejectBtn",
@@ -2140,7 +2140,7 @@
       "revokedAt": "撤销时间",
       "graduatedAt": "毕业时间",
       "stageOrder": "奖励阶段",
-      "rewardAmount": "发放伏羲币",
+      "rewardAmount": "发放[[wallet]]",
       "distributedAt": "发放时间",
       "noRewardRecords": "暂无奖励发放记录",
       "cancelPending": "取消申请",
@@ -2329,11 +2329,11 @@
       "success": "Ping 已发送"
     },
     "wallet": {
-      "title": "我的钱包",
-      "balance": "余额",
+      "title": "我的[[wallet]]",
+      "balance": "[[wallet]]",
       "transactions": "交易记录",
       "amount": "@:common.amount",
-      "balanceAfter": "余额",
+      "balanceAfter": "[[wallet]]",
       "reason": "@:common.reason",
       "refType": "@:common.type",
       "time": "@:common.time",
@@ -2620,7 +2620,7 @@
       "title": "我的补损申请",
       "formTitle": "申请补损",
       "infoText": "在下框中选择欲提交的击杀报告和舰队行动。如果在列表中找不到击杀报告，请确认您对应的帐号已正确完成绑定后等待最多1小时刷新。如果找不到对应的舰队，请联系 FC 修改行动信息或发 PAP。",
-      "seatLink": "请注意，伏羲系统不会发放联盟舰队的补损，申请联盟补损请点此链接。",
+      "srpHelp": "查看补损（SRP）申请说明",
       "dialogTitle": "提交补损申请",
       "submitBtn": "提交补损申请",
       "submitBtnText": "提交",
@@ -2699,7 +2699,7 @@
       "resetBtn": "@:common.reset",
       "payoutModeLabel": "发放方式",
       "payoutModes": {
-        "fuxiCoin": "伏羲币补损",
+        "fuxiCoin": "[[wallet]]补损",
         "manualTransfer": "手动打钱"
       },
       "exportBtn": "导出当前数据",
@@ -2724,9 +2724,9 @@
       "batchPayoutConfirmTitle": "批量发放",
       "batchPayoutConfirmText": "确认将 {name} 的所有已批准且未发放 SRP 申请标记为已发放吗？合计：{amount} ISK",
       "batchPayoutSuccess": "批量发放成功",
-      "fuxiBatchPayoutConfirmTitle": "伏羲币批量补损",
-      "fuxiBatchPayoutConfirmText": "确认立即为全部已批准且未发放的 SRP 申请发放伏羲币并结案吗？",
-      "fuxiBatchPayoutSuccess": "伏羲币补损发放完成：{users} 名用户，{applications} 条申请，共 {amount} 伏羲币",
+      "fuxiBatchPayoutConfirmTitle": "[[wallet]]批量补损",
+      "fuxiBatchPayoutConfirmText": "确认立即为全部已批准且未发放的 SRP 申请发放[[wallet]]并结案吗？",
+      "fuxiBatchPayoutSuccess": "[[wallet]]补损发放完成：{users} 名用户，{applications} 条申请，共 {amount} [[wallet]]",
       "autoApproveFleetRequired": "请先选择要执行自动审批的舰队",
       "autoApproveSuccess": "自动审批完成：批准 {approved} 条，跳过 {skipped} 条",
       "finalAmount": "最终金额",
@@ -2744,9 +2744,9 @@
       "approveSuccess": "已批准",
       "rejectSuccess": "已拒绝",
       "payoutSuccess": "发放成功",
-      "fuxiPayoutConfirmTitle": "伏羲币补损",
-      "fuxiPayoutConfirmText": "确认向 {name} 发放 {amount} 伏羲币用于 {ship} 补损并结案吗？",
-      "fuxiPayoutSuccess": "伏羲币补损发放成功，已发放 {amount} 伏羲币",
+      "fuxiPayoutConfirmTitle": "[[wallet]]补损",
+      "fuxiPayoutConfirmText": "确认向 {name} 发放[[wallet]]用于 {ship} 补损并结案吗？发放积分数额以服务端换算结果为准。",
+      "fuxiPayoutSuccess": "[[wallet]]补损发放成功",
       "rejectRequired": "拒绝时必须填写审批备注",
       "unknownReviewer": "审批人",
       "defaultApproveNote": "补损由补损官{mainCharacterName}手动批准，如有问题请Q群联系",
@@ -2864,15 +2864,6 @@
     "fetchTriggered": "已触发后台拉取，请稍后刷新查看",
     "fetchFailed": "触发拉取失败",
     "emptyData": "暂无该月联盟 PAP 数据",
-    "importBtnSEAT": "从 SEAT 导入",
-    "importFormSEAT": {
-      "fields": {
-        "laravelSession": "laravel_session",
-        "cfClearance": "cf_clearance (可选)",
-        "UA": "UA (可选)"
-      },
-      "fetchPapError": "从 SEAT 获取数据失败，状态码：{status}"
-    },
     "importBtnXLS": "从表格导入",
     "importNoData": "未找到有效数据，请检查列名（主人物 / 月 PAP / 数据时间）",
     "importFailed": "导入失败",
@@ -2920,22 +2911,22 @@
     "title": "军团 PAP 兑换汇率配置",
     "fcSection": "FC 工资设置",
     "ratesSection": "PAP 兑换比率",
-    "tip": "配置各类型军团舰队行动 PAP 兑换伏羲币的比率，以及 FC 发放 PAP 时的固定工资和每月工资上限。",
+    "tip": "配置各类型军团舰队行动 PAP 兑换[[wallet]]的比率，以及 FC 发放 PAP 时的固定工资和每月工资上限。",
     "loadFailed": "加载汇率配置失败",
     "saveSuccess": "汇率配置已保存",
     "saveFailed": "保存汇率配置失败",
     "fcSalary": "FC工资",
     "fcSalaryHint": "FC 在发放 PAP 时将固定获得此金额，默认 400。",
-    "fcSalaryUnit": "伏羲币",
+    "fcSalaryUnit": "[[wallet]]",
     "fcSalaryMonthlyLimit": "FC工资上限次数",
     "fcSalaryMonthlyLimitHint": "同一名 FC 每月最多可领取的工资次数，默认 5 次。",
     "fcSalaryMonthlyLimitUnit": "次 / 月",
     "adminAward": "管理发放奖励",
-    "adminAwardHint": "管理员执行福利审批发放或商店订单发放成功后，自动获得此数量伏羲币；仅有福利官或订单管理职权的执行人不会获得。设为 0 可关闭，默认 10。",
+    "adminAwardHint": "管理员执行福利审批发放或商店订单发放成功后，自动获得此数量[[wallet]]；仅有福利官或订单管理职权的执行人不会获得。设为 0 可关闭，默认 10。",
     "columns": {
       "type": "PAP 类型",
       "rate": "兑换比率",
-      "rateUnit": "伏羲币 / 1 PAP",
+      "rateUnit": "[[wallet]] / 1 PAP",
       "updatedAt": "更新时间"
     },
     "multicharSection": "多人物奖励限制",
@@ -3038,7 +3029,7 @@
         "name": "商品名称",
         "description": "描述",
         "image": "图片 URL",
-        "price": "价格（伏羲币）",
+        "price": "价格（[[wallet]]）",
         "type": "@:common.type",
         "stock": "库存",
         "maxPerUser": "限购/人",
@@ -3058,7 +3049,7 @@
       },
       "table": {
         "name": "商品名称",
-        "price": "价格（伏羲币）",
+        "price": "价格（[[wallet]]）",
         "stock": "库存",
         "maxPerUser": "限购",
         "needApproval": "需审批"
@@ -3105,7 +3096,6 @@
         "nickname": "@:newbro.common.nickname",
         "contact": "@:welfareApproval.contact",
         "product": "商品",
-        "iskTotal": "ISK总和",
         "quantity": "数量",
         "totalPrice": "总价",
         "reviewerName": "操作人",
@@ -3121,13 +3111,13 @@
   },
   "walletAdmin": {
     "tabs": {
-      "wallets": "钱包列表",
+      "wallets": "[[wallet]]列表",
       "transactions": "流水查询",
       "logs": "操作日志",
       "analysis": "分析概览"
     },
-    "adjustTitle": "调整用户钱包",
-    "adjustBalance": "手动调整余额",
+    "adjustTitle": "调整用户[[wallet]]",
+    "adjustBalance": "手动调整[[wallet]]",
     "fields": {
       "targetUserId": "目标用户 ID",
       "action": "操作类型",
@@ -3177,24 +3167,24 @@
       "reason": "请输入操作原因"
     },
     "messages": {
-      "adjustSuccess": "余额调整成功",
+      "adjustSuccess": "[[wallet]]调整成功",
       "actionFailed": "操作失败"
     },
     "wallets": {
-      "balance": "余额"
+      "balance": "[[wallet]]"
     },
     "transactions": {
       "userId": "用户 ID",
       "characterName": "主人物",
       "amount": "@:common.amount",
-      "balanceAfter": "余额",
+      "balanceAfter": "[[wallet]]",
       "operator": "操作人"
     },
     "logs": {
       "operator": "操作人",
       "targetUser": "目标用户",
-      "before": "操作前余额",
-      "after": "操作后余额"
+      "before": "操作前[[wallet]]",
+      "after": "操作后[[wallet]]"
     },
     "analysis": {
       "startDate": "开始日期",
@@ -3203,8 +3193,8 @@
       "endDateAllHint": "结束日期（留空=全部）",
       "refTypes": "流水类型筛选",
       "userKeyword": "按人物名或昵称筛选",
-      "walletCount": "钱包总数",
-      "activeWalletCount": "实时活跃钱包（余额>0）",
+      "walletCount": "[[wallet]]总数",
+      "activeWalletCount": "实时活跃[[wallet]]（[[wallet]]>0）",
       "totalBalance": "实时总存量",
       "incomeTotal": "收入总额",
       "expenseTotal": "支出总额",
@@ -3305,11 +3295,11 @@
       "esi_title_mapping_create": "创建 ESI 头衔映射",
       "esi_title_mapping_delete": "删除 ESI 头衔映射",
       "corp_structure_authorization_update": "更新军团建筑授权",
-      "fuxi_card_create": "创建伏羲堂卡片",
+      "fuxi_card_create": "创建大厅卡片",
       "fuxi_contributions_refresh": "重算名人堂贡献",
-      "fuxi_card_update": "更新伏羲堂卡片",
-      "fuxi_card_delete": "删除伏羲堂卡片",
-      "fuxi_card_sort": "调整伏羲堂卡片顺序",
+      "fuxi_card_update": "更新大厅卡片",
+      "fuxi_card_delete": "删除大厅卡片",
+      "fuxi_card_sort": "调整大厅卡片顺序",
       "welfare_settings_update": "更新福利设置",
       "task_schedule_update": "更新任务调度",
       "task_manual_run": "手动执行任务",
@@ -3378,7 +3368,7 @@
     "cards": {
       "eveWalletBalance": "EVE 钱包余额",
       "eveSkillPoints": "EVE 技能点",
-      "systemWallet": "伏羲币",
+      "systemWallet": "[[wallet]]",
       "currentAlliancePap": "当月联盟 PAP"
     },
     "papChart": {
@@ -3605,7 +3595,7 @@
       "selectCorporationFirst": "请先选择一个军团"
     },
     "salary": {
-      "salaryPerStructure": "每建筑每月工资（伏羲币）",
+      "salaryPerStructure": "每建筑每月工资（[[wallet]]）",
       "assignedFuelOfficer": "燃料官",
       "assignedToTarget": "分配给目标燃料官",
       "targetFuelOfficer": "目标燃料官",
@@ -3980,7 +3970,12 @@
       "allowCorporations": "允许军团列表",
       "allowCorporationsLabel": "军团 ID 列表",
       "allowCorporationsPlaceholder": "每行输入一个军团 ID",
-      "allowCorporationsHint": "军团 {corporationId}（{corporationName}）会被强制保留在此列表中，无法移除。其他军团权限信号是否生效由此配置决定。",
+      "allowCorporationsLoadFailed": "无法读取已保存的军团列表。下方输入框仅用于填写替换草稿，不代表当前列表。替换列表可能改变其他军团的访问权限。",
+      "allowCorporationsReplace": "替换允许军团列表",
+      "allowCorporationsReplacePlaceholder": "每行输入一个用于替换的军团 ID",
+      "allowCorporationsReplaceConfirm": "无法读取当前列表。确定要使用草稿替换吗？未填写的军团（主军团除外）将被移除。草稿为空时只保留主军团。",
+      "allowCorporationsPolicyUnavailable": "在允许军团列表可读取之前，无法编辑军团访问策略。",
+      "allowCorporationsHint": "本站主军团由服务端强制保留在此列表中，无法移除。其他军团权限信号是否生效由此配置决定。",
       "savedCorporations": "已保存军团",
       "invalidCorpId": "军团 ID 必须为正整数",
       "sdeConfig": "SDE 配置",
@@ -4046,14 +4041,14 @@
         "ticket": "工单能力",
         "system": "系统能力",
         "newbroMentor": "新人/导师能力",
-        "fuxiHall": "伏羲大厅能力"
+        "fuxiHall": "[[hall]]能力"
       },
       "corpCapabilities": {
         "menuDashboard": "仪表盘入口",
         "menuOperation": "舰队行动入口",
         "menuRole": "职权中心入口",
         "menuNewbro": "新人帮扶入口",
-        "menuFuxiHall": "伏羲大厅入口",
+        "menuFuxiHall": "[[hall]]入口",
         "menuTicket": "工单中心入口",
         "menuShop": "商店入口",
         "menuSystem": "系统管理入口",
@@ -4076,8 +4071,8 @@
         "infoAssetsRead": "查看资产信息",
         "infoContractsRead": "查看合同信息",
         "infoFittingsManage": "管理装配信息",
-        "shopWalletRead": "查看商城钱包",
-        "walletUserEnabled": "启用伏羲币钱包",
+        "shopWalletRead": "查看[[wallet]]",
+        "walletUserEnabled": "启用[[wallet]]",
         "shopOrderCreate": "提交商城订单",
         "shopOrderReadSelf": "查看个人商城订单",
         "dashboardNpcKillsCorp": "仪表盘公司刷怪报表",
@@ -4100,8 +4095,8 @@
         "systemTaskRun": "手动触发系统任务",
         "systemBasicConfigRead": "查看基础配置",
         "systemBasicConfigManage": "管理基础配置",
-        "systemWalletRead": "查看系统钱包管理",
-        "systemWalletAdjust": "执行系统钱包调账",
+        "systemWalletRead": "查看系统[[wallet]]管理",
+        "systemWalletAdjust": "执行系统[[wallet]]调账",
         "systemAuditRead": "查看审计日志",
         "systemAuditExport": "导出审计日志",
         "systemToolBookmarkRead": "查看工具书签管理",
@@ -4112,9 +4107,15 @@
         "ticketAdminManage": "管理工单与分类",
         "shopAdminProductManage": "管理商城商品",
         "shopAdminOrderManage": "管理商城订单",
-        "fuxiHallPublicRead": "查看伏羲大厅内容",
-        "fuxiHallAdminManage": "管理伏羲大厅内容"
-      }
+        "fuxiHallPublicRead": "查看[[hall]]内容",
+        "fuxiHallAdminManage": "管理[[hall]]内容"
+      },
+      "displayLabels": "展示名称",
+      "defaultWalletLabel": "余额",
+      "defaultHallLabel": "军团大厅",
+      "walletLabel": "余额显示名称",
+      "hallLabel": "大厅显示名称",
+      "displayLabelsHint": "纯文本，最多 40 个字符；留空恢复默认（余额 / 军团大厅）。"
     },
     "newbroSettings": {
       "title": "新人系统设置",
@@ -4125,10 +4126,10 @@
       "recruitQQURL": "QQ 群邀请链接",
       "recruitQQURLPlaceholder": "https://qun.qq.com/universal-share/...",
       "recruitRewardAmount": "有效招募奖励",
-      "recruitRewardAmountPlaceholder": "请输入奖励伏羲币数量",
+      "recruitRewardAmountPlaceholder": "请输入奖励[[wallet]]数量",
       "recruitCooldownDays": "链接冷却天数",
       "recruitCooldownDaysPlaceholder": "请输入冷却天数（最少 1 天）",
-      "fuxiCoinUnit": "伏羲币",
+      "fuxiCoinUnit": "[[wallet]]",
       "daysUnit": "天",
       "save": "保存设置",
       "validation": {
@@ -4144,7 +4145,7 @@
       "save": "保存配置",
       "saveSuccess": "导师奖励阶段已保存",
       "runProcess": "执行奖励处理",
-      "runProcessSuccess": "奖励处理完成：覆盖 {relationships} 条关系，发放 {rewards} 笔奖励，共计 {total} 伏羲币，毕业 {graduated} 人",
+      "runProcessSuccess": "奖励处理完成：覆盖 {relationships} 条关系，发放 {rewards} 笔奖励，共计 {total} [[wallet]]，毕业 {graduated} 人",
       "stageOrder": "阶段序号",
       "stageName": "阶段名称",
       "conditionType": "条件类型",
@@ -4173,21 +4174,18 @@
     "contacts": "联系资料",
     "launcher": "游戏登录器截图",
     "seat_profile": "联盟 SeAT 完成页截图",
-    "seatHint": "登录器截图中显示的所有人物都需要绑定{seat}， 并在{seat}绑定你的QQ - 具体说明展开下方图片。招新官会根据你的登录器截图和{seat}截图判断你的{seat}是否绑定正确。",
+    "seatHint": "请按本军团要求在{seat}核对绑定人物和联系方式，并上传本单要求的截图。",
     "seat": "联盟SeAT",
     "required": "必填",
-    "corporations": {
-      "98185110": "伏羲主团 （主号需7百万以上技能。已在伏羲的人，小号无要求）",
-      "98824507": "伏羲新手团（Fuxi Military Academy）"
-    },
+    "noTargets": "暂无可选的目标军团",
+    "targetId": "军团 ID：{id}",
     "altHint": "请先把全部小号绑定到{seat}，无需全部绑定军团 SeAT。可只用一个小号提交申请，在备注中列出其余小号及具体情况，由招新官核对后一起批准。",
     "altBindHint": "请先在本网站绑定用于提交申请的小号；其他小号可在备注中列出。",
     "note": "申请备注（选填）",
     "noteHint": "请列出需要一起加团的小号名称，并说明联盟 SeAT 绑定情况及其他需要说明的情况（最多 2000 字）。",
     "bindHint": "要一起入团的人物，须先通过“绑定其他人物”绑定到当前账号。",
     "bind": "管理绑定人物",
-    "qqGuide": "填写 QQ 的方法",
-    "doneGuide": "完成后的示例",
+    "recruitGuide": "申请说明",
     "zoom": "查看原图",
     "submit": "提交申请",
     "save": "保存修改",
@@ -4221,7 +4219,7 @@
     "submitConfirmCancel": "还没有",
     "manual": "请先在游戏内完成本单全部人物邀请，再点击“已邀请”登记。",
     "reviewEvidence": "请核对登录器截图与联盟 SeAT 截图中的人物数量，并确认人物逐一对应。若有缺漏，请联系申请人补全绑定；缺漏较多或申请人不愿补全时，可拒绝申请。",
-    "expired": "证据已到期，重新提交前请补充两张截图。",
+    "expired": "证据已到期，重新提交前请按要求补充截图。",
     "expires": "证据到期时间",
     "events": "处理记录",
     "salary": "本单工资",
@@ -4246,17 +4244,21 @@
       "evidence": "请提供有效的 JPEG/PNG 截图；压缩后每张不得超过 2 MiB。",
       "walletDisabled": "你的钱包当前被军团策略禁用，整单未结案。请联系超管调整配置后重试。",
       "blacklisted": "申请人命中联盟黑名单，不能登记为已邀请；仍可驳回。",
+      "blacklistSourceUnconfigured": "联盟黑名单来源配置非法，无法完成核验。请联系管理员检查 blacklist.google_sheet_id 与 blacklist.google_sheet_gid 后重试。申请状态未变。",
+      "blacklistSnapshotUnavailable": "联盟黑名单暂不可用，无法完成核验。请稍后重试，或联系管理员刷新黑名单。申请状态未变。",
       "internal": "操作未完成，请刷新后重试。"
     },
     "blacklist": {
       "warning": "申请人命中联盟黑名单，不能登记为已邀请",
-      "tag": "黑名单"
+      "tag": "黑名单",
+      "unavailableTag": "黑名单核查不可用",
+      "unavailableWarning": "暂时无法核查联盟黑名单，请稍后重试。"
     },
     "kind": "申请种类",
     "walletReason": "军团申请 #{id}"
   },
   "salaryManagement": {
-    "confirmSalary": "本次操作成功后，你将获得 {amount} 伏羲币工资。",
+    "confirmSalary": "本次操作成功后，你将获得 {amount} [[wallet]]工资。",
     "title": "工资管理",
     "description": "招新、福利、商城按申请或订单逐份计薪；补损按发放操作计薪，批量发放一次也只计一份工资。所有有权限的人工操作人领取相同工资，系统自动发放不计薪。金额设为 0 可停发该类工资。",
     "operations": "操作工资",
@@ -4268,8 +4270,8 @@
     "fc_salary": "每次 FC 工资",
     "fc_salary_monthly_limit": "每月次数上限",
     "fcHint": "沿用现有 FC 工资发放规则；次数上限为 0 时不发放新的 FC 工资。",
-    "unit": "伏羲币／份",
-    "perOperationUnit": "伏羲币／次",
+    "unit": "[[wallet]]／份",
+    "perOperationUnit": "[[wallet]]／次",
     "loading": "正在加载工资设置…",
     "loadFailed": "工资设置加载失败，请重试。",
     "saveFailed": "保存失败，请重试。",

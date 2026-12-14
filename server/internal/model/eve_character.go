@@ -20,6 +20,9 @@ type EveCharacter struct {
 	Birthday             *time.Time `gorm:""                         json:"birthday,omitempty"`
 	FuxiLegionTenureDays *int       `gorm:""                         json:"fuxi_legion_tenure_days,omitempty"`
 
+	TenureDays         *int    `gorm:"column:tenure_days"           json:"tenure_days,omitempty"`
+	TenureScopeVersion *string `gorm:"column:tenure_scope_version;size:64" json:"tenure_scope_version,omitempty"`
+
 	// ESI Affiliation 归属信息
 	CorporationID int64  `gorm:"default:0;index"         json:"corporation_id"`
 	AllianceID    *int64 `gorm:""                         json:"alliance_id,omitempty"`

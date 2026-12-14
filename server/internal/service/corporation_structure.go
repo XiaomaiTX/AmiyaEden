@@ -1071,10 +1071,37 @@ func (s *CorporationStructureService) buildAllManagedCorpsForFuel() []int64 {
 	return manageCtx.corporationIDs
 }
 
+var errCorporationStructureScopeDenied = errors.New("读取允许军团范围失败，已拒绝本次建筑操作")
+
+func corporationStructureScopeRejection(err error) error {
+	switch {
+	case errors.Is(err, global.ErrOrganizationIdentityUninitialized):
+		return fmt.Errorf("%w: %w", errCorporationStructureScopeDenied, global.ErrOrganizationIdentityUninitialized)
+	case errors.Is(err, utils.ErrAllowCorporationsConfigInvalid):
+		return fmt.Errorf("%w: %w", errCorporationStructureScopeDenied, utils.ErrAllowCorporationsConfigInvalid)
+	case errors.Is(err, utils.ErrAllowCorporationsPrimaryInvalid):
+		return fmt.Errorf("%w: %w", errCorporationStructureScopeDenied, utils.ErrAllowCorporationsPrimaryInvalid)
+	default:
+		return fmt.Errorf("%w: %w", errCorporationStructureScopeDenied, utils.ErrAllowCorporationsConfigRead)
+	}
+}
+
 func (s *CorporationStructureService) buildManageContext(
 	ctx context.Context,
 	resolveNames bool,
 ) (*corpManageContext, error) {
+	provider, identityErr := global.OrganizationIdentity()
+	if identityErr != nil {
+		logCorporationStructuresScopeFailure(identityErr)
+		return nil, corporationStructureScopeRejection(identityErr)
+	}
+
+	allowCorporations, scopeErr := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if scopeErr != nil {
+		logCorporationStructuresScopeFailure(scopeErr)
+		return nil, corporationStructureScopeRejection(scopeErr)
+	}
+
 	adminIDs, err := s.roleRepo.GetRoleUserIDs(model.RoleAdmin)
 	if err != nil {
 		return nil, errors.New("读取管理员用户失败")
@@ -1101,7 +1128,7 @@ func (s *CorporationStructureService) buildManageContext(
 		return nil, errors.New("读取管理员角色失败")
 	}
 
-	corporationIDs := deduplicateManagedCorporationIDs(chars, utils.GetAllowCorporations())
+	corporationIDs := deduplicateManagedCorporationIDs(chars, allowCorporations)
 
 	directors, err := s.repo.ListDirectorCharactersByCorporations(corporationIDs)
 	if err != nil {
@@ -2080,4 +2107,23 @@ func logCorporationStructuresWarn(message string, err error, fields ...zap.Field
 		fields = append([]zap.Field{zap.Error(err)}, fields...)
 		global.Logger.Warn(message, fields...)
 	}
+}
+
+func logCorporationStructuresScopeFailure(err error) {
+	if global.Logger == nil {
+		return
+	}
+	classification := "未知范围读取失败"
+	switch {
+	case errors.Is(err, global.ErrOrganizationIdentityUninitialized):
+		classification = "组织身份未注入"
+	case errors.Is(err, utils.ErrAllowCorporationsConfigInvalid):
+		classification = "allow_corporations 配置损坏"
+	case errors.Is(err, utils.ErrAllowCorporationsPrimaryInvalid):
+		classification = "组织身份主军团 ID 非法"
+	case errors.Is(err, utils.ErrAllowCorporationsConfigRead):
+		classification = "allow_corporations 配置读取失败"
+	}
+	global.Logger.Warn("[CorporationStructures] 允许军团范围严格读取失败，已按零授权范围拒绝",
+		zap.String("scope_failure", classification))
 }

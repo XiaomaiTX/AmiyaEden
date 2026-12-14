@@ -2,9 +2,9 @@ package esi
 
 import (
 	"amiya-eden/global"
-	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
 	"amiya-eden/internal/utils"
+	"errors"
 	"fmt"
 	"time"
 
@@ -50,6 +50,43 @@ type corpRolesResponse struct {
 	RolesAtOther []string `json:"roles_at_other"`
 }
 
+func corpRolesSnapshotScope(corpID int64) (bool, error) {
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return false, err
+	}
+	allowCorporations, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		if errors.Is(err, utils.ErrAllowCorporationsConfigInvalid) {
+			return false, utils.ErrAllowCorporationsConfigInvalid
+		}
+		return false, err
+	}
+	if isCorporationAllowed(corpID, allowCorporations) {
+		return true, nil
+	}
+	if isConfiguredAdmissionTarget(corpID) {
+		return true, nil
+	}
+	historical, err := repository.NewAdmissionRepository().HistoricalTargetCorporationIDs(global.DB)
+	if err != nil {
+		return false, err
+	}
+	return isCorporationAllowed(corpID, historical), nil
+}
+
+func isConfiguredAdmissionTarget(corpID int64) bool {
+	if corpID <= 0 || global.Config == nil || global.Config.Organization == nil {
+		return false
+	}
+	for _, target := range global.Config.Organization.AdmissionTargets {
+		if target.CorporationID == corpID {
+			return true
+		}
+	}
+	return false
+}
+
 func (t *CorpRolesTask) Execute(ctx *TaskContext) error {
 	bgCtx := ctx.ContextOrBackground()
 	path := fmt.Sprintf("/characters/%d/roles/", ctx.CharacterID)
@@ -58,6 +95,11 @@ func (t *CorpRolesTask) Execute(ctx *TaskContext) error {
 		return fmt.Errorf("query corporation before roles: %w", err)
 	}
 	corpID := character.CorporationID
+
+	snapshotAllowed, err := corpRolesSnapshotScope(corpID)
+	if err != nil {
+		return fmt.Errorf("resolve corp roles snapshot scope: %w", err)
+	}
 
 	var rolesResp corpRolesResponse
 	if err := ctx.Client.Get(bgCtx, path, ctx.AccessToken, &rolesResp); err != nil {
@@ -93,11 +135,11 @@ func (t *CorpRolesTask) Execute(ctx *TaskContext) error {
 
 	// 入库：同步人物的军团职权
 	autoRoleRepo := repository.NewAutoRoleRepository()
-	if corpID != model.AdmissionFMACorporationID && !isCorporationAllowed(corpID, utils.GetAllowCorporations()) {
+	if !snapshotAllowed {
 		if err := autoRoleRepo.SyncCharacterCorpRoles(ctx.CharacterID, corpID, nil); err != nil {
-			return fmt.Errorf("clear corp roles for disallowed corporation: %w", err)
+			return fmt.Errorf("clear corp roles for out-of-scope corporation: %w", err)
 		}
-		global.Logger.Debug("[ESI] 人物所在军团不在 allow_corporations，已忽略军团职权信号",
+		global.Logger.Debug("[ESI] 人物所在军团不在成员允许列表 / 招聘目标 / 历史审核目标，已忽略军团职权信号",
 			zap.Int64("character_id", ctx.CharacterID),
 			zap.Int64("corporation_id", corpID))
 		notifyCorporationAuthorityChanged(bgCtx, []int64{ctx.CharacterID})

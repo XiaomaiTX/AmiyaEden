@@ -97,7 +97,7 @@
 
   import { buildEveCharacterPortraitUrl } from '@/utils/eve-image'
 
-  import '@/assets/fuxi-hall/hall.css'
+  import '@/assets/hall/hall.css'
 
   const failedPortrait = ref<number | null>(null)
   const props = defineProps<{

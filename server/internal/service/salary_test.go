@@ -4,18 +4,42 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
 	"testing"
+
+	"gorm.io/gorm"
 )
 
 func TestSalarySettingsRoundTripZeroAndIndependentAmounts(t *testing.T) {
 	admissionApplicationDB(t, false)
 	svc := NewSalaryService()
 	initial, err := svc.Settings()
-	if err != nil || initial.Recruitment != 10 || initial.WelfareDelivery != 10 || initial.ShopDelivery != 10 || initial.SRPPayout != 10 {
+	if err != nil || initial.Recruitment != 0 || initial.WelfareDelivery != 0 || initial.ShopDelivery != 0 || initial.SRPPayout != 0 || initial.FCSalary != 0 || initial.FCSalaryMonthlyLimit != 0 {
 		t.Fatalf("defaults: %+v %v", initial, err)
+	}
+	for _, key := range []string{
+		model.SysConfigSalaryRecruitment, model.SysConfigSalaryWelfare, model.SysConfigSalaryShop,
+		model.SysConfigSalarySRP, model.SysConfigPAPFCSalary, model.SysConfigPAPFCSalaryLimit,
+	} {
+		var stored model.SystemConfig
+		if err = global.DB.Where("key = ?", key).First(&stored).Error; !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("settings GET materialized %s: %v %v", key, stored, err)
+		}
+	}
+	rates, err := svc.OperationRates()
+	if err != nil || rates.Recruitment != 0 || rates.WelfareDelivery != 0 || rates.ShopDelivery != 0 || rates.SRPPayout != 0 {
+		t.Fatalf("rates without explicit salary rows: %+v %v", rates, err)
+	}
+	for _, key := range []string{
+		model.SysConfigSalaryRecruitment, model.SysConfigSalaryWelfare, model.SysConfigSalaryShop, model.SysConfigSalarySRP,
+	} {
+		var stored model.SystemConfig
+		if err = global.DB.Where("key = ?", key).First(&stored).Error; !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("rates GET materialized %s: %v %v", key, stored, err)
+		}
 	}
 	want := SalarySettings{Recruitment: 0, WelfareDelivery: 1.25, ShopDelivery: 2.5, SRPPayout: 3.75, FCSalary: 0, FCSalaryMonthlyLimit: 0}
 	if _, err = svc.Update(want, 1); err != nil {
@@ -25,7 +49,7 @@ func TestSalarySettingsRoundTripZeroAndIndependentAmounts(t *testing.T) {
 	if err != nil || *got != want {
 		t.Fatalf("round trip: %+v %v", got, err)
 	}
-	rates, err := svc.OperationRates()
+	rates, err = svc.OperationRates()
 	if err != nil || rates.Recruitment != 0 || rates.WelfareDelivery != 1.25 || rates.ShopDelivery != 2.5 || rates.SRPPayout != 3.75 {
 		t.Fatalf("operation rates: %+v %v", rates, err)
 	}
@@ -52,6 +76,7 @@ func TestAdmissionUsesConfiguredSalaryAndZero(t *testing.T) {
 			db := admissionApplicationDB(t, false)
 			char := seedAdmissionUser(t, db, 1, 1001, model.RoleGuest)
 			seedAdmissionUser(t, db, 2, model.SystemCorporationID, model.RoleAdmin)
+			setWalletCapabilityPolicy(t, db, model.SystemCorporationID, true)
 			if err := repository.NewSysConfigRepository().Set(model.SysConfigSalaryRecruitment, strconv.FormatFloat(amount, 'f', -1, 64), "salary"); err != nil {
 				t.Fatal(err)
 			}

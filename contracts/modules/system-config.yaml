@@ -1,4 +1,15 @@
 paths:
+  /public/site-config:
+    get:
+      operationId: getPublicSiteConfig
+      x-gin-access: []
+      security: []
+      responses:
+        '200':
+          description: Anonymous site branding projection. Never contains corporation IDs, slugs, credentials or administrative options.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicSiteConfigSuccess' }
   /system/basic-config:
     get:
       operationId: getBasicConfig
@@ -135,6 +146,26 @@ paths:
                   - $ref: '#/components/schemas/BusinessError'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /system/basic-config/display-labels:
+    put:
+      operationId: updateDisplayLabels
+      x-gin-access: ["jwt", "login", "role:admin", "cap:system.basic_config.read", "role:super_admin", "cap:system.basic_config.manage"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SystemDisplayLabelsInput' }
+      responses:
+        '200':
+          description: Display labels saved or business error.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/NullSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /system/sde-config:
     get:
       operationId: getSDEConfig
@@ -244,12 +275,47 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
 components:
   schemas:
+    PublicSiteConfigLinks:
+      type: object
+      description: Install-level public outbound links. Only configured keys appear; an absent key means this installation declares no such link and the consumer hides the entry point. No key has a built-in fallback address, so an empty object and an omitted links field both mean "no links".
+      additionalProperties: false
+      properties:
+        srp_help: { type: string, description: 'Static SRP application help page owned by the organization.' }
+        seat_directory: { type: string, description: 'Static SeAT member list page.' }
+        seat_profile_base: { type: string, description: 'Character detail path prefix that consumers append a concrete character address to.' }
+        discord: { type: string, description: 'Public community invite address, not a member personal Discord identifier.' }
+        recruit_guide: { type: string, description: 'Recruiting guide page.' }
+    PublicSiteConfig:
+      type: object
+      description: Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+      required: [display_name, site_title]
+      properties:
+        display_name: { type: string, description: 'Organization display name; configuration validation keeps it non-empty.' }
+        site_title: { type: string, description: 'Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name.' }
+        wallet_label: { type: string, minLength: 1, description: 'Custom wallet display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.' }
+        hall_label: { type: string, minLength: 1, description: 'Custom hall display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.' }
+        links: { $ref: '#/components/schemas/PublicSiteConfigLinks' }
+    PublicSiteConfigSuccess:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: { type: integer, enum: [200] }
+        msg: { type: string }
+        data: { $ref: '#/components/schemas/PublicSiteConfig' }
     SystemBasicConfig:
       type: object
       required: [corp_id, site_title]
       properties:
         corp_id: { type: integer, format: int64 }
         site_title: { type: string }
+        wallet_label: { type: string, minLength: 1, description: 'Custom wallet display label. Absent means this installation uses the built-in default label.' }
+        hall_label: { type: string, minLength: 1, description: 'Custom hall display label. Absent means this installation uses the built-in default label.' }
+    SystemDisplayLabelsInput:
+      type: object
+      required: [wallet_label, hall_label]
+      properties:
+        wallet_label: { type: string, x-go-type: '*string', description: 'Trimmed at save; an empty string restores the built-in default label.' }
+        hall_label: { type: string, x-go-type: '*string', description: 'Trimmed at save; an empty string restores the built-in default label.' }
     SystemAllowedCorporations:
       type: object
       required: [allow_corporations, corporations]

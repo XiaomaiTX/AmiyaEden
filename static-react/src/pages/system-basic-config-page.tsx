@@ -10,10 +10,12 @@ import {
   getMumbleConfig,
   getSDEConfig,
   updateAllowCorporations,
+  updateDisplayLabels,
   updateMumbleConfig,
   updateSDEConfig,
 } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { useSiteConfigStore } from '@/stores/site-config-store'
 import type {
   SystemAllowedCorporations as AllowCorporationsConfig,
   SystemBasicConfig as BasicConfig,
@@ -54,7 +56,10 @@ function parseCorporationId(raw: string) {
 export function SystemBasicConfigPage() {
   const { t } = useI18n()
   const [basicConfig, setBasicConfig] = useState<BasicConfig | null>(null)
+  const [labels, setLabels] = useState({ wallet_label: '', hall_label: '' })
+  const [labelsSaving, setLabelsSaving] = useState(false)
   const [allowCorporationsInput, setAllowCorporationsInput] = useState('')
+  const [allowCorporationsLoadFailed, setAllowCorporationsLoadFailed] = useState(false)
   const [allowCorporationsSaving, setAllowCorporationsSaving] = useState(false)
   const [sdeForm, setSdeForm] = useState<SDEConfig>(defaultSdeForm)
   const [sdeSaving, setSdeSaving] = useState(false)
@@ -69,12 +74,14 @@ export function SystemBasicConfigPage() {
     try {
       const [basic, allowCorps, sde, mumble] = await Promise.all([
         unwrapContract(getBasicConfig(), 'fetch basic config failed'),
-        unwrapContract(getAllowCorporations(), 'fetch allow corporations failed'),
+        unwrapContract(getAllowCorporations(), 'fetch allow corporations failed').catch(() => null),
         unwrapContract(getSDEConfig(), 'fetch sde config failed'),
         unwrapContract(getMumbleConfig(), 'fetch mumble config failed'),
       ])
       setBasicConfig(basic)
-      setAllowCorporationsInput(renderAllowCorporations(basic.corp_id, allowCorps))
+      setLabels({ wallet_label: basic.wallet_label ?? '', hall_label: basic.hall_label ?? '' })
+      setAllowCorporationsLoadFailed(allowCorps === null)
+      setAllowCorporationsInput(allowCorps ? renderAllowCorporations(basic.corp_id, allowCorps) : '')
       setSdeForm(sde)
       setMumbleForm({
         ...mumble,
@@ -102,18 +109,28 @@ export function SystemBasicConfigPage() {
   }, [loadData])
 
   const saveAllowCorporations = async () => {
-    if (!basicConfig) {
+    if (!basicConfig || loading || allowCorporationsSaving) {
       return
     }
 
-    setAllowCorporationsSaving(true)
     try {
       const corps = normalizeCorporations(basicConfig.corp_id, allowCorporationsInput)
+      if (
+        allowCorporationsLoadFailed &&
+        !window.confirm(
+          t('systemBasicConfig.allowCorporations.replaceConfirm', { ids: corps.join(', ') })
+        )
+      ) {
+        return
+      }
+
+      setAllowCorporationsSaving(true)
       await unwrapContract(
         updateAllowCorporations({ allow_corporations: corps }),
         'update allow corporations failed'
       )
       setAllowCorporationsInput(corps.join('\n'))
+      setAllowCorporationsLoadFailed(false)
       notifySuccess(t('systemBasicConfig.messages.saveSuccess'))
     } catch (caughtError) {
       const message =
@@ -123,6 +140,20 @@ export function SystemBasicConfigPage() {
       notifyError(message)
     } finally {
       setAllowCorporationsSaving(false)
+    }
+  }
+
+  const saveLabels = async () => {
+    if (!basicConfig || loading || labelsSaving) return
+    setLabelsSaving(true)
+    try {
+      await unwrapContract(updateDisplayLabels(labels), 'update display labels failed')
+      await useSiteConfigStore.getState().refresh()
+      notifySuccess(t('systemBasicConfig.messages.saveSuccess'))
+    } catch {
+      notifyError(t('systemBasicConfig.messages.saveFailed'))
+    } finally {
+      setLabelsSaving(false)
     }
   }
 
@@ -215,18 +246,32 @@ export function SystemBasicConfigPage() {
             <Button
               type="button"
               onClick={() => void saveAllowCorporations()}
-              isDisabled={allowCorporationsSaving}
+              isDisabled={!basicConfig || loading || allowCorporationsSaving}
             >
-              {allowCorporationsSaving ? t('systemBasicConfig.messages.saving') : t('common.save')}
+              {allowCorporationsSaving
+                ? t('systemBasicConfig.messages.saving')
+                : allowCorporationsLoadFailed
+                  ? t('systemBasicConfig.allowCorporations.replace')
+                  : t('common.save')}
             </Button>
           </div>
 
           <div className="mt-4 space-y-2">
+            {allowCorporationsLoadFailed ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t('systemBasicConfig.allowCorporations.loadFailed')}
+              </p>
+            ) : null}
             <Textarea
               className="min-h-40"
               value={allowCorporationsInput}
+              disabled={!basicConfig || loading || allowCorporationsSaving}
               onChange={(event) => setAllowCorporationsInput(event.target.value)}
-              placeholder={t('systemBasicConfig.allowCorporations.placeholder')}
+              placeholder={t(
+                allowCorporationsLoadFailed
+                  ? 'systemBasicConfig.allowCorporations.replacePlaceholder'
+                  : 'systemBasicConfig.allowCorporations.placeholder'
+              )}
             />
             <p className="text-xs text-muted-foreground">
               {t('systemBasicConfig.allowCorporations.hint', {
@@ -234,6 +279,39 @@ export function SystemBasicConfigPage() {
               })}
             </p>
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{t('systemBasicConfig.displayLabels.title')}</h2>
+          <Button
+            type="button"
+            onClick={() => void saveLabels()}
+            isDisabled={!basicConfig || loading || labelsSaving}
+          >
+            {labelsSaving ? t('systemBasicConfig.messages.saving') : t('common.save')}
+          </Button>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t('systemBasicConfig.displayLabels.hint')}
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {(['wallet_label', 'hall_label'] as const).map((key) => (
+            <label key={key} className="space-y-2">
+              <span className="text-sm text-muted-foreground">
+                {t(`systemBasicConfig.displayLabels.${key}`)}
+              </span>
+              <Input
+                maxLength={40}
+                value={labels[key]}
+                disabled={!basicConfig || loading || labelsSaving}
+                onChange={(event) =>
+                  setLabels((current) => ({ ...current, [key]: event.target.value }))
+                }
+              />
+            </label>
+          ))}
         </div>
       </div>
 

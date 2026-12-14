@@ -276,11 +276,10 @@
   defineOptions({ name: 'CorpNpcKillReport' })
 
   const { t } = useI18n()
-  const defaultTickers = ['FUXI', 'FMA.1']
 
   // ─── 状态 ───
   const dateRange = ref<[string, string] | null>(getCurrentMonthRange())
-  const corpTickers = ref<string[]>([...defaultTickers])
+  const corpTickers = ref<string[]>([])
   const selectedRefTypes = ref<string[]>([])
   const solarSystemIdInputs = ref<string[]>([])
   const userIdInputs = ref<string[]>([])
@@ -290,12 +289,7 @@
   const reportData = ref<NpcKillCorpData | null>(null)
   const loading = ref(false)
   const corpTickerOptions = computed(() =>
-    Array.from(
-      new Set([
-        ...defaultTickers,
-        ...corpTickers.value.map((ticker) => ticker.trim()).filter(Boolean)
-      ])
-    )
+    Array.from(new Set(corpTickers.value.map((ticker) => ticker.trim()).filter(Boolean)))
   )
   const REF_TYPE_CONFIG: Record<string, string> = {
     bounty_prizes: 'npcKill.refTypes.bounty_prizes',
@@ -309,8 +303,22 @@
   const parseNumericInputs = (values: string[]) =>
     values.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0)
 
+  // Discards responses from superseded requests (e.g. filters cleared while in flight).
+  let requestSeq = 0
+
   // ─── 加载数据 ───
   const loadData = async () => {
+    const corpTickerParam = corpTickers.value
+      .map((ticker) => ticker.trim())
+      .filter(Boolean)
+      .join(',')
+    if (!corpTickerParam) {
+      requestSeq += 1
+      loading.value = false
+      reportData.value = null
+      return
+    }
+    const requestId = ++requestSeq
     loading.value = true
     try {
       const params: NpcKillCorpInput = {}
@@ -318,13 +326,7 @@
         params.start_date = dateRange.value[0]
         params.end_date = dateRange.value[1]
       }
-      const corpTickerParam = corpTickers.value
-        .map((ticker) => ticker.trim())
-        .filter(Boolean)
-        .join(',')
-      if (corpTickerParam) {
-        params.corp_tickers = corpTickerParam
-      }
+      params.corp_tickers = corpTickerParam
       const solarSystemIds = parseNumericInputs(solarSystemIdInputs.value)
       const userIds = parseNumericInputs(userIdInputs.value)
       const characterIds = parseNumericInputs(characterIdInputs.value)
@@ -342,11 +344,16 @@
       }
       params.min_amount = minAmount.value
       params.max_amount = maxAmount.value
-      reportData.value = (await unwrapContract(getCorpNpcKills(params))) ?? null
+      const result = await unwrapContract(getCorpNpcKills(params))
+      if (requestId !== requestSeq) return
+      reportData.value = result ?? null
     } catch {
+      if (requestId !== requestSeq) return
       reportData.value = null
     } finally {
-      loading.value = false
+      if (requestId === requestSeq) {
+        loading.value = false
+      }
     }
   }
 
@@ -356,7 +363,7 @@
 
   const handleReset = () => {
     dateRange.value = getCurrentMonthRange()
-    corpTickers.value = [...defaultTickers]
+    corpTickers.value = []
     selectedRefTypes.value = []
     solarSystemIdInputs.value = []
     userIdInputs.value = []

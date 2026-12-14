@@ -259,6 +259,7 @@ func (s *SrpService) SubmitApplication(userID uint, req *SubmitApplicationReques
 		existingApp.AllianceID = app.AllianceID
 		existingApp.RecommendedAmount = app.RecommendedAmount
 		existingApp.FinalAmount = app.FinalAmount
+		existingApp.LockedIskPerCredit = nil
 		existingApp.ReviewStatus = model.SrpReviewSubmitted
 		existingApp.ReviewNote = ""
 		existingApp.ReviewedBy = nil
@@ -634,6 +635,7 @@ func applyAutoApprovalToApplication(
 	app.RecommendedAmount = recommendedAmount
 	app.FinalAmount = finalAmount
 	app.ReviewStatus = model.SrpReviewApproved
+	app.LockedIskPerCredit = currentSrpCreditRateSnapshot()
 	app.ReviewNote = autoApproveReviewNote()
 	app.ReviewedBy = &reviewerID
 	app.ReviewedAt = &reviewedAt
@@ -696,6 +698,7 @@ func (s *SrpService) ReviewApplication(reviewerID uint, callerRoles []string, ap
 	switch req.Action {
 	case "approve":
 		app.ReviewStatus = model.SrpReviewApproved
+		app.LockedIskPerCredit = currentSrpCreditRateSnapshot()
 		if req.FinalAmount > 0 {
 			app.FinalAmount = req.FinalAmount
 		}
@@ -713,6 +716,14 @@ func (s *SrpService) ReviewApplication(reviewerID uint, callerRoles []string, ap
 	if req.Action == "approve" {
 		action = "srp_application_approve"
 	}
+	details := map[string]any{
+		"review_note":   app.ReviewNote,
+		"review_status": app.ReviewStatus,
+		"final_amount":  app.FinalAmount,
+	}
+	if req.Action == "approve" && app.LockedIskPerCredit != nil {
+		details["locked_isk_per_credit"] = *app.LockedIskPerCredit
+	}
 	if s.auditSvc != nil {
 		_ = s.auditSvc.RecordEvent(context.Background(), AuditRecordInput{
 			Category:     "approval",
@@ -722,11 +733,7 @@ func (s *SrpService) ReviewApplication(reviewerID uint, callerRoles []string, ap
 			ResourceType: "srp_application",
 			ResourceID:   fmt.Sprintf("%d", app.ID),
 			Result:       model.AuditResultSuccess,
-			Details: map[string]any{
-				"review_note":   app.ReviewNote,
-				"review_status": app.ReviewStatus,
-				"final_amount":  app.FinalAmount,
-			},
+			Details:      details,
 		})
 	}
 	return app, nil
@@ -827,8 +834,27 @@ func normalizeSrpPayoutMode(mode string) string {
 	}
 }
 
-func convertSrpAmountToFuxiCoin(iskAmount float64) float64 {
-	return math.Round((iskAmount/1_000_000)*100) / 100
+func currentSrpCreditRateSnapshot() *int64 {
+	if global.Config == nil || global.Config.Currency.IskPerCredit == nil {
+		return nil
+	}
+	rate := *global.Config.Currency.IskPerCredit
+	return &rate
+}
+
+func resolveSrpPayoutLockedCreditRate(app *model.SrpApplication) (int64, error) {
+	if app == nil || app.LockedIskPerCredit == nil || *app.LockedIskPerCredit <= 0 {
+		var appID uint
+		if app != nil {
+			appID = app.ID
+		}
+		return 0, fmt.Errorf("申请 #%d 批准时未锁定积分发放汇率，无法使用积分补损；请重新审批该未发放申请以锁定当前汇率（需配置 currency.isk_per_credit），或改用手动打钱", appID)
+	}
+	return *app.LockedIskPerCredit, nil
+}
+
+func convertSrpAmountToFuxiCoin(iskAmount float64, iskPerCredit int64) float64 {
+	return math.Round((iskAmount/float64(iskPerCredit))*100) / 100
 }
 
 func buildSrpPayoutWalletReason(app *model.SrpApplication, fleetTitle string) string {
@@ -866,10 +892,10 @@ func (s *SrpService) resolveSrpPayoutShipName(app *model.SrpApplication) string 
 	return fmt.Sprintf("TypeID:%d", app.ShipTypeID)
 }
 
-func (s *SrpService) buildSrpWalletPayoutData(app *model.SrpApplication) (float64, string, string, error) {
-	fuxiCoinAmount := convertSrpAmountToFuxiCoin(app.FinalAmount)
+func (s *SrpService) buildSrpWalletPayoutData(app *model.SrpApplication, iskPerCredit int64) (float64, string, string, error) {
+	fuxiCoinAmount := convertSrpAmountToFuxiCoin(app.FinalAmount, iskPerCredit)
 	if fuxiCoinAmount <= 0 {
-		return 0, "", "", errors.New("最终金额必须大于 0 才能发放伏羲币")
+		return 0, "", "", errors.New("最终金额必须大于 0 才能发放积分")
 	}
 
 	appCopy := *app
@@ -880,11 +906,7 @@ func (s *SrpService) buildSrpWalletPayoutData(app *model.SrpApplication) (float6
 	return fuxiCoinAmount, reason, buildSrpPayoutWalletRefID(app.ID), nil
 }
 
-func (s *SrpService) payoutApplicationWithFuxiCoinTx(tx *gorm.DB, payerID uint, app *model.SrpApplication) error {
-	fuxiCoinAmount, reason, refID, err := s.buildSrpWalletPayoutData(app)
-	if err != nil {
-		return err
-	}
+func (s *SrpService) payoutApplicationWithFuxiCoinTx(tx *gorm.DB, payerID uint, app *model.SrpApplication, fuxiCoinAmount float64, reason, refID string) error {
 	if err := s.walletSvc.ApplyWalletDeltaByOperatorTx(tx, app.UserID, payerID, fuxiCoinAmount, reason, model.WalletRefSrpPayout, refID); err != nil {
 		return err
 	}
@@ -950,11 +972,19 @@ func (s *SrpService) Payout(payerID uint, callerRoles []string, appID uint, req 
 			if err := validateSrpApplicationPayoutable(lockedApp); err != nil {
 				return err
 			}
+			iskPerCredit, err := resolveSrpPayoutLockedCreditRate(lockedApp)
+			if err != nil {
+				return err
+			}
 			applySrpPayoutFinalAmount(lockedApp, req.FinalAmount)
 			if err := s.validateSrpAmountWithinLimit(callerRoles, lockedApp.FinalAmount); err != nil {
 				return err
 			}
-			if err := s.payoutApplicationWithFuxiCoinTx(tx, payerID, lockedApp); err != nil {
+			fuxiCoinAmount, reason, refID, err := s.buildSrpWalletPayoutData(lockedApp, iskPerCredit)
+			if err != nil {
+				return err
+			}
+			if err := s.payoutApplicationWithFuxiCoinTx(tx, payerID, lockedApp, fuxiCoinAmount, reason, refID); err != nil {
 				return err
 			}
 			if err := s.payPayoutSalaryTx(tx, payerID, lockedApp.ID); err != nil {
@@ -1038,7 +1068,7 @@ func (s *SrpService) BatchPayoutByUser(payerID uint, callerRoles []string, userI
 	return &enriched[0], s.attemptPayoutMail(payerID, srpApplicationPointers(apps)), nil
 }
 
-// BatchPayoutAsFuxiCoin 将全部已批准未发放的申请换算为伏羲币并发放到伏羲币账户
+// BatchPayoutAsFuxiCoin 将全部已批准未发放的申请按各自锁定汇率换算为伏羲币并发放到伏羲币账户
 func (s *SrpService) BatchPayoutAsFuxiCoin(payerID uint, callerRoles []string) (*SrpBatchFuxiPayoutSummary, MailAttemptSummary, error) {
 	hasLimit := srpCallerHasAmountLimit(callerRoles)
 	amountLimit := s.srpAmountLimit()
@@ -1060,11 +1090,15 @@ func (s *SrpService) BatchPayoutAsFuxiCoin(payerID uint, callerRoles []string) (
 			if hasLimit && amountLimit > 0 && app.FinalAmount > amountLimit {
 				return fmt.Errorf("申请 #%d 金额 %.0f ISK 超过 SRP 职权单笔上限 %.0f ISK", app.ID, app.FinalAmount, amountLimit)
 			}
-			fuxiCoinAmount, _, _, buildErr := s.buildSrpWalletPayoutData(app)
+			iskPerCredit, err := resolveSrpPayoutLockedCreditRate(app)
+			if err != nil {
+				return err
+			}
+			fuxiCoinAmount, reason, refID, buildErr := s.buildSrpWalletPayoutData(app, iskPerCredit)
 			if buildErr != nil {
 				return buildErr
 			}
-			if err := s.payoutApplicationWithFuxiCoinTx(tx, payerID, app); err != nil {
+			if err := s.payoutApplicationWithFuxiCoinTx(tx, payerID, app, fuxiCoinAmount, reason, refID); err != nil {
 				return err
 			}
 

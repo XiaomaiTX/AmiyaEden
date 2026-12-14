@@ -3,6 +3,7 @@ package router
 import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
+	"amiya-eden/internal/service"
 	"amiya-eden/pkg/jwt"
 	"bytes"
 	"encoding/json"
@@ -48,6 +49,16 @@ func TestSkillReadinessRegisteredRoutesAndPermissions(t *testing.T) {
 	}
 	seniorToken, err := jwt.GenerateToken(5, 1005, model.RoleSeniorFC, 1)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.NewCorporationPolicyService().UpdatePolicies(service.CorporationPolicyConfig{
+		Version:     1,
+		DefaultMode: "deny",
+		Policies: []service.CorporationPolicy{{
+			CorporationID: 10,
+			Capabilities:  []string{model.CorpCapabilityMenuDashboard},
+		}},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	for _, route := range routes {
