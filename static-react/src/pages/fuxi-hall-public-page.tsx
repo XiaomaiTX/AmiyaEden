@@ -74,7 +74,7 @@ export function FuxiHallPublicPage() {
   return (
     <section className="fx-gallery">
       <FuxiHallBanner
-        title={data?.page.title || t('fuxiHall.fame.title')}
+        title={data?.page.title || t('fuxiHall.manage.previewFallbackTitle')}
         subtitle={data?.page.subtitle}
       >
         {data && data.page.floors.length > 1 && (

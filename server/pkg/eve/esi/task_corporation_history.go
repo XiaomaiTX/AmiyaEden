@@ -51,8 +51,13 @@ func (t *CorporationHistoryTask) Execute(ctx *TaskContext) error {
 	}
 
 	historyRows := normalizeCorporationHistoryRows(ctx.CharacterID, historyResp)
-	tenureDays := computeFuxiLegionTenureDays(historyRows, time.Now().UTC())
-	tenureCopy := tenureDays
+
+	scopeCorporationIDs, tenureScopeVersion := effectiveTenureScope()
+	var scopedTenureDays *int
+	if len(scopeCorporationIDs) > 0 {
+		days := computeScopedTenureDays(historyRows, scopeCorporationIDs, time.Now().UTC())
+		scopedTenureDays = &days
+	}
 
 	err := global.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("character_id = ?", ctx.CharacterID).
@@ -66,10 +71,16 @@ func (t *CorporationHistoryTask) Execute(ctx *TaskContext) error {
 			}
 		}
 
-		if err := tx.Model(&model.EveCharacter{}).
-			Where("character_id = ?", ctx.CharacterID).
-			Updates(map[string]interface{}{"fuxi_legion_tenure_days": &tenureCopy}).Error; err != nil {
-			return fmt.Errorf("update tenure days: %w", err)
+		if scopedTenureDays != nil {
+			updates := map[string]interface{}{
+				"tenure_days":          scopedTenureDays,
+				"tenure_scope_version": tenureScopeVersion,
+			}
+			if err := tx.Model(&model.EveCharacter{}).
+				Where("character_id = ?", ctx.CharacterID).
+				Updates(updates).Error; err != nil {
+				return fmt.Errorf("update scoped tenure days: %w", err)
+			}
 		}
 
 		return nil
@@ -79,14 +90,33 @@ func (t *CorporationHistoryTask) Execute(ctx *TaskContext) error {
 	}
 
 	if global.Logger != nil {
-		global.Logger.Debug("[ESI] 人物军团任职历史刷新完成",
-			zap.Int64("character_id", ctx.CharacterID),
-			zap.Int("count", len(historyRows)),
-			zap.Int("fuxi_legion_tenure_days", tenureDays),
-		)
+		logger := global.Logger.With(zap.Int64("character_id", ctx.CharacterID))
+		if scopedTenureDays != nil {
+			logger.Debug("[ESI] 人物军团任职历史刷新完成",
+				zap.Int("count", len(historyRows)),
+				zap.Int("tenure_days", *scopedTenureDays),
+				zap.String("tenure_scope_version", tenureScopeVersion),
+			)
+		} else {
+			logger.Debug("[ESI] 人物军团任职历史刷新完成",
+				zap.Int("count", len(historyRows)),
+				zap.Bool("tenure_scope_configured", false),
+			)
+		}
 	}
 
 	return nil
+}
+
+func effectiveTenureScope() (corporationIDs []int64, scopeVersion string) {
+	if global.Config == nil {
+		return nil, ""
+	}
+	ids, version, ok := global.Config.Organization.EffectiveTenureScope()
+	if !ok {
+		return nil, ""
+	}
+	return ids, version
 }
 
 func normalizeCorporationHistoryRows(characterID int64, historyResp []corporationHistoryResponse) []model.CharacterCorporationHistory {
@@ -118,10 +148,18 @@ func normalizeCorporationHistoryRows(characterID int64, historyResp []corporatio
 	return rows
 }
 
-func computeFuxiLegionTenureDays(historyRows []model.CharacterCorporationHistory, now time.Time) int {
+func computeScopedTenureDays(historyRows []model.CharacterCorporationHistory, scopeCorporationIDs []int64, now time.Time) int {
+	if len(scopeCorporationIDs) == 0 {
+		return 0
+	}
+	inScope := make(map[int64]struct{}, len(scopeCorporationIDs))
+	for _, id := range scopeCorporationIDs {
+		inScope[id] = struct{}{}
+	}
+
 	totalDays := 0
 	for index, row := range historyRows {
-		if row.CorporationID != model.SystemCorporationID {
+		if _, ok := inScope[row.CorporationID]; !ok {
 			continue
 		}
 

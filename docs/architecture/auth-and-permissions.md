@@ -2,7 +2,7 @@
 status: active
 doc_type: architecture
 owner: engineering
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-13
 source_of_truth:
   - server/internal/router/router.go
   - server/internal/middleware/auth.go
@@ -31,9 +31,9 @@ source_of_truth:
 - 回调入口：`GET /api/v1/sso/eve/callback`
 - 前端页面：`/auth/login`、`/auth/callback`
 
-首次授权不创建账号或签发应用 JWT。前端回调页通过仅限注册的 15 分钟票据调用 `GET/POST /api/v1/sso/eve/registration`，填写昵称和至少一种联系方式后才原子创建账号、人物授权和职权。此票据不属于 `JWT` / `Login` 权限上下文。账号生命周期约束及部署清理见 [认证与人物绑定](../features/current/auth-and-characters.md#注册状态与部署迁移)。
+首次授权不创建账号或签发应用 JWT。前端回调页通过仅限注册的 15 分钟票据调用 `GET/POST /api/v1/sso/eve/registration`，填写昵称和至少一种联系方式后才原子创建账号、人物授权和职权。此票据不属于 `JWT` / `Login` 权限上下文。账号生命周期约束见 [认证与人物绑定](../features/current/auth-and-characters.md#注册状态)。
 
-JWT 中间件在加载角色缓存前经用户服务查询有效用户；不存在、已软删除或禁用账号返回 401。查询失败等临时错误返回业务错误码 500，不按账号失效处理，避免前端误登出。数据库同时约束账号至少保留一种非空白联系方式，管理员修改不例外。
+JWT 中间件在加载角色缓存前经用户服务查询有效用户；不存在、已软删除或禁用账号返回 401。查询失败等临时错误返回业务错误码 500，不按账号失效处理，避免前端误登出。服务层在写入前约束账号至少保留一种非空白联系方式，管理员修改不例外。
 
 登录成功后，前端通过 `GET /api/v1/me` 获取：
 
@@ -191,11 +191,11 @@ React 与 Vue 的人物门禁统一以 `/characters` 为自动锁定落点。资
 
 入团申请的成员判定读取账号当前全部未删除的绑定人物，任一人物在伏羲（`98185110`）或 FMA（`98824507`）即可使用小号入口；无命中者使用新人入口。该判定独立于全站 `allowed_corporations` 与账号职权，入口资格和后端新建、修改、驳回重提使用同一规则。自助 `/api/v1/admissions/*` 挂在 JWT 基础组，允许 guest；本人历史不依赖当前军团成员资格。
 
-`recruiter` 自动由目标军团的 `Personnel_Manager` 或 `Director` 游戏职权派生，按 user 全部绑定人物汇总。军团职权快照必须记录 `corporation_id`，并与人物当前军团一致；来源为 0 或过期军团时不给审核范围。当前目标固定为伏羲 98185110 与 FMA 98824507，审核权限独立于成员 allowlist。
+`recruiter` 自动由目标军团的 `Personnel_Manager` 或 `Director` 游戏职权派生，按 user 全部绑定人物汇总。军团职权快照必须记录 `corporation_id`，并与人物当前军团一致；来源为 0 或过期军团时不给审核范围。审核范围来自安装配置的 `organization.admission_targets` 与历史申请目标中实际出现过的军团，不内置任何固定目标 ID；审核权限独立于成员 allowlist。
 
 成功同步角色或军团归属、绑定变化、allowlist 更新及周期自动职权同步会重新计算 recruiter（allowlist 保存后在后台任务中全量重算，不阻塞保存请求；解绑后的重算失败只记录警告，解绑本身已提交）；最后一个合格人物失权／解绑后撤销，仅此派生职权采用添加与撤销语义。同步更新职权缓存、主人物职权及身份钩子，不改变其他手工职权的既有行为。沿用现有 24 小时 ESI 周期，页面和审核动作不实时请求 ESI；游戏撤权最多可能延迟到下一轮成功同步，失败不伪造成功快照。
 
-派生 recruiter 只授权申请审核，不构成成员资格：后端 `HasNonGuestRole` 与 Vue／React 路由判定均忽略它，因此不在 allowlist 内的 FMA 招新官无法进入 Login 页面；同时持有 recruiter 的 guest 命中 allowlist 时仍按基线规则补为 `user`。
+派生 recruiter 只授权申请审核，不构成成员资格：后端 `HasNonGuestRole` 与 Vue／React 路由判定均忽略它，因此不在 allowlist 内的招新官无法进入 Login 页面；同时持有 recruiter 的 guest 命中 allowlist 时仍按基线规则补为 `user`。
 
 管理端 `/api/v1/system/admissions/*` 从 JWT 基础组单独挂载 `RequireRole(recruiter, admin)`，不经 Login 组，也不继承 system admin 父组。服务重新读取数据库职权及游戏快照，将军团 scope 用于列表、计数、详情、证据和动作。admin／super_admin 绕过军团限制；只有 recruiter 标签或旧 JWT 不足以授权。任何人（含 admin）都不能审核或处理本人申请，因为结案会向处理人发放工资。授权回归用例见 `admission_context_test.go`、`recruiter_role_test.go`、`admission_boundaries_test.go` 与 `admission_routes_test.go`。
 

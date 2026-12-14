@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 
+	"amiya-eden/global"
 	"amiya-eden/internal/apicontract"
 	"amiya-eden/internal/middleware"
 	"amiya-eden/internal/model"
@@ -13,12 +14,14 @@ import (
 	"amiya-eden/pkg/response"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 var (
-	errInvalidSystemUserID    = errors.New("无效的用户ID")
-	errInvalidSystemUserInput = errors.New("请求参数错误")
-	errSystemUserNotFound     = errors.New("用户不存在")
+	errInvalidSystemUserID        = errors.New("无效的用户ID")
+	errInvalidSystemUserInput     = errors.New("请求参数错误")
+	errSystemUserNotFound         = errors.New("用户不存在")
+	errSystemUserScopeUnavailable = errors.New("用户列表暂时不可用")
 )
 
 func validateSystemUserID(id uint) error {
@@ -36,6 +39,12 @@ func systemUserErrorCode(err error) int {
 		return response.CodeNotFound
 	default:
 		return response.CodeBizError
+	}
+}
+
+func logSystemUserScopeFailure(err error) {
+	if global.Logger != nil {
+		global.Logger.Warn("[User] 允许军团范围严格读取失败，已按零授权范围处理", zap.Error(err))
 	}
 }
 
@@ -65,7 +74,20 @@ func (h *UserHandler) listSystemUsers(roles []string, params apicontract.ListSys
 
 	// admin 只能看到 allow_corporations 下有人物的用户，super_admin 看全部
 	if !model.IsSuperAdmin(roles) {
-		filter.AllowCorporations = utils.GetAllowCorporations()
+		provider, err := global.OrganizationIdentity()
+		if err != nil {
+			logSystemUserScopeFailure(err)
+			return apicontract.SystemUserPage{}, errSystemUserScopeUnavailable
+		}
+		allowCorporations, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+		if err != nil {
+			logSystemUserScopeFailure(err)
+			return apicontract.SystemUserPage{}, errSystemUserScopeUnavailable
+		}
+		if allowCorporations == nil {
+			allowCorporations = []int64{}
+		}
+		filter.AllowCorporations = allowCorporations
 	}
 
 	users, total, err := h.svc.ListUsers(page, pageSize, filter)

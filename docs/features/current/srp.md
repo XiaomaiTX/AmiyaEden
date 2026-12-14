@@ -2,7 +2,7 @@
 status: active
 doc_type: feature
 owner: engineering
-last_reviewed: 2026-07-22
+last_reviewed: 2026-12-09
 source_of_truth:
   - server/internal/router/router.go
   - server/internal/service/srp.go
@@ -30,7 +30,7 @@ source_of_truth:
 - 单条发放补损，`admin` 也可操作
 - 人工最终发放按成功操作给操作人计薪，单笔发放一次、整批发放一次均只计一份工资，与申请数量无关。金额由[工资管理](operation-salaries.md)设置；初审和系统自动发放不计薪。工资与发放结果同事务提交，工资入账失败时整体回滚。
 - 管理端批量发放补损汇总、按用户批量发放补损，`admin` 也可操作
-- 管理端待处理 tab 支持切换「伏羲币补损 / 手动打钱」两种发放模式，默认使用伏羲币补损
+- 管理端待处理 tab 支持切换「伏羲币补损 / 手动打钱」两种发放模式，默认使用手动打钱；伏羲币补损按批准时锁定的安装汇率结算，锁定汇率需要安装显式配置 `currency.isk_per_credit`
 - SRP 发放成功后会以 best-effort 方式尝试发送 EVE 游戏内邮件通知
 - 若发放本身成功但邮件发送失败，管理界面会继续显示发放成功，并额外弹出一条包含后端错误内容的警告提示
 
@@ -106,7 +106,7 @@ SRP 推荐金额同时由手动SRP机制和自动SRP机制使用，用于计算S
   - 人物必须是该舰队的成员
 7. **金额设定**：在提交申请时，系统自动根据上方推荐金额计算方法计算推荐金额和初始最终金额
 8. **创建申请**：初始状态 `review_status = submitted`，`payout_status = notpaid`
-   - 重提重开时会清空审批信息（`review_note`/`reviewed_by`/`reviewed_at`），并按当前规则重算 `recommended_amount` 与 `final_amount`
+   - 重提重开时会清空审批信息（`review_note`/`reviewed_by`/`reviewed_at`）与批准时锁定的汇率快照，并按当前规则重算 `recommended_amount` 与 `final_amount`
 
 ### 申请页前端交互
 
@@ -122,6 +122,7 @@ SRP 推荐金额同时由手动SRP机制和自动SRP机制使用，用于计算S
 - 支持 `approve`（批准）和 `reject`（拒绝）两种操作
 - 拒绝时必须填写 `review_note`
 - 批准时可以修改 `final_amount`
+- 批准（人工审批、手动触发的舰队自动审批、系统自动审批）时把当时的安装汇率 `currency.isk_per_credit` 锁定到申请的内部列 `locked_isk_per_credit`（不对外暴露）；未配置汇率时批准照常通过，锁定位为 `NULL`。对未发放的申请重新审批会用当前配置重新锁定
 - **已发放的申请不能重新审批**
 - 已批准或已拒绝的申请可以重新审批（编辑/重新拒绝），只要未发放
 
@@ -136,7 +137,8 @@ SRP 推荐金额同时由手动SRP机制和自动SRP机制使用，用于计算S
 - 发放时可以最终覆盖 `final_amount`
 - 记录 `paid_by`、`paid_at`
 - 当模式为 `manual_transfer`（手动打钱）时，仅将申请标记为已发放，保留当前人工线下打款流程
-- 当模式为 `fuxi_coin`（伏羲币补损）时，将 `final_amount` 按 `1,000,000 ISK : 1 伏羲币` 换算，四舍五入保留 `2` 位小数，写入伏羲币 `ref_type = srp_payout` 流水，并将申请结案
+- 当模式为 `fuxi_coin`（伏羲币补损）时，将 `final_amount` 按该申请批准时锁定的汇率 `locked_isk_per_credit` 换算，四舍五入保留 `2` 位小数，写入伏羲币 `ref_type = srp_payout` 流水，并将申请结案；同一笔两位精度金额同时用于钱包记账与回执汇总，不改动申请的 ISK 原金额。发放时不读取当前安装汇率；发放时的 `final_amount` 覆盖仍按已锁定汇率换算，锁定值保留用于审计
+- 伏羲币补损没有隐式默认汇率：批准时未配置 `currency.isk_per_credit`（锁定位为 `NULL`）或升级前的历史旧单，积分出账被拒绝并提示重新审批（对未发放申请重新审批会以当前配置显式重新锁定）或改用手动打钱；系统不会自动为旧单补锁汇率。手动打钱不受影响；配置非法值（非正整数，或超过 `2^53` 导致两位精度不可精确表示）时启动即失败。历史流水不重估。从固定 100 万换算升级的旧部署需在配置中显式设置 `currency.isk_per_credit: 1000000`，并对旧未发放单逐单重新审批以获得锁定汇率
 - 伏羲币流水 `reason` 包含 SRP 申请 ID、舰船名，以及存在时的舰队标题
 
 **按用户批量发放**（`SrpService.BatchPayoutByUser`）：
@@ -148,6 +150,7 @@ SRP 推荐金额同时由手动SRP机制和自动SRP机制使用，用于计算S
 **伏羲币批量发放**（`SrpService.BatchPayoutAsFuxiCoin`）：
 
 - 处理全部“已批准且未发放”的申请，不再按用户逐个确认
+- 每条申请按各自批准时锁定的汇率换算，允许一单一个汇率的混批；批内出现未锁定汇率的申请时整批拒绝，不发生任何工资、钱包、状态或邮件变化
 - 对每条申请分别换算伏羲币金额、写伏羲币流水、再标记 SRP 为已发放
 - 整体使用数据库事务，任一申请发放失败则整批回滚
 
@@ -168,7 +171,8 @@ SRP 推荐金额同时由手动SRP机制和自动SRP机制使用，用于计算S
 - 审批列表支持后端分页排序，当前白名单字段：`created_at`、`recommended_amount`、`final_amount`、`killmail_time`、`character_name`、`corporation_id`、`ship_type_id`、`solar_system_id`
 - 列表结果附带舰队标题、FC 名称、用户昵称与补损官等关联信息
 - 批量发放汇总按用户聚合，展示主人物名、昵称、总金额、申请数量
-- 待处理 tab 的发放方式单选默认选中「伏羲币补损」；切到「手动打钱」后，顶部“批量发放”和行内“发放”恢复旧的人工打款面板流程
+- 待处理 tab 的发放方式单选默认选中「手动打钱」；选择「伏羲币补损」时走申请批准时锁定汇率换算的积分出账，锁定位为 `NULL` 时由后端拒绝
+- 发放确认框不再按前端固定换算预估积分数额，实际入账数以服务端回执为准
 
 ### KM 查询
 

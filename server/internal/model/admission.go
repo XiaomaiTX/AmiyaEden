@@ -18,23 +18,25 @@ const (
 // of how many bound characters it contains. Evidence bytes live separately.
 type AdmissionApplication struct {
 	BaseModel
-	UserID              uint                 `gorm:"not null;index;uniqueIndex:idx_admission_pending_new_user,where:kind = 'new_member' AND status = 'pending' AND deleted_at IS NULL" json:"user_id"`
-	Kind                string               `gorm:"size:20;not null" json:"kind"`
-	TargetCorporationID int64                `gorm:"not null;index:idx_admission_target_status,priority:1" json:"target_corporation_id"`
-	Status              string               `gorm:"size:20;not null;index:idx_admission_target_status,priority:2" json:"status"`
-	Version             uint                 `gorm:"not null;default:1" json:"version"`
-	ApplicantName       string               `gorm:"size:128;not null" json:"applicant_name"`
-	PrimaryCharacterID  int64                `json:"primary_character_id"`
-	QQ                  string               `gorm:"size:20" json:"qq"`
-	DiscordID           string               `gorm:"size:20" json:"discord_id"`
-	Note                string               `gorm:"type:text;not null;default:''" json:"note"`
-	SubmittedAt         time.Time            `gorm:"not null;index" json:"submitted_at"`
-	HandledBy           *uint                `json:"handled_by"`
-	HandlerName         string               `gorm:"size:128" json:"handler_name"`
-	ClosedAt            *time.Time           `json:"closed_at"`
-	RejectionReason     string               `gorm:"type:text" json:"rejection_reason"`
-	EvidenceExpiresAt   *time.Time           `gorm:"index" json:"evidence_expires_at"`
-	Characters          []AdmissionCharacter `gorm:"foreignKey:ApplicationID" json:"characters"`
+	UserID              uint       `gorm:"not null;index;uniqueIndex:idx_admission_pending_new_user,where:kind = 'new_member' AND status = 'pending' AND deleted_at IS NULL" json:"user_id"`
+	Kind                string     `gorm:"size:20;not null" json:"kind"`
+	TargetCorporationID int64      `gorm:"not null;index:idx_admission_target_status,priority:1" json:"target_corporation_id"`
+	Status              string     `gorm:"size:20;not null;index:idx_admission_target_status,priority:2" json:"status"`
+	Version             uint       `gorm:"not null;default:1" json:"version"`
+	ApplicantName       string     `gorm:"size:128;not null" json:"applicant_name"`
+	PrimaryCharacterID  int64      `json:"primary_character_id"`
+	QQ                  string     `gorm:"size:20" json:"qq"`
+	DiscordID           string     `gorm:"size:20" json:"discord_id"`
+	Note                string     `gorm:"type:text;not null;default:''" json:"note"`
+	SubmittedAt         time.Time  `gorm:"not null;index" json:"submitted_at"`
+	HandledBy           *uint      `json:"handled_by"`
+	HandlerName         string     `gorm:"size:128" json:"handler_name"`
+	ClosedAt            *time.Time `json:"closed_at"`
+	RejectionReason     string     `gorm:"type:text" json:"rejection_reason"`
+	EvidenceExpiresAt   *time.Time `gorm:"index" json:"evidence_expires_at"`
+	// RequiredEvidenceJSON records the selected target's evidence requirements.
+	RequiredEvidenceJSON *string              `gorm:"column:required_evidence;type:text;not null;default:'[]'" json:"-"`
+	Characters           []AdmissionCharacter `gorm:"foreignKey:ApplicationID" json:"characters"`
 }
 
 func (AdmissionApplication) TableName() string { return "admission_application" }

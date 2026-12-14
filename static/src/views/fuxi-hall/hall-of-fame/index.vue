@@ -1,6 +1,9 @@
 <template>
   <div class="fx-gallery" v-loading="loading">
-    <FuxiHallBanner :title="page?.title || t('fuxiHall.fame.title')" :subtitle="page?.subtitle">
+    <FuxiHallBanner
+      :title="page?.title || t('fuxiHall.manage.previewFallbackTitle')"
+      :subtitle="page?.subtitle"
+    >
       <nav
         v-if="page && page.floors.length > 1"
         class="fx-index"

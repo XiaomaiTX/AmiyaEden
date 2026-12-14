@@ -60,7 +60,6 @@ export type AppPageType =
   | 'system-pap-exchange'
   | 'system-pap'
   | 'system-auto-role'
-  | 'system-user-center'
   | 'system-webhook'
   | 'system-qq-official'
   | 'system-basic-config'
@@ -693,23 +692,6 @@ const unorderedAppRouteSpecs: AppRouteSpec[] = [
     meta: { roles: ['super_admin'] },
   },
   {
-    path: 'system/user-center',
-    titleKey: 'nav.system.userCenter',
-    pageType: 'system-user-center',
-    batch: 'D',
-    menuHidden: true,
-    meta: {
-      roles: ['super_admin', 'admin'],
-      corpCapabilitiesAny: [
-        'system.manage',
-        'system.task.read',
-        'system.wallet.read',
-        'system.audit.read',
-        'system.basic_config.read',
-      ],
-    },
-  },
-  {
     path: 'system/webhook',
     titleKey: 'nav.system.webhook',
     pageType: 'system-webhook',
@@ -812,7 +794,6 @@ const appRouteOrder = [
   'system/pap-exchange',
   'system/pap',
   'system/auto-role',
-  'system/user-center',
   'system/webhook',
   'system/qq-official',
   'system/newbro-settings',

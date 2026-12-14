@@ -1,7 +1,7 @@
 import App from './App.vue'
-import { createApp } from 'vue'
+import { createApp, watchEffect } from 'vue'
 import { initStore } from './store'                 // Store
-import { initRouter } from './router'               // Router
+import { initRouter, router } from './router'               // Router
 import language, { defaultLanguage, loadLocaleMessages } from './locales' // 国际化
 import '@styles/core/tailwind.css'                  // tailwind
 import '@styles/index.scss'                         // 样式
@@ -10,6 +10,7 @@ import './utils/ui/iconify-loader'                  // 本地离线图标集
 import { setupGlobDirectives } from './directives'
 import { setupErrorHandle } from './utils/sys/error-handle'
 import { useSysConfigStore } from './store/modules/sys-config'
+import { formatMenuTitle } from './utils/router'
 
 async function bootstrap() {
   try {
@@ -25,7 +26,13 @@ async function bootstrap() {
   setupErrorHandle(app)
 
   const sysConfigStore = useSysConfigStore()
-  sysConfigStore.ensureLoaded()
+  watchEffect(() => {
+    const { title } = router.currentRoute.value.meta
+    document.title = title
+      ? `${formatMenuTitle(String(title))} - ${sysConfigStore.siteTitle}`
+      : sysConfigStore.siteTitle
+  })
+  void sysConfigStore.ensureLoaded()
 
   app.use(language)
   app.mount('#app')

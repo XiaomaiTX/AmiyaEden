@@ -242,7 +242,9 @@ describe('system migration pages', () => {
 
     confirm.mockReturnValue(true)
     await user.click(byName)
-    expect(runByName).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ task_name: 'refresh-pilot' }))
+    expect(runByName).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({ task_name: 'refresh-pilot' })
+    )
     expect(byName).toBeDisabled()
     expect(all).toBeDisabled()
     expect(rowRun).toBeEnabled()
@@ -282,7 +284,7 @@ describe('system migration pages', () => {
 
     render(<RouterProvider router={router} />)
 
-    await screen.findAllByText('钱包管理')
+    await screen.findAllByText('余额管理')
     await waitFor(() => {
       expect(screen.getAllByText('Amiya').length).toBeGreaterThan(0)
       expect(screen.getByText('123,456')).toBeInTheDocument()

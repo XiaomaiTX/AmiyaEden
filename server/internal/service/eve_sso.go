@@ -310,7 +310,27 @@ func (s *EveSSOService) resolveInitialSSOState(ctx context.Context, characterID 
 			zap.Error(err))
 		return model.RoleGuest, nil
 	}
-	return resolveInitialSSORole(affiliation.CorporationID, utils.GetAllowCorporations()), affiliation
+	provider, identityErr := global.OrganizationIdentity()
+	if identityErr != nil {
+		global.Logger.Warn("首次登录组织身份未注入，按 guest 处理，不回退任何内置军团身份",
+			zap.Int64("character_id", characterID),
+			zap.Error(identityErr))
+		return model.RoleGuest, affiliation
+	}
+	allowCorporations, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		configInvalid := errors.Is(err, utils.ErrAllowCorporationsConfigInvalid)
+		fields := []zap.Field{
+			zap.Int64("character_id", characterID),
+			zap.Bool("config_invalid", configInvalid),
+		}
+		if !configInvalid {
+			fields = append(fields, zap.Error(err))
+		}
+		global.Logger.Warn("首次登录严格读取允许军团范围失败，回退为 guest", fields...)
+		return model.RoleGuest, affiliation
+	}
+	return resolveInitialSSORole(affiliation.CorporationID, allowCorporations), affiliation
 }
 
 // SyncConfigSuperAdmins 根据配置文件同步用户的 super_admin 职权

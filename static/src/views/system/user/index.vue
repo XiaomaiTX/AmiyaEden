@@ -84,12 +84,14 @@
   } from '@/api/generated/client'
   import { fetchGetUserInfo } from '@/api/auth'
   import { buildEveCharacterPortraitUrl } from '@/utils/eve-image'
+  import { buildSeatProfileUrl } from '@/utils/public-links'
   import {
     getCharacterESIRestrictionConfig,
     updateCharacterESIRestrictionConfig
   } from '@/api/generated/client'
   import { unwrapContract } from '@/api/response'
   import { useUserStore } from '@/store/modules/user'
+  import { useSysConfigStore } from '@/store/modules/sys-config'
   import UserSearch from './modules/user-search.vue'
   import UserManageDialog from './modules/user-manage-dialog.vue'
   import { ElTag, ElMessage, ElMessageBox, ElAvatar, ElEmpty } from 'element-plus'
@@ -101,6 +103,7 @@
   type UserListItem = SystemUserListItem
 
   const userStore = useUserStore()
+  const sysConfigStore = useSysConfigStore()
 
   // 是否超级管理员（仅超管可使用模拟登录）
   const isSuperAdmin = computed(() => userStore.info?.roles?.includes('super_admin'))
@@ -207,7 +210,7 @@
       ? { type: 'danger', text: t('userAdmin.characters.tokenExpired') }
       : { type: 'success', text: t('userAdmin.characters.tokenValid') }
   const getSeatUrl = (characterId: number) =>
-    `https://seat.winterco.space/character/view/sheet/${characterId}`
+    buildSeatProfileUrl(sysConfigStore.publicLinks.seat_profile_base, characterId)
 
   const renderUserCharacters = (row: UserListItem) => {
     const characters = getUserCharacters(row)
@@ -247,6 +250,7 @@
       ]),
       ...characters.map((character) => {
         const tokenHealth = getTokenHealthConfig(character.token_invalid)
+        const seatUrl = getSeatUrl(character.character_id)
 
         return h('div', { key: character.character_id, class: 'user-characters-panel__row' }, [
           h('div', { class: 'user-characters-panel__avatar-cell' }, [
@@ -273,17 +277,19 @@
             )
           ]),
           h('div', { class: 'user-characters-panel__cell user-characters-panel__cell--seat' }, [
-            h(
-              'a',
-              {
-                class: 'user-character-link',
-                href: getSeatUrl(character.character_id),
-                target: '_blank',
-                rel: 'noreferrer noopener',
-                title: getSeatUrl(character.character_id)
-              },
-              getSeatUrl(character.character_id)
-            )
+            seatUrl
+              ? h(
+                  'a',
+                  {
+                    class: 'user-character-link',
+                    href: seatUrl,
+                    target: '_blank',
+                    rel: 'noreferrer noopener',
+                    title: seatUrl
+                  },
+                  seatUrl
+                )
+              : h('span', { class: 'user-character-seat-unavailable' }, t('common.notProvided'))
           ]),
           h('div', { class: 'user-characters-panel__cell user-characters-panel__cell--sp' }, [
             h('span', { class: 'user-character-sp' }, formatSkillPoints(character.total_sp))

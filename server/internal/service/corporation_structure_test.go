@@ -4,7 +4,6 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 	"amiya-eden/pkg/eve/esi"
 	"context"
 	"encoding/json"
@@ -14,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func TestDeduplicateManagedCorporationIDs(t *testing.T) {
@@ -105,10 +106,8 @@ func TestCorporationStructureListUsesSnapshotFieldsAndPlaceholders(t *testing.T)
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -226,10 +225,8 @@ func TestCorporationStructureListFiltersAndSorts(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -397,10 +394,8 @@ func TestCorporationStructureFilterOptions(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -457,10 +452,8 @@ func TestCorporationStructureSettingsThresholds(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -514,10 +507,8 @@ func TestCorporationStructureSettingsRejectsNegativeThresholds(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -538,10 +529,8 @@ func TestCorporationStructureUpdateAuthorizationsDisableCleansToValidAuthorizedC
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -646,10 +635,8 @@ func TestCorporationStructureGetAssignmentsIncludesStructureMetaAndFallbacks(t *
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -729,10 +716,8 @@ func TestCorporationStructureUpdateAssignmentsUsesUserID(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -813,10 +798,8 @@ func TestCorporationStructureUpdateAuthorizationsThresholdOnlyConvergesSnapshots
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -877,10 +860,8 @@ func TestCorporationStructureUpdateAuthorizationsSwitchDirectorDoesNotDeleteSnap
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -923,10 +904,8 @@ func TestCorporationStructureUpdateAuthorizationsNoValidDirectorClearsAllSnapsho
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -975,10 +954,8 @@ func TestCorporationStructureCountAttentionStructures(t *testing.T) {
 	db := newCorporationStructureServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	seedCorporationStructureManageScope(t, db, 9001)
@@ -1073,7 +1050,11 @@ func newCorporationStructureServiceForTest() *CorporationStructureService {
 }
 
 func newCorporationStructureServiceTestDB(t *testing.T) *gorm.DB {
-	db := newServiceTestDB(t, "corp_structure_service_test",
+	return newCorporationStructureServiceTestDBWithLogger(t, nil)
+}
+
+func newCorporationStructureServiceTestDBWithLogger(t *testing.T, l logger.Interface) *gorm.DB {
+	models := []interface{}{
 		&model.User{},
 		&model.UserRole{},
 		&model.SystemConfig{},
@@ -1083,12 +1064,26 @@ func newCorporationStructureServiceTestDB(t *testing.T) *gorm.DB {
 		&model.CorpStructureAssignment{},
 		&model.MapSolarSystem{},
 		&model.MapRegion{},
-	)
+	}
+	if l == nil {
+		return newServiceTestDB(t, "corp_structure_service_test", models...)
+	}
+	dsn := fmt.Sprintf("file:corp_structure_service_test_%s_%d?mode=memory&cache=shared",
+		strings.NewReplacer("/", "_", " ", "_", ":", "_").Replace(t.Name()), time.Now().UnixNano())
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: l})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	if err := db.AutoMigrate(models...); err != nil {
+		t.Fatalf("auto migrate: %v", err)
+	}
 	return db
 }
 
 func seedCorporationStructureManageScope(t *testing.T, db *gorm.DB, corpID int64) {
 	t.Helper()
+
+	initialStateInjectIdentity(t, corpID)
 
 	admin := &model.User{BaseModel: model.BaseModel{ID: 1}, Nickname: "admin", Role: model.RoleAdmin}
 	if err := db.Create(admin).Error; err != nil {

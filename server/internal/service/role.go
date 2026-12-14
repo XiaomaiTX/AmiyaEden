@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"gorm.io/gorm"
 	"time"
 
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 type RoleService struct {
@@ -273,7 +273,19 @@ func (s *RoleService) SyncUserPrimaryRole(userID uint) {
 
 // CheckCorpAccessAndAdjustRole 检查用户名下所有人物的军团归属是否在准入列表内
 func (s *RoleService) CheckCorpAccessAndAdjustRole(ctx context.Context, userID uint) error {
-	allowCorps := utils.GetAllowCorporations()
+	provider, identityErr := global.OrganizationIdentity()
+	if identityErr != nil {
+		return fmt.Errorf("check corp access for user %d: %w", userID, identityErr)
+	}
+
+	allowCorps, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		if errors.Is(err, utils.ErrAllowCorporationsConfigInvalid) {
+			return fmt.Errorf("check corp access for user %d: %w", userID, utils.ErrAllowCorporationsConfigInvalid)
+		}
+		return fmt.Errorf("check corp access for user %d: %w", userID, err)
+	}
+
 	allowSet := make(map[int64]struct{}, len(allowCorps))
 	for _, id := range allowCorps {
 		allowSet[id] = struct{}{}
@@ -346,150 +358,4 @@ func (s *RoleService) EnsureUserHasRole(ctx context.Context, userID uint, roleCo
 // EnsureUserHasDefaultRole 兼容旧接口，默认补 guest
 func (s *RoleService) EnsureUserHasDefaultRole(ctx context.Context, userID uint) {
 	s.EnsureUserHasRole(ctx, userID, model.RoleGuest)
-}
-
-// MigrateUserRoleTableToCode 将旧的 user_role(user_id, role_id) 迁移为 (user_id, role_code)
-// 在 bootstrap 阶段调用一次
-func (s *RoleService) MigrateUserRoleTableToCode() {
-	migrator := global.DB.Migrator()
-
-	// If old role_id column still exists, perform migration
-	if !migrator.HasColumn("user_role", "role_id") {
-		return
-	}
-
-	global.Logger.Info("[Migration] 开始迁移 user_role 表: role_id → role_code")
-
-	// Check if role_code column already exists (partial migration)
-	hasRoleCode := migrator.HasColumn("user_role", "role_code")
-
-	if !hasRoleCode {
-		// Add role_code column
-		if err := global.DB.Exec(`ALTER TABLE user_role ADD COLUMN role_code VARCHAR(50)`).Error; err != nil {
-			global.Logger.Error("[Migration] 添加 role_code 列失败", zap.Error(err))
-			return
-		}
-	}
-
-	// Populate role_code from role table (if role table still exists)
-	if migrator.HasTable("role") {
-		if err := global.DB.Exec(`
-			UPDATE user_role
-			SET role_code = (SELECT code FROM role WHERE role.id = user_role.role_id)
-			WHERE role_code IS NULL OR role_code = ''
-		`).Error; err != nil {
-			global.Logger.Error("[Migration] 填充 role_code 失败", zap.Error(err))
-			return
-		}
-	}
-
-	// Delete rows where role_code is still empty (orphaned references)
-	global.DB.Exec(`DELETE FROM user_role WHERE role_code IS NULL OR role_code = ''`)
-
-	// Drop old primary key and role_id column, set new primary key
-	// Use raw SQL for atomic DDL
-	ddlStatements := []string{
-		`ALTER TABLE user_role DROP CONSTRAINT IF EXISTS user_role_pkey`,
-		`ALTER TABLE user_role DROP COLUMN IF EXISTS role_id`,
-		`ALTER TABLE user_role ALTER COLUMN role_code SET NOT NULL`,
-		`ALTER TABLE user_role ADD PRIMARY KEY (user_id, role_code)`,
-	}
-	for _, stmt := range ddlStatements {
-		if err := global.DB.Exec(stmt).Error; err != nil {
-			global.Logger.Error("[Migration] DDL 执行失败", zap.String("sql", stmt), zap.Error(err))
-			return
-		}
-	}
-
-	global.Logger.Info("[Migration] user_role 表迁移完成")
-}
-
-// MigrateEsiMappingsToCode 将 esi_role_mapping / esi_title_mapping 的 role_id 迁移为 role_code
-func (s *RoleService) MigrateEsiMappingsToCode() {
-	migrator := global.DB.Migrator()
-
-	for _, table := range []string{"esi_role_mapping", "esi_title_mapping"} {
-		if !migrator.HasColumn(table, "role_id") {
-			continue
-		}
-
-		global.Logger.Info("[Migration] 迁移 ESI 映射表", zap.String("table", table))
-
-		hasRoleCode := migrator.HasColumn(table, "role_code")
-		if !hasRoleCode {
-			if err := global.DB.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN role_code VARCHAR(50)`, table)).Error; err != nil {
-				global.Logger.Error("[Migration] 添加 role_code 列失败", zap.String("table", table), zap.Error(err))
-				continue
-			}
-		}
-
-		// Populate from role table
-		if migrator.HasTable("role") {
-			if err := global.DB.Exec(fmt.Sprintf(`
-				UPDATE %s
-				SET role_code = (SELECT code FROM role WHERE role.id = %s.role_id)
-				WHERE role_code IS NULL OR role_code = ''
-			`, table, table)).Error; err != nil {
-				global.Logger.Error("[Migration] 填充 role_code 失败", zap.String("table", table), zap.Error(err))
-				continue
-			}
-		}
-
-		// Delete orphaned rows
-		global.DB.Exec(fmt.Sprintf(`DELETE FROM %s WHERE role_code IS NULL OR role_code = ''`, table))
-
-		// Drop role_id column and update constraints
-		ddl := []string{
-			fmt.Sprintf(`ALTER TABLE %s DROP COLUMN IF EXISTS role_id`, table),
-			fmt.Sprintf(`ALTER TABLE %s ALTER COLUMN role_code SET NOT NULL`, table),
-		}
-
-		// Recreate unique indexes without role_id
-		if table == "esi_role_mapping" {
-			ddl = append(ddl,
-				`DROP INDEX IF EXISTS idx_esi_role_mapping`,
-				`CREATE UNIQUE INDEX idx_esi_role_mapping ON esi_role_mapping (esi_role, role_code)`,
-			)
-		} else {
-			ddl = append(ddl,
-				`DROP INDEX IF EXISTS idx_esi_title_mapping`,
-				`CREATE UNIQUE INDEX idx_esi_title_mapping ON esi_title_mapping (corporation_id, title_id, role_code)`,
-			)
-		}
-
-		for _, stmt := range ddl {
-			if err := global.DB.Exec(stmt).Error; err != nil {
-				global.Logger.Error("[Migration] DDL 执行失败", zap.String("table", table), zap.String("sql", stmt), zap.Error(err))
-			}
-		}
-
-		global.Logger.Info("[Migration] ESI 映射表迁移完成", zap.String("table", table))
-	}
-}
-
-// MigrateExistingUsers 将旧 User.Role 字段迁移到 user_role 表
-func (s *RoleService) MigrateExistingUsers() {
-	var users []model.User
-	if err := global.DB.Find(&users).Error; err != nil {
-		global.Logger.Error("迁移用户职权失败：查询用户", zap.Error(err))
-		return
-	}
-	for _, u := range users {
-		existing, _ := s.repo.GetUserRoleCodes(u.ID)
-		roleName := u.Role
-		if roleName == "" {
-			roleName = model.RoleGuest
-		}
-		if model.ContainsRole(existing, roleName) {
-			continue
-		}
-		if !model.IsValidRoleCode(roleName) {
-			global.Logger.Warn("迁移职权未找到", zap.String("role", roleName), zap.Uint("userID", u.ID))
-			continue
-		}
-		if err := s.repo.AddUserRole(u.ID, roleName); err != nil {
-			global.Logger.Error("迁移用户职权失败", zap.Uint("userID", u.ID), zap.Error(err))
-		}
-	}
-	global.Logger.Info("现有用户职权迁移完成")
 }

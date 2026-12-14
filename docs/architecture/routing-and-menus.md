@@ -101,7 +101,7 @@ React 侧边栏按人物持久化手动展开的菜单组；当前路由所属�
 | 商城下单 | `shop.order.create` | 路由只要求 `shop.order.read_self` |
 | 工单回复 | `ticket.user.reply` | 路由只要求 `ticket.user.create` |
 | 手动运行任务 | `system.task.run` | 路由只要求 `system.task.read` |
-| 调整伏羲币余额 | `system.wallet.adjust` | 路由只要求 `system.wallet.read` |
+| 调整积分余额 | `system.wallet.adjust` | 路由只要求 `system.wallet.read` |
 | 审计日志导出 | `system.audit.export` | 路由只要求 `system.audit.read` |
 
 Vue 通过 `v-auth` 或权限 hook 消费 `meta.authList` 语义。React 由叶子 `RouteAccessGate` 把当前路由 `authList` 注入 `RoutePermissionProvider`，页面通过 `PermissionGate` / `usePermission` 消费；权限列表不进入 session，也不会跨路由持久化。`RoleGate` / `useRole` 对应 Vue `v-roles`。按钮 capability 仍通过 `useCorpCapability` 消费军团能力，两类权限不能混用。
@@ -113,9 +113,8 @@ Vue 通过 `v-auth` 或权限 hook 消费 `meta.authList` 语义。React 由叶�
 Vue 的 admission context 后台刷新保留当前账号已经取得的结果，合并并发请求；菜单权限未改变时保留菜单对象，不先隐藏再显示子项，申请表单也不因刷新而卸载。请求失败时关闭受限入口；退出或切换账号立即清空结果并忽略旧账号的迟到响应。管理与历史列表沿用 `ElCard`、`ElTabs`、`ArtTableHeader` 和 `ArtTable` 的现有页面样式。
 
 - `招新链接` 页面为 `admin` / `super_admin` 追加 `全部链接` 与 `链接设置` tab，但不新增独立系统管理路由
-- `伏羲名人堂` 为顶层直达 `/fuxi-hall`，保留登录及 `menu.fuxi_hall` 门禁；页内管理 tab 仅 `admin` / `super_admin` 可见，无独立管理路由。管理 API 继续由后端管理员权限保护。
+- 荣誉墙（大厅）为顶层直达 `/fuxi-hall`，内部路由名保留兼容命名；保留登录及 `menu.fuxi_hall` 门禁，侧栏与页内 tab 使用安装配置的大厅显示名称（缺省“军团大厅”）。页内管理 tab 仅 `admin` / `super_admin` 可见，无独立管理路由。管理 API 继续由后端管理员权限保护。
 - `导师奖励阶段` 不再是独立前端路由；管理员通过 `新人帮扶 / 导师管理` 页面的 `设置奖励阶段` tab 进入该管理能力，路由权限仍由 `newbro/mentor-manage` 的 `meta.roles` 控制
-- `伏羲中心 / Fuxi Center` 当前被前端路由标记为 `meta.isHide = true`，因此暂时不在导航和全局搜索中展示，但直达路由仍保留
 - 路由改动若涉及权限边界，必须同步更新 API / feature 文档
 - 路由架构说明只维护在 `docs/` 中
 

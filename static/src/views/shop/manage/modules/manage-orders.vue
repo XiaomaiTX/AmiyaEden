@@ -83,7 +83,7 @@
   } from '@/api/generated/client'
   import { ElButton, ElInput, ElMessage } from 'element-plus'
   import { useI18n } from 'vue-i18n'
-  import { formatFuxiCoinWhole, formatIskSmart, formatTime } from '@utils/common'
+  import { formatFuxiCoinWhole, formatTime } from '@utils/common'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import ArtCopyButton from '@/components/core/forms/art-copy-button/index.vue'
   import {
@@ -94,7 +94,6 @@
   import { unwrapContract } from '@/api/response'
   import { useTable } from '@/hooks/core/useTable'
   import { showMailAttemptMessage } from '@/utils/mailAttempt'
-  import { resolveOrderIskTotal } from './order-isk'
   import { operationSalaryMessage } from '@/utils/operation-salary'
 
   defineOptions({ name: 'ManageOrders' })
@@ -171,20 +170,6 @@
           label: t('shopAdmin.orders.table.product'),
           minWidth: 140,
           showOverflowTooltip: true
-        },
-        {
-          prop: 'isk_total',
-          label: t('shopAdmin.orders.table.iskTotal'),
-          minWidth: 140,
-          formatter: (row: Order) => {
-            const iskTotal = resolveOrderIskTotal(row)
-            if (iskTotal == null) return h('span', { class: 'text-gray-400' }, '-')
-
-            return h('div', { class: 'flex items-center gap-1 min-w-0' }, [
-              h('span', { class: 'truncate font-medium text-blue-600' }, formatIskSmart(iskTotal)),
-              h(ArtCopyButton, { text: iskTotal })
-            ])
-          }
         },
         {
           prop: 'quantity',

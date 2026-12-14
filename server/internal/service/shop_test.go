@@ -303,9 +303,21 @@ func useShopServiceTestDB(t *testing.T, db *gorm.DB) {
 	})
 }
 
+func seedShopDeliverySalaryConfig(t *testing.T, db *gorm.DB, value string) {
+	t.Helper()
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigSalaryShop,
+		Value: value,
+		Desc:  "admin award",
+	}).Error; err != nil {
+		t.Fatalf("create system config: %v", err)
+	}
+}
+
 func TestAdminDeliverOrderCreditsConfiguredAdminAward(t *testing.T) {
 	db := newShopServiceTestDB(t)
 	useShopServiceTestDB(t, db)
+	seedShopDeliverySalaryConfig(t, db, "10")
 
 	product := &model.ShopProduct{
 		Name:      "Navy Omen",
@@ -505,6 +517,7 @@ func TestAdminDeliverOrderWithCustomAdminAwardCreditsConfiguredAmount(t *testing
 func TestAdminDeliverOrderByShopOrderManagerEarnsSalary(t *testing.T) {
 	db := newShopServiceTestDB(t)
 	useShopServiceTestDB(t, db)
+	seedShopDeliverySalaryConfig(t, db, "10")
 
 	product := &model.ShopProduct{
 		Name:      "Navy Omen",

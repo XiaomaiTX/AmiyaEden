@@ -8,11 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
-	"time"
-
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"strconv"
+	"time"
 )
 
 const (
@@ -95,6 +94,31 @@ func (r *SysConfigRepository) GetIfExists(key string) (string, bool) {
 		return "", false
 	}
 	return cfg.Value, true
+}
+
+func getStrictFrom(db *gorm.DB, key string) (string, bool, error) {
+	var cfg model.SystemConfig
+	err := db.Where("key = ?", key).First(&cfg).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return cfg.Value, true, nil
+}
+
+func (r *SysConfigRepository) GetStrict(key string) (string, bool, error) {
+	return getStrictFrom(global.DB, key)
+}
+
+var ErrNilTx = errors.New("repository: nil transaction")
+
+func (r *SysConfigRepository) GetStrictTx(tx *gorm.DB, key string) (string, bool, error) {
+	if tx == nil {
+		return "", false, ErrNilTx
+	}
+	return getStrictFrom(tx, key)
 }
 
 // GetTx reads and, when necessary, persists a setting through an existing
@@ -276,4 +300,34 @@ func (r *SysConfigRepository) SetInt64Slice(key string, value []int64, desc stri
 		return err
 	}
 	return r.Set(key, string(data), desc)
+}
+
+const corpPolicyMaterializedV1Allow = `{"version":1,"default_mode":"allow","policies":[]}`
+
+const corpPolicyMaterializedDesc = "军团能力策略配置"
+
+func buildCorporationPolicyMaterializationQuery(tx *gorm.DB, now time.Time) *gorm.DB {
+	return tx.Exec(
+		`INSERT INTO system_config ("key", "value", "desc", "updated_at")`+
+			` VALUES (?, ?, ?, ?)`+
+			` ON CONFLICT ("key") DO UPDATE`+
+			` SET "value" = excluded."value", "desc" = excluded."desc", "updated_at" = excluded."updated_at"`+
+			` WHERE COALESCE(system_config."value", '') = ''`,
+		model.SysConfigCorporationAccessPolicies,
+		corpPolicyMaterializedV1Allow,
+		corpPolicyMaterializedDesc,
+		now,
+	)
+}
+
+func (r *SysConfigRepository) MaterializeCorporationPolicyDefaultTx(tx *gorm.DB) (bool, error) {
+	if tx == nil {
+		return false, ErrNilTx
+	}
+
+	result := buildCorporationPolicyMaterializationQuery(tx, time.Now().UTC())
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected > 0, nil
 }

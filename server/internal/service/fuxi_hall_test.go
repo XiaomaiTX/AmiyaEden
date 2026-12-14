@@ -32,6 +32,14 @@ func useFuxiHallServiceTestDB(t *testing.T) {
 	oldDB := global.DB
 	global.DB = db
 	t.Cleanup(func() { global.DB = oldDB })
+
+	page := model.FuxiHallPage{
+		PageKey: string(model.FuxiHallPageFame),
+		Floors:  []model.FuxiHallFloor{{Key: "first", Name: "一楼", Capacity: 33}},
+	}
+	if err := db.Create(&page).Error; err != nil {
+		t.Fatalf("seed hall page: %v", err)
+	}
 }
 
 func newFuxiHallServiceWithResolver(resolver func(ctx context.Context, characterName string) (int64, error)) *FuxiHallService {

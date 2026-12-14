@@ -40,7 +40,7 @@ func TestUpdateCorporationAccessPoliciesRejectsInvalidCapability(t *testing.T) {
 	}
 }
 
-func TestGetCorporationAccessPoliciesReturnsDefaultWhenMissing(t *testing.T) {
+func TestGetCorporationAccessPoliciesDeniesWhenMissing(t *testing.T) {
 	db := newSysConfigHandlerTestDB(t)
 	originalDB := global.DB
 	global.DB = db
@@ -70,8 +70,8 @@ func TestGetCorporationAccessPoliciesReturnsDefaultWhenMissing(t *testing.T) {
 	if resp.Data.Version != 1 {
 		t.Fatalf("version = %d, want 1", resp.Data.Version)
 	}
-	if resp.Data.DefaultMode != "allow" {
-		t.Fatalf("default_mode = %q, want allow", resp.Data.DefaultMode)
+	if resp.Data.DefaultMode != "deny" {
+		t.Fatalf("default_mode = %q, want deny", resp.Data.DefaultMode)
 	}
 	if len(resp.Data.Policies) != 0 {
 		t.Fatalf("expected empty policies, got %#v", resp.Data.Policies)

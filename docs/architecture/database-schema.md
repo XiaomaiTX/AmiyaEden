@@ -2,7 +2,7 @@
 status: active
 doc_type: architecture
 owner: engineering
-last_reviewed: 2026-11-10
+last_reviewed: 2026-12-13
 source_of_truth:
   - server/bootstrap/db.go
   - server/internal/model
@@ -30,22 +30,18 @@ source_of_truth:
 
 当前应用 schema 的真实来源是：
 
-1. `server/bootstrap/db.go` 中注册到 `AutoMigrate` 的模型
-2. `server/internal/model/*` 中的 GORM 模型定义
-3. `server/bootstrap/db.go` 中的启动期 schema 规范化逻辑
+1. `server/internal/model/*` 中的 GORM 模型定义。
+2. `server/bootstrap/db.go` 中注册到 `AutoMigrate` 的模型和当前索引创建代码。
 
-`docs/reference/sde-schema.sql` 只是历史 SDE 参考资产，不代表本应用当前 live schema。
+`docs/reference/sde-schema.sql` 只是历史 SDE 参考资产，不代表应用数据库结构。
 
 ## Schema 生成方式
 
-应用启动初始化数据库时，当前会执行：
+3.0.0 启动时连接配置指定的 PostgreSQL，按当前模型建表与对齐结构，补齐自定义索引和业务必需的初始记录（例如工单分类与空白荣誉墙页面）。ESI 角色和头衔映射表直接按当前 `role_code` 模型创建。
 
-- `AutoMigrate`
-- 必要的 schema 规范化与兼容处理
+组织身份只来自安装配置 `organization`，不在数据库写入组织绑定记录。启动不再执行旧角色转换、历史大厅合并、旧账号清理、旧表删除，也没有迁移审批清单、版本登记或绑定命令。
 
-因此，当前 schema 不是通过单独的 SQL migration 目录维护，而是通过 GORM 模型 + 启动时补偿逻辑维护。
-
-已被代码移除的历史列或表，也通过 `server/bootstrap/db.go` 里的启动期 cleanup 逻辑条件删除，而不是放在独立 SQL migration 目录中。
+旧实例不能只替换镜像后直接启动。最低支持起点为 2.1.2（版本提交 `4de1edb3`；后续修复 `a96acedf` 不改结构，同样支持），升级需要停机备份，在隔离副本上人工执行一次性 SQL 并核对，再对正式库执行同样的步骤，见 [3.0.0 手动升级指南](../guides/generalization-upgrade.md)。脚本不由应用启动调用，不自动删除账号或财务记录。
 
 ## 核心表分组
 
@@ -109,6 +105,8 @@ source_of_truth:
 - `scopes`
 - `token_invalid`
 - `birthday`
+- `tenure_days`
+- `tenure_scope_version`
 - `fuxi_legion_tenure_days`
 - `corporation_id`
 - `alliance_id`
@@ -124,7 +122,7 @@ source_of_truth:
 - 一个 `user` 可以绑定多个 `eve_character`
 - `user.primary_character_id` 记录主人物的 EVE `character_id`
 - 人物头像 URL 不再持久化，接口与前端都在读取时根据 `character_id` 推导
-- `fuxi_legion_tenure_days` 是从 `character_corporation_history` 推导出的缓存字段，不应再视为 request-time ESI 读取结果
+- `tenure_days` 与 `tenure_scope_version` 是从 `character_corporation_history` 按安装配置 `organization.tenure.corporation_ids` 范围推导出的缓存字段，随值记录范围版本，不应再视为 request-time ESI 读取结果；旧 `fuxi_legion_tenure_days` 列仍保留但不再作为业务读取或写入目标；同名契约字段由当前范围的军龄计算结果填充，任何资格与展示判定绝不回退旧列
 
 ### `character_corporation_history`
 
@@ -142,7 +140,7 @@ source_of_truth:
 
 - 行集按人物维度由 ESI 刷新队列全量替换，不保留软删除历史
 - `record_id` 保留 CCP 返回的原始记录标识，用于避免重复行和支持后续复用
-- 该表是 `eve_character.fuxi_legion_tenure_days` 的上游来源，也为后续 employment history 相关功能提供持久化数据
+- 该表是 `eve_character.tenure_days`（随值 `tenure_scope_version`）的上游来源，也为后续 employment history 相关功能提供持久化数据
 
 ## 职权关联与权限数据
 
@@ -246,7 +244,7 @@ ESI 头衔到系统职权的映射表。
 
 以 `(character_id, journal_id)` 作为复合主键，保存占用申请 ID 和流水发生时间。待审核与已批准申请占用流水，拒绝在事务内释放占用，原快照保留。复合主键跨队长和角色身份防重。
 
-统一资格不再使用缓存表。升级删除旧队长绑定、赏金归因、同步状态、资格缓存、结算表，保留钱包账目。详细不变量见 [新人资格与队长退税](../features/current/newbro-support.md)。
+统一资格不再使用缓存表。旧队长绑定、赏金归因、同步状态、资格缓存、结算表在 2.0 升级中退役，由手动清理脚本处理（见 [2.0 前残留清理](../guides/pre-2.0-cleanup.md)），保留钱包账目；3.0.0 启动与一次性升级 SQL 均不删除这些或其他业务表。详细不变量见 [新人资格与队长退税](../features/current/newbro-support.md)。
 
 ### 自动映射输入边界
 
@@ -281,9 +279,9 @@ ESI 头衔到系统职权的映射表。
 
 - `pay_by_fuxi_coin` 是福利定义上的可选整数配置，不会在申请时冻结到 `welfare_application`
 - 发放时，服务层会重新读取当前 `welfare` 行来决定是否发放伏羲币；若 `0 < pay_by_fuxi_coin < system_config.welfare.auto_approve_fuxi_coin_threshold`，该发放会在申请提交事务内直接发生
-- `system_config.welfare.auto_approve_fuxi_coin_threshold` 默认值为 `500`；管理员可在 `/welfare/settings` 调整，设置为 `0` 时关闭自动审批
+- `system_config.welfare.auto_approve_fuxi_coin_threshold` 严格读取不播种：缺行按 `0`（关闭自动审批）处理；管理员可在 `/welfare/settings` 调整，设置为 `0` 时关闭自动审批
 - 技能计划关联当前通过 `welfare_skill_plans` 关系表维护，不直接内嵌在 `welfare` 表列里
-- `minimum_fuxi_legion_years` 要求用户拥有至少一个角色，其在伏羲军团的累计任职时长达到该值；累计时长从 `character_corporation_history` 推导并缓存到 `eve_character.fuxi_legion_tenure_days`
+- `minimum_fuxi_legion_years` 要求用户拥有至少一个角色，其按 `organization.tenure.corporation_ids` 配置范围累计的任职时长达到该值；累计时长从 `character_corporation_history` 推导并缓存到 `eve_character.tenure_days`（随值记录 `tenure_scope_version`），范围为空、无同步值或版本不一致一律按未知处理，绝不回退旧 `fuxi_legion_tenure_days` 列
 
 ### `welfare_application`
 
@@ -358,7 +356,7 @@ ESI 头衔到系统职权的映射表。
 当你修改应用 schema 时，通常需要同步这些层：
 
 1. `server/internal/model/*`
-2. `server/bootstrap/db.go`
+2. `server/bootstrap/db.go`（当前模型建表与索引）
 3. 相关 `repository` / `service`
 4. 前端 API 与类型文件
 5. 对应 feature / API 文档
@@ -373,4 +371,4 @@ ESI 头衔到系统职权的映射表。
 
 应优先检查 `docs/architecture/auth-and-permissions.md` 与 `docs/features/current/administration.md` 是否也需要更新。
 
-人物游戏内通知（`eve_character_notification`）已整体下线，模型、ESI 刷新任务及 `/notification/*` 接口均已移除，历史表 `eve_character_notification` 已列入 `server/bootstrap/db.go` 的 `obsoleteTables()`，会在应用启动时自动删除以清理历史数据。
+人物游戏内通知（`eve_character_notification`）已整体下线，3.0.0 不创建历史通知表，也不在启动时删除旧表。旧部署的退役数据清理由维护者在备份后单独处理。

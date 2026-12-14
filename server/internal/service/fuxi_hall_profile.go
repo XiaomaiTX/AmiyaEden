@@ -4,6 +4,7 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
+	"amiya-eden/internal/utils"
 	"amiya-eden/pkg/eve/esi"
 	"context"
 	"encoding/json"
@@ -234,6 +235,7 @@ func (s *FuxiHallService) enrichCards(viewerID uint, cards []model.FuxiHallCard)
 	if err != nil {
 		return err
 	}
+	tenureScopeVersion := utils.EffectiveTenureScopeVersion()
 	byID := make(map[int64]model.EveCharacter, len(chars))
 	qqs, err := s.repo.CharacterQQs(collectFuxiHallCharacterIDs(cards))
 	if err != nil {
@@ -248,8 +250,8 @@ func (s *FuxiHallService) enrichCards(viewerID uint, cards []model.FuxiHallCard)
 		card.EnrichContributions()
 		if char, found := byID[card.MainCharacterID]; found {
 			card.CanEdit = viewerID != 0 && char.UserID == viewerID
-			if char.FuxiLegionTenureDays != nil && *char.FuxiLegionTenureDays >= 0 {
-				months := *char.FuxiLegionTenureDays * 12 / 365
+			if days := utils.ScopedTenureDays(char.TenureDays, char.TenureScopeVersion, tenureScopeVersion); days != nil {
+				months := *days * 12 / 365
 				card.TenureMonths = &months
 			}
 		}

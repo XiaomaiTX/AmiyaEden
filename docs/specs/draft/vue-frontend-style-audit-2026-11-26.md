@@ -212,7 +212,7 @@
 
 ### 名人堂 `/fuxi-hall`
 
-- [路由与 Tabs](<static/src/views/fuxi-hall/index.vue#L1-L31>)是**一个入口**；公开画廊与管理是同路由两个子视图，[路由测试](<static/src/router/modules/index.test.ts#L17-L26>)也明确约束这一点。公开场景的横幅、分层展陈、成员卡和[独立明暗 token](<static/src/assets/fuxi-hall/hall.css#L1-L19>)可保留；[楼层目录](<static/src/views/fuxi-hall/hall-of-fame/index.vue#L5-L45>)有按钮/目标关联、可聚焦楼层，并[处理 sticky 页头偏移](<static/src/views/fuxi-hall/hall-of-fame/index.vue#L93-L100>)。卡片的贡献、身份、详情不宜替换成管理表格。
+- [路由与 Tabs](<static/src/views/fuxi-hall/index.vue#L1-L31>)是**一个入口**；公开画廊与管理是同路由两个子视图，[路由测试](<static/src/router/modules/index.test.ts#L17-L26>)也明确约束这一点。公开场景的横幅、分层展陈、成员卡和[独立明暗 token](<static/src/assets/hall/hall.css#L1-L19>)可保留；[楼层目录](<static/src/views/fuxi-hall/hall-of-fame/index.vue#L5-L45>)有按钮/目标关联、可聚焦楼层，并[处理 sticky 页头偏移](<static/src/views/fuxi-hall/hall-of-fame/index.vue#L93-L100>)。卡片的贡献、身份、详情不宜替换成管理表格。
 - **单列 A：**[成员卡角色名复制](<static/src/views/fuxi-hall/components/FuxiHallMemberCard.vue#L18-L29>)与[QQ 复制](<static/src/views/fuxi-hall/components/FuxiHallMemberCard.vue#L49-L60>)虽已让共享 hook 处理反馈，但仍重复实现相同的紧凑行内复制按钮；应保留字段可见性与现有键盘语义。另有[成员卡贡献更新时间](<static/src/views/fuxi-hall/components/FuxiHallMemberCard.vue#L61-L72>)把时间戳改为浏览器本地日期，未发现要求仅显示日历日期的规范例外；[管理表排序上下按钮](<static/src/views/fuxi-hall/manage/index.vue#L92-L99>)只提供箭头，没有像[楼层按钮](<static/src/views/fuxi-hall/manage/index.vue#L39-L49>)那样提供可读操作名称。**单列 B：**[管理表](<static/src/views/fuxi-hall/manage/index.vue#L75-L149>)为无分页原生 `ElTable`，应按有界管理/配置而不是无界账本审查；检查窄屏固定操作列、大批记录、右侧预览及长名称。**只由名人堂消费的** [ArtWangEditor 样式](<static/src/components/core/forms/art-wang-editor/style.scss#L59-L96>)仍有局部固定色（B，验明暗后再决定是否适配）。
 - 上述两项不进入常规 A/B 数量。审计未改公告、名人堂或任何其他页面。
 

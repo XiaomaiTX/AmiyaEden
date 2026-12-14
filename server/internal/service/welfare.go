@@ -4,6 +4,7 @@ import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
+	"amiya-eden/internal/utils"
 	"amiya-eden/pkg/eve/esi"
 	"context"
 	"encoding/json"
@@ -66,10 +67,10 @@ func (s *WelfareService) AdminCreateWelfare(w *model.Welfare) error {
 		return errors.New("无效的发放模式")
 	}
 	if w.PayByFuxiCoin != nil && *w.PayByFuxiCoin < 0 {
-		return errors.New("伏羲币发放数量不能小于 0")
+		return errors.New("积分发放数量不能小于 0")
 	}
 	if w.MinimumFuxiLegionYears != nil && *w.MinimumFuxiLegionYears < 0 {
-		return errors.New("伏羲军团服役年限不能小于 0")
+		return errors.New("本组织服役年限不能小于 0")
 	}
 	if w.RequireSkillPlan && len(w.SkillPlanIDs) == 0 {
 		return errors.New("需要技能计划时必须选择至少一个技能计划")
@@ -131,10 +132,10 @@ func (s *WelfareService) AdminUpdateWelfare(id uint, req *AdminUpdateWelfareRequ
 		return nil, errors.New("无效的发放模式")
 	}
 	if req.PayByFuxiCoin != nil && *req.PayByFuxiCoin < 0 {
-		return nil, errors.New("伏羲币发放数量不能小于 0")
+		return nil, errors.New("积分发放数量不能小于 0")
 	}
 	if req.MinimumFuxiLegionYears != nil && *req.MinimumFuxiLegionYears < 0 {
-		return nil, errors.New("伏羲军团服役年限不能小于 0")
+		return nil, errors.New("本组织服役年限不能小于 0")
 	}
 	if req.RequireSkillPlan && len(req.SkillPlanIDs) == 0 {
 		return nil, errors.New("需要技能计划时必须选择至少一个技能计划")
@@ -464,8 +465,9 @@ func (s *WelfareService) GetEligibleWelfares(userID uint) ([]EligibleWelfareResp
 		}
 		totalPap = total
 	}
-	if needsFuxiLegionYearsCheck && len(characters) > 0 {
-		s.ensureFuxiLegionTenureDays(characters)
+	var tenureScopeVersion string
+	if needsFuxiLegionYearsCheck {
+		tenureScopeVersion = utils.EffectiveTenureScopeVersion()
 	}
 
 	now := time.Now()
@@ -478,7 +480,7 @@ func (s *WelfareService) GetEligibleWelfares(userID uint) ([]EligibleWelfareResp
 			continue
 		}
 		minimumPapBlocked := welfareMinimumPapRestrictionFailed(w.MinimumPap, totalPap)
-		minimumFuxiLegionYearsBlocked := welfareFuxiLegionYearsRestrictionFailed(characters, w.MinimumFuxiLegionYears)
+		minimumFuxiLegionYearsBlocked := welfareFuxiLegionYearsRestrictionFailed(characters, w.MinimumFuxiLegionYears, tenureScopeVersion)
 		if w.RequireSkillPlan && len(w.SkillPlanIDs) > 0 && !skillCheckReady {
 			continue
 		}
@@ -518,22 +520,25 @@ func welfareMinimumPapRestrictionFailed(minimumPap *int, totalPap float64) bool 
 	return totalPap <= float64(*minimumPap)
 }
 
-func characterHasEnoughFuxiLegionTenure(char model.EveCharacter, minimumYears int) bool {
+// characterHasEnoughFuxiLegionTenure 按 Hall 同一当前配置范围版本判定人物军龄；
+// 范围为空、无同步值或版本不一致都视为不满足，绝不回退旧 fuxi_legion_tenure_days 列。
+func characterHasEnoughFuxiLegionTenure(char model.EveCharacter, minimumYears int, effectiveScopeVersion string) bool {
 	if minimumYears <= 0 {
 		return true
 	}
-	if char.FuxiLegionTenureDays == nil {
-		return false
-	}
-	return *char.FuxiLegionTenureDays >= minimumYears*365
+	days := utils.ScopedTenureDays(char.TenureDays, char.TenureScopeVersion, effectiveScopeVersion)
+	return days != nil && *days >= minimumYears*365
 }
 
-func welfareFuxiLegionYearsRestrictionFailed(characters []model.EveCharacter, minimumYears *int) bool {
+func welfareFuxiLegionYearsRestrictionFailed(characters []model.EveCharacter, minimumYears *int, effectiveScopeVersion string) bool {
 	if minimumYears == nil || *minimumYears <= 0 {
 		return false
 	}
+	if effectiveScopeVersion == "" {
+		return true
+	}
 	for _, char := range characters {
-		if characterHasEnoughFuxiLegionTenure(char, *minimumYears) {
+		if characterHasEnoughFuxiLegionTenure(char, *minimumYears, effectiveScopeVersion) {
 			return false
 		}
 	}
@@ -798,7 +803,7 @@ func welfareEligibilityReasonError(reason WelfareEligibilityReason) error {
 	case WelfareEligibilityReasonMinimumPAP:
 		return errors.New("您的军团 PAP 未达到该福利限制")
 	case WelfareEligibilityReasonLegionYears:
-		return errors.New("您的人物未满足伏羲军团服役年限要求")
+		return errors.New("您的人物未满足本组织服役年限要求")
 	case WelfareEligibilityReasonEvidenceMissing:
 		return errors.New("该福利需要上传证明图片")
 	case WelfareEligibilityReasonSkillPlan:
@@ -861,9 +866,6 @@ func (s *WelfareService) evaluateCurrentWelfareEligibility(
 	if welfare.MaxCharAgeMonths != nil && *welfare.MaxCharAgeMonths > 0 {
 		s.ensureBirthdays(characters)
 	}
-	if welfare.MinimumFuxiLegionYears != nil && *welfare.MinimumFuxiLegionYears > 0 {
-		s.ensureFuxiLegionTenureDays(characters)
-	}
 	if welfareAgeRestrictionFailed(characters, welfare.MaxCharAgeMonths, time.Now()) {
 		return WelfareEligibilityReasonAgeLimit, nil, nil
 	}
@@ -876,7 +878,8 @@ func (s *WelfareService) evaluateCurrentWelfareEligibility(
 			return WelfareEligibilityReasonMinimumPAP, nil, nil
 		}
 	}
-	if welfareFuxiLegionYearsRestrictionFailed(characters, welfare.MinimumFuxiLegionYears) {
+	if welfare.MinimumFuxiLegionYears != nil && *welfare.MinimumFuxiLegionYears > 0 &&
+		welfareFuxiLegionYearsRestrictionFailed(characters, welfare.MinimumFuxiLegionYears, utils.EffectiveTenureScopeVersion()) {
 		return WelfareEligibilityReasonLegionYears, nil, nil
 	}
 	if welfare.RequireEvidence && strings.TrimSpace(evidenceImage) == "" {
@@ -916,15 +919,13 @@ func (s *WelfareService) evaluateCurrentWelfareEligibility(
 	return "", skillCheckCache, nil
 }
 
+// autoApproveFuxiCoinThreshold 与设置 GET 共用严格读取：缺配置不播种，0 关闭。
 func (s *WelfareService) autoApproveFuxiCoinThreshold() int {
 	if s.cfgRepo == nil {
-		return model.SysConfigDefaultWelfareAutoApproveFuxiCoinThreshold
+		return 0
 	}
 
-	return s.cfgRepo.GetInt(
-		model.SysConfigWelfareAutoApproveFuxiCoinThreshold,
-		model.SysConfigDefaultWelfareAutoApproveFuxiCoinThreshold,
-	)
+	return welfareAutoApproveThresholdStrict(s.cfgRepo)
 }
 
 func (s *WelfareService) shouldAutoDeliverWelfareApplication(welfare *model.Welfare) bool {
@@ -957,7 +958,7 @@ func (s *WelfareService) applyDeliveredWelfareEffectsTx(
 		return nil
 	}
 	if app.UserID == nil || *app.UserID == 0 {
-		return errors.New("该福利配置了伏羲币发放，但申请记录缺少用户信息")
+		return errors.New("该福利配置了积分发放，但申请记录缺少用户信息")
 	}
 
 	payAmount := float64(*welfare.PayByFuxiCoin)
@@ -1501,14 +1502,14 @@ func buildWelfareDeliveryMailContent(welfareName, officerDisplayName string) (st
 	bodyBuilder.WriteString("你好，\n\n")
 	fmt.Fprintf(&bodyBuilder, "你的福利「%s」已由福利官 %s 发放。\n", welfareName, officerDisplayName)
 	fmt.Fprintf(&bodyBuilder, "福利名称：%s\n", welfareName)
-	bodyBuilder.WriteString("请检查你的伏羲币钱包或合同。\n")
+	bodyBuilder.WriteString("请检查你的积分钱包或合同。\n")
 	bodyBuilder.WriteString("如有疑问，请联系处理此申请的福利官。\n")
 	bodyBuilder.WriteString("感谢你的支持，祝你飞行顺利。\n")
 	bodyBuilder.WriteString("================\n\n")
 	bodyBuilder.WriteString("Hello,\n\n")
 	fmt.Fprintf(&bodyBuilder, "Your welfare \"%s\" has been delivered by officer %s.\n", welfareName, officerDisplayName)
 	fmt.Fprintf(&bodyBuilder, "Welfare: %s\n", welfareName)
-	bodyBuilder.WriteString("Please check your FuxiCoin wallet or contract.\n")
+	bodyBuilder.WriteString("Please check your credit wallet or contract.\n")
 	bodyBuilder.WriteString("If anything looks incorrect, please contact the officer who handled this delivery.\n")
 	bodyBuilder.WriteString("Thank you for your support, and fly safe.\n")
 
@@ -1732,20 +1733,6 @@ func (s *WelfareService) ensureBirthdays(characters []model.EveCharacter) {
 				zap.Int64("character_id", characters[i].CharacterID),
 				zap.Error(err),
 			)
-		}
-	}
-}
-
-func (s *WelfareService) ensureFuxiLegionTenureDays(characters []model.EveCharacter) {
-	for i := range characters {
-		if characters[i].FuxiLegionTenureDays != nil {
-			continue
-		}
-		if s.charRepo == nil || global.DB == nil {
-			continue
-		}
-		if dbChar, err := s.charRepo.GetByCharacterID(characters[i].CharacterID); err == nil {
-			characters[i].FuxiLegionTenureDays = dbChar.FuxiLegionTenureDays
 		}
 	}
 }

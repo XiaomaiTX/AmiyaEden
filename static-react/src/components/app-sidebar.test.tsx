@@ -111,7 +111,7 @@ describe('AppSidebar', () => {
     useSessionStore.setState({ corpCapabilities: ['menu.fuxi_hall'] })
     renderSidebar('/fuxi-hall')
 
-    const hall = screen.getByRole('link', { name: '伏羲名人堂' })
+    const hall = screen.getByRole('link', { name: '军团大厅' })
     const utilities = screen.getByRole('button', { name: '实用工具' })
     expect(utilities).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('link', { name: 'Mumble 凭据' })).not.toBeInTheDocument()
@@ -119,8 +119,8 @@ describe('AppSidebar', () => {
     const mumble = screen.getByRole('link', { name: 'Mumble 凭据' })
     expect(hall).toHaveAttribute('href', '/fuxi-hall')
     expect(hall).toHaveAttribute('data-active', 'true')
-    expect(screen.queryByRole('button', { name: '伏羲名人堂' })).not.toBeInTheDocument()
-    expect(screen.queryByText('伏羲大厅管理')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '军团大厅' })).not.toBeInTheDocument()
+    expect(screen.queryByText('军团大厅管理')).not.toBeInTheDocument()
 
     await user.click(mumble)
     expect(mumble).toHaveAttribute('data-active', 'true')

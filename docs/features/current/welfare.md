@@ -18,13 +18,13 @@ source_of_truth:
 - 管理员福利定义 CRUD（创建、编辑、删除、列表）
 - 管理员可拖拽调整当前页内的福利顺序，也可直接编辑 `sort_order` 做跨分页排序
 - 福利定义支持可选整数配置 `pay_by_fuxi_coin`：当 `0 < pay_by_fuxi_coin < 当前自动审批阈值` 时，资格校验通过的申请会在提交时自动发放；其余大额或非伏羲币福利仍走人工审批发放，且发放时始终按当前配置计算伏羲币
-- 福利自动审批阈值通过 `system_config.welfare.auto_approve_fuxi_coin_threshold` 持久化，默认 `500`；管理员可在 `/welfare/settings` 的“自动审批配置” tab 调整，设置为 `0` 时关闭自动审批
+- 福利自动审批阈值通过 `system_config.welfare.auto_approve_fuxi_coin_threshold` 持久化；读取严格不播种：缺行、无效值或读取失败按 `0`（关闭自动审批）处理，不再隐式继承旧默认 `500`，管理员显式保存过的值（含 `0`）原样保留；管理员可在 `/welfare/settings` 的“自动审批配置” tab 调整
 - 按人物发放且附带伏羲币的福利受多人物奖励限制：同一用户对同一福利的申请按数量递减奖励（默认前 3 个 100%、第 4–6 个 50%、其余 0%），参数与 PAP 兑换页面共享，详见 `docs/features/current/pap-exchange.md`
 - 两种发放模式：按自然人（per_user）、按人物（per_character）
 - 可选技能计划检查：可关联多个军团技能计划，技能合格才允许申请
 - 可选人物最大年龄限制（max_char_age_months）：可与 per_user / per_character 一起使用。系统会先按用户检查任一人物年龄，若任一人物超龄则该福利对该用户不可申请；若通过，再继续按发放模式筛选人物
 - 可选军团舰队 PAP 门槛（minimum_pap）：若设置为大于 0 的值，申请人需拥有军团舰队 PAP 总数大于该值才可申请
-- 可选伏羲军团服役年限门槛（minimum_fuxi_legion_years）：若设置为大于 0 的值，申请人需拥有至少一个人物，其在伏羲军团 Fuxi Legion（`98185110`）的累计任职时长达到该值；累计时长由 ESI 刷新队列持久化的 `character_corporation_history` 行集推导，不要求连续；未达到时该福利仍保留在“申请福利”页，但会灰显并禁用申请按钮
+- 可选伏羲军团服役年限门槛（minimum_fuxi_legion_years）：若设置为大于 0 的值，申请人任一绑定人物的当前范围累计军龄达到该值即可申请（用户级规则，不要求主人物）；累计时长由 ESI 刷新队列持久化的 `character_corporation_history` 行集按安装配置的军团范围推导并写入 `eve_character.tenure_days`，随值记录 `tenure_scope_version`，不要求连续；资格判断与名人堂、SSO 人物资料共用 `utils.EffectiveTenureScopeVersion` / `utils.ScopedTenureDays` 同一口径，范围为空、无同步值或版本不一致一律按未知拒绝，绝不回退旧 `fuxi_legion_tenure_days` 列；未达到时该福利仍保留在“申请福利”页，但会灰显并禁用申请按钮
 - 可选证明图片要求（require_evidence）：管理员可要求申请人上传图片作为证明，并可上传示例图片供参考
 - 用户自助申请福利，系统自动判断资格
 - 我的福利页会把当前可申请的福利和“未达到条件”的技能门槛福利一起展示；未达到条件项会灰显，只有当人物年龄符合限制时才会出现
@@ -54,7 +54,7 @@ source_of_truth:
   - 仅因技能不足暂不可申请的福利会保留在“申请福利”页，并以灰显状态展示
 - **人物年龄限制**（可选，适用于 per_user / per_character）：先按用户检查任一人物年龄（基于 ESI 生日），若任一人物超过限制月数则该福利对该用户不可申请；若通过，再继续按发放模式筛选人物。人物生日在首次检查时从 ESI 获取并持久化到 eve_character 表
 - **军团舰队 PAP 门槛**（可选，适用于 per_user / per_character）：若设置为大于 0 的数值，则申请人需拥有军团舰队 PAP 总数大于该值；未达到时该福利仍保留在“申请福利”页，但会灰显并禁用申请按钮
-- **伏羲军团服役年限门槛**（可选，适用于 per_user / per_character）：若设置为大于 0 的数值，则申请人需拥有至少一个人物，其在伏羲军团的累计任职时长达到该值；系统由 ESI 刷新队列把人物完整的 corporation history 持久化到 `character_corporation_history`，再将累计天数写入 `eve_character.fuxi_legion_tenure_days` 供福利资格判断直接读取，不再在请求路径上回源 ESI
+- **伏羲军团服役年限门槛**（可选，适用于 per_user / per_character）：若设置为大于 0 的数值，则申请人任一绑定人物达到门槛即可（用户级规则）；系统由 ESI 刷新队列把人物完整的 corporation history 持久化到 `character_corporation_history`，再按 `organization.tenure.corporation_ids` 配置的军团范围推导累计天数写入 `eve_character.tenure_days`（随值记录 `tenure_scope_version`）供福利资格判断直接读取，不再在请求路径上回源 ESI，也不回退旧 `fuxi_legion_tenure_days` 列
 
 ### 申请记录模型（WelfareApplication）
 
@@ -92,13 +92,20 @@ source_of_truth:
 - 福利设置页面写操作（创建、编辑、删除、导入、排序）及对应后端接口要求 `admin`
 - `welfare` 职权（福利官）为系统默认职权，优先级 50
 
+## 升级说明（军龄范围口径）
+
+- 福利军龄门槛、名人堂展示与 SSO 人物资料的 `tenure_days` 共用同一口径：有效范围来自显式配置的 `organization.tenure.corporation_ids`（旧实例应配置为其原本结算军龄的军团，例如伏羲军团 `98185110`）；范围为空时所有军龄一律按未知处理，福利门槛一律不满足。
+- 门槛是用户级规则：申请人任一绑定人物达到门槛即满足，不要求主人物达标，也不按多个人物拼凑时长。
+- 旧实例升级步骤：升级前显式配置原军团范围 → 触发 `character_corporation_history` ESI 刷新任务重算（周期队列或管理端手动运行）→ 抽查确认 `eve_character.tenure_days` / `tenure_scope_version` 与当前生效版本一致且数值合理，再恢复有军龄门槛福利的交付审批。
+- 重算并抽查通过前必须暂停存量 `minimum_fuxi_legion_years > 0` 福利的交付审批：人工发放会按当前范围实时复核资格，军龄未同步到当前版本的待发放申请会被自动改为 `rejected`（结果 `auto_rejected`、原因 `minimum_fuxi_legion_years`），而不只是暂时不可发放；该重审是既有实时规则，不为升级保留旧口径或批量豁免。
+
 ## 关键不变量
 
 - 不论按自然人还是按人物发放，`requested` 和 `delivered` 记录都不允许重复申请；`rejected` 记录不占用资格，用户在重新满足当前条件后可再次申请
 - per_user 去重基于 QQ / DiscordID 匹配（非 user_id），要求用户至少设置一个联系方式
 - per_character 去重基于 character_id 和 character_name
 - 申请提交与人工发放时服务端都会复核资格，防止并发竞态及条件变更后继续发放
-- 伏羲军团服役年限检查按单个人物的累计服役时长判断，不要求任职区间连续；该人物的累计服役时长由 `character_corporation_history` 推导并缓存到 `eve_character.fuxi_legion_tenure_days`
+- 伏羲军团服役年限检查为用户级规则：申请人任一绑定人物达到门槛即可，按单个人物的累计服役时长判断，不要求任职区间连续；该人物的累计服役时长由 `character_corporation_history` 按当前配置范围推导并缓存到 `eve_character.tenure_days`（随值记录 `tenure_scope_version`）；Hall、福利与 SSO 人物资料经 `utils.EffectiveTenureScopeVersion` 与 `utils.ScopedTenureDays` 共用同一口径，范围为空、无同步值或版本不一致时一律视为未知并按未达标处理，绝不回退旧 `fuxi_legion_tenure_days` 列
 - `pay_by_fuxi_coin` 使用发放当下的福利配置，不在申请记录里冻结快照；自动审批是否生效同时取决于 `system_config.welfare.auto_approve_fuxi_coin_threshold` 的当前值；按人物发放且附带伏羲币的福利还会按当前 `multichar.*` 层级配置乘算奖励倍率；小额伏羲币福利的“发放当下”就是申请提交事务本身
 - 当 `pay_by_fuxi_coin > 0` 且申请记录包含 `user_id` 时，福利发放会在同一事务内写入一条 `wallet_transaction`，`ref_type = welfare_payout`
 - 福利操作工资在申请最终发放事务中写入 `wallet_transaction`，`ref_type = welfare_delivery_salary`；普通福利官与管理员同额，0 不写工资流水，失败回滚发放。

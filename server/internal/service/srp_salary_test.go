@@ -17,6 +17,7 @@ func TestSRPBatchSalaryCountsOperationsNotApplications(t *testing.T) {
 				db := newSrpServiceTestDB(t)
 				previous := global.DB
 				global.DB = db
+				withSrpCreditRateForTests(t, 1_000_000)
 				t.Cleanup(func() { global.DB = previous; clearCorpPolicyCache() })
 				if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: fmt.Sprint(amount)}).Error; err != nil {
 					t.Fatal(err)
@@ -35,7 +36,7 @@ func TestSRPBatchSalaryCountsOperationsNotApplications(t *testing.T) {
 				}
 				for batch := 0; batch < 2; batch++ {
 					for i := 0; i < 3; i++ {
-						app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: int64(912300 + batch*3 + i), ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid}
+						app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: int64(912300 + batch*3 + i), ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid, LockedIskPerCredit: srpInt64Ptr(1_000_000)}
 						if err := db.Create(&app).Error; err != nil {
 							t.Fatal(err)
 						}
@@ -81,13 +82,17 @@ func TestSRPSalaryFailureRollsBackPayout(t *testing.T) {
 			db := newSrpServiceTestDB(t)
 			previous := global.DB
 			global.DB = db
+			withSrpCreditRateForTests(t, 1_000_000)
 			t.Cleanup(func() { global.DB = previous; clearCorpPolicyCache() })
+			if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: "10"}).Error; err != nil {
+				t.Fatal(err)
+			}
 			// The applicant has a wallet; the human payer's corporation does not.
 			if err := db.Model(&model.EveCharacter{}).Where("character_id = ?", 90000077).Update("corporation_id", 2002).Error; err != nil {
 				t.Fatal(err)
 			}
 			for i := 0; i < 2; i++ {
-				app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: int64(812300 + i), ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid}
+				app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: int64(812300 + i), ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid, LockedIskPerCredit: srpInt64Ptr(1_000_000)}
 				if err := db.Create(&app).Error; err != nil {
 					t.Fatal(err)
 				}
@@ -122,11 +127,15 @@ func TestSRPPayoutSalaryConcurrentPostgres(t *testing.T) {
 	}
 	previous := global.DB
 	global.DB = db
+	withSrpCreditRateForTests(t, 1_000_000)
 	t.Cleanup(func() { global.DB = previous; clearCorpPolicyCache() })
+	if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: "10"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	seedWalletCapabilityEnabledUserForTests(t, db, 42, 90000042, 1001)
 	seedWalletCapabilityEnabledUserForTests(t, db, 77, 90000077, 1001)
 	setWalletCapabilityPolicyForTests(t, db, 1001, true)
-	app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: 812301, ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid}
+	app := model.SrpApplication{UserID: 42, CharacterID: 90000042, KillmailID: 812301, ShipTypeID: 1, SolarSystemID: 30000142, KillmailTime: time.Now(), RecommendedAmount: 1000000, FinalAmount: 1000000, ReviewStatus: model.SrpReviewApproved, PayoutStatus: model.SrpPayoutNotPaid, LockedIskPerCredit: srpInt64Ptr(1_000_000)}
 	if err := db.Create(&app).Error; err != nil {
 		t.Fatal(err)
 	}

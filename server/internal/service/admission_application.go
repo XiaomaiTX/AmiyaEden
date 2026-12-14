@@ -15,12 +15,14 @@ import (
 )
 
 var (
-	ErrAdmissionDenied         = errors.New("admissions.errors.denied")
-	ErrAdmissionInvalid        = errors.New("admissions.errors.invalid")
-	ErrAdmissionConflict       = errors.New("admissions.errors.conflict")
-	ErrAdmissionWalletDisabled = errors.New("admissions.errors.walletDisabled")
-	ErrAdmissionBlacklisted    = errors.New("admissions.errors.blacklisted")
-	ErrAdmissionInternal       = errors.New("admissions.errors.internal")
+	ErrAdmissionDenied                       = errors.New("admissions.errors.denied")
+	ErrAdmissionInvalid                      = errors.New("admissions.errors.invalid")
+	ErrAdmissionConflict                     = errors.New("admissions.errors.conflict")
+	ErrAdmissionWalletDisabled               = errors.New("admissions.errors.walletDisabled")
+	ErrAdmissionBlacklisted                  = errors.New("admissions.errors.blacklisted")
+	ErrAdmissionInternal                     = errors.New("admissions.errors.internal")
+	ErrAdmissionBlacklistSourceUnconfigured  = errors.New("admissions.errors.blacklistSourceUnconfigured")
+	ErrAdmissionBlacklistSnapshotUnavailable = errors.New("admissions.errors.blacklistSnapshotUnavailable")
 )
 
 type AdmissionWriteInput struct {
@@ -31,6 +33,13 @@ type AdmissionWriteInput struct {
 	ExpectedVersion     uint    `json:"expected_version"`
 }
 
+type AdmissionBlacklistScreening string
+
+const (
+	AdmissionBlacklistScreeningAvailable   AdmissionBlacklistScreening = "available"
+	AdmissionBlacklistScreeningUnavailable AdmissionBlacklistScreening = "unavailable"
+)
+
 type AdmissionDetail struct {
 	Application *model.AdmissionApplication      `json:"application"`
 	Evidence    []model.AdmissionEvidence        `json:"evidence"`
@@ -39,14 +48,16 @@ type AdmissionDetail struct {
 	CanReview   bool                             `json:"can_review"`
 	IsOwner     bool                             `json:"is_owner"`
 	// Only for a pending application the reader can review; empty otherwise.
-	BlacklistHits []BlacklistHit `json:"blacklist_hits"`
+	BlacklistHits      []BlacklistHit              `json:"blacklist_hits"`
+	BlacklistScreening AdmissionBlacklistScreening `json:"blacklist_screening,omitempty"`
 }
 
 // AdmissionListItem is a list row; Blacklisted is set only for pending rows of
 // the review list.
 type AdmissionListItem struct {
 	model.AdmissionApplication
-	Blacklisted bool `json:"blacklisted"`
+	Blacklisted        bool                        `json:"blacklisted"`
+	BlacklistScreening AdmissionBlacklistScreening `json:"blacklist_screening,omitempty"`
 }
 
 func admissionWriteError(err error) error {
@@ -64,7 +75,7 @@ func admissionWriteError(err error) error {
 	if errors.As(err, &sqlState) && sqlState.SQLState() == "23505" {
 		return ErrAdmissionConflict
 	}
-	for _, known := range []error{ErrAdmissionDenied, ErrAdmissionInvalid, ErrAdmissionConflict, ErrAdmissionEvidence, ErrAdmissionWalletDisabled, ErrAdmissionBlacklisted} {
+	for _, known := range []error{ErrAdmissionDenied, ErrAdmissionInvalid, ErrAdmissionConflict, ErrAdmissionEvidence, ErrAdmissionWalletDisabled, ErrAdmissionBlacklisted, ErrAdmissionBlacklistSourceUnconfigured, ErrAdmissionBlacklistSnapshotUnavailable} {
 		if errors.Is(err, known) {
 			return known
 		}
@@ -72,13 +83,72 @@ func admissionWriteError(err error) error {
 	return ErrAdmissionInternal
 }
 
-// blacklistHitsTx screens applications against the local alliance blacklist
-// with at most three queries, however many applications are given. An
-// applicant is checked by the characters on the application plus those bound
-// to the account now, and by the contacts on the application plus the
-// account's current ones. Applications without hits are absent from the map.
-// The reads take no locks; Process already holds the applicant's character rows.
-func (s *AdmissionService) blacklistHitsTx(tx *gorm.DB, apps []model.AdmissionApplication) (map[uint][]BlacklistHit, error) {
+type blacklistEntriesFetcher func(tx *gorm.DB, characters, qqs, discords []string) ([]model.BlacklistEntry, error)
+
+// blacklistHitsTxStrict runs the strict screening comparison. The returned
+// screening state is empty when this install defines no blacklist source at
+// all: the blacklist does not apply here, callers must allow the action and
+// omit the screening field. A non-nil error only ever means "a source is
+// configured but comparison cannot be trusted" (invalid configuration or no
+// trusted mirror); callers must refuse the action and reads show unavailable.
+func (s *AdmissionService) blacklistHitsTxStrict(tx *gorm.DB, apps []model.AdmissionApplication) (AdmissionBlacklistScreening, map[uint][]BlacklistHit, error) {
+	fingerprint, configured, err := admissionBlacklistSourceFingerprint()
+	if err != nil {
+		return "", nil, err
+	}
+	if !configured {
+		return "", nil, nil
+	}
+	hits, err := s.blacklistScreenTx(tx, apps, func(tx *gorm.DB, characters, qqs, discords []string) ([]model.BlacklistEntry, error) {
+		entries, available, err := s.blacklistRepo.FindEntriesForSnapshotTx(tx, fingerprint, characters, qqs, discords)
+		if err != nil {
+			return nil, err
+		}
+		if !available {
+			return nil, ErrAdmissionBlacklistSnapshotUnavailable
+		}
+		return entries, nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return AdmissionBlacklistScreeningAvailable, hits, nil
+}
+
+func (s *AdmissionService) admissionReadScreeningTx(tx *gorm.DB, apps []model.AdmissionApplication) (AdmissionBlacklistScreening, map[uint][]BlacklistHit, error) {
+	if len(apps) == 0 {
+		return "", nil, nil
+	}
+	screening, hits, err := s.blacklistHitsTxStrict(tx, apps)
+	switch {
+	case err == nil:
+		// Empty screening here means the source is not configured: omit the
+		// field, there is nothing to verify against.
+		return screening, hits, nil
+	case errors.Is(err, ErrAdmissionBlacklistSourceUnconfigured), errors.Is(err, ErrAdmissionBlacklistSnapshotUnavailable):
+		// A source is configured but broken or has no trusted mirror: the
+		// blacklist does apply, verification is unavailable.
+		return AdmissionBlacklistScreeningUnavailable, nil, nil
+	default:
+		return "", nil, err
+	}
+}
+
+// admissionBlacklistSourceFingerprint reports the configured-source
+// fingerprint. configured=false with a nil error means this install uses no
+// blacklist; a non-nil error means the configuration is invalid.
+func admissionBlacklistSourceFingerprint() (string, bool, error) {
+	sheetURL, configured, err := blacklistSheetSourceURL("")
+	if err != nil {
+		return "", false, ErrAdmissionBlacklistSourceUnconfigured
+	}
+	if !configured {
+		return "", false, nil
+	}
+	return blacklistSourceFingerprint(sheetURL), true, nil
+}
+
+func (s *AdmissionService) blacklistScreenTx(tx *gorm.DB, apps []model.AdmissionApplication, fetch blacklistEntriesFetcher) (map[uint][]BlacklistHit, error) {
 	hits := map[uint][]BlacklistHit{}
 	if len(apps) == 0 {
 		return hits, nil
@@ -121,7 +191,7 @@ func (s *AdmissionService) blacklistHitsTx(tx *gorm.DB, apps []model.AdmissionAp
 		subjects[i] = subject
 	}
 	characters, qqs, discords := blacklistQueryValues(subjects)
-	entries, err := s.blacklistRepo.FindEntriesTx(tx, characters, qqs, discords)
+	entries, err := fetch(tx, characters, qqs, discords)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +207,7 @@ func (s *AdmissionService) validateSubmission(tx *gorm.DB, userID uint, in Admis
 	if utf8.RuneCountInString(strings.TrimSpace(in.Note)) > 2000 || (in.Kind != model.AdmissionKindAlt && strings.TrimSpace(in.Note) != "") {
 		return nil, nil, ErrAdmissionInvalid
 	}
-	if (in.Kind != model.AdmissionKindNewMember && in.Kind != model.AdmissionKindAlt) || (in.TargetCorporationID != model.SystemCorporationID && in.TargetCorporationID != model.AdmissionFMACorporationID) || len(in.CharacterIDs) == 0 || len(in.CharacterIDs) > 100 {
+	if (in.Kind != model.AdmissionKindNewMember && in.Kind != model.AdmissionKindAlt) || !admissionTargetOpen(in.TargetCorporationID) || len(in.CharacterIDs) == 0 || len(in.CharacterIDs) > 100 {
 		return nil, nil, ErrAdmissionInvalid
 	}
 	user, err := s.repo.ApplicantTx(tx, userID)
@@ -181,7 +251,8 @@ func (s *AdmissionService) validateSubmission(tx *gorm.DB, userID uint, in Admis
 	return user, chars, nil
 }
 
-func (s *AdmissionService) saveEvidenceTx(tx *gorm.DB, app *model.AdmissionApplication, uploads map[string][]byte, requireAll bool) error {
+// Kinds outside `required` are accepted history and never block validation.
+func (s *AdmissionService) saveEvidenceTx(tx *gorm.DB, app *model.AdmissionApplication, uploads map[string][]byte, required []string) error {
 	if app.Kind == model.AdmissionKindAlt {
 		if len(uploads) > 0 {
 			return ErrAdmissionEvidence
@@ -203,12 +274,19 @@ func (s *AdmissionService) saveEvidenceTx(tx *gorm.DB, app *model.AdmissionAppli
 			return err
 		}
 	}
-	if requireAll {
-		metadata, err := s.repo.EvidenceMetadata(tx, app.ID)
-		if err != nil {
-			return err
-		}
-		if len(metadata) != 2 {
+	if len(required) == 0 {
+		return nil
+	}
+	metadata, err := s.repo.EvidenceMetadata(tx, app.ID)
+	if err != nil {
+		return err
+	}
+	present := make(map[string]bool, len(metadata))
+	for _, evidence := range metadata {
+		present[evidence.Kind] = true
+	}
+	for _, kind := range required {
+		if !present[kind] {
 			return ErrAdmissionEvidence
 		}
 	}
@@ -216,7 +294,11 @@ func (s *AdmissionService) saveEvidenceTx(tx *gorm.DB, app *model.AdmissionAppli
 }
 
 func (s *AdmissionService) recordAdmissionEvent(tx *gorm.DB, app *model.AdmissionApplication, actor *model.User, action, from, reason string) error {
-	snapshot, err := json.Marshal(app)
+	state := struct {
+		*model.AdmissionApplication
+		RequiredEvidence []string `json:"required_evidence"`
+	}{app, ApplicationRequiredEvidence(app)}
+	snapshot, err := json.Marshal(state)
 	if err != nil {
 		return err
 	}
@@ -224,7 +306,7 @@ func (s *AdmissionService) recordAdmissionEvent(tx *gorm.DB, app *model.Admissio
 	if err = s.repo.AddEventTx(tx, event); err != nil {
 		return err
 	}
-	return NewAuditService().RecordRequiredEventTx(tx, AuditRecordInput{Category: "corporation_admissions", Action: action, ActorUserID: actor.ID, TargetUserID: app.UserID, ResourceType: "admission_application", ResourceID: fmt.Sprint(app.ID), Result: model.AuditResultSuccess, Details: map[string]any{"application": app, "reason": reason, "salary_ref": fmt.Sprintf("admission:%d", app.ID)}})
+	return NewAuditService().RecordRequiredEventTx(tx, AuditRecordInput{Category: "corporation_admissions", Action: action, ActorUserID: actor.ID, TargetUserID: app.UserID, ResourceType: "admission_application", ResourceID: fmt.Sprint(app.ID), Result: model.AuditResultSuccess, Details: map[string]any{"application": state, "reason": reason, "salary_ref": fmt.Sprintf("admission:%d", app.ID)}})
 }
 
 func (s *AdmissionService) Create(userID uint, in AdmissionWriteInput, uploads map[string][]byte) (*model.AdmissionApplication, error) {
@@ -236,6 +318,11 @@ func (s *AdmissionService) Create(userID uint, in AdmissionWriteInput, uploads m
 		}
 		app = &model.AdmissionApplication{UserID: userID, Kind: in.Kind, TargetCorporationID: in.TargetCorporationID, Status: model.AdmissionStatusPending, Version: 1, ApplicantName: user.Nickname, PrimaryCharacterID: user.PrimaryCharacterID, QQ: user.QQ, DiscordID: user.DiscordID, SubmittedAt: time.Now().UTC()}
 		app.Note = strings.TrimSpace(in.Note)
+		required, _ := admissionTargetRequirements(in.TargetCorporationID)
+		if in.Kind == model.AdmissionKindAlt {
+			required = nil
+		}
+		app.RequiredEvidenceJSON = encodeRequiredEvidence(required)
 		if err = s.repo.CreateTx(tx, app); err != nil {
 			return err
 		}
@@ -249,7 +336,7 @@ func (s *AdmissionService) Create(userID uint, in AdmissionWriteInput, uploads m
 		if err = s.repo.ClaimCharactersTx(tx, app.ID, chars); err != nil {
 			return err
 		}
-		if err = s.saveEvidenceTx(tx, app, uploads, true); err != nil {
+		if err = s.saveEvidenceTx(tx, app, uploads, required); err != nil {
 			return err
 		}
 		return s.recordAdmissionEvent(tx, app, user, "create", "", "")
@@ -279,7 +366,21 @@ func (s *AdmissionService) Edit(userID, id uint, in AdmissionWriteInput, uploads
 			return err
 		}
 		from := app.Status
-		if err = s.saveEvidenceTx(tx, app, uploads, true); err != nil {
+		// Same-target edits keep the stored snapshot; only an explicit target
+		// switch adopts the new target's requirements.
+		required := ApplicationRequiredEvidence(app)
+		if in.TargetCorporationID != app.TargetCorporationID {
+			newRequired, open := admissionTargetRequirements(in.TargetCorporationID)
+			if !open {
+				return ErrAdmissionInvalid
+			}
+			if in.Kind == model.AdmissionKindAlt {
+				newRequired = nil
+			}
+			required = newRequired
+			app.RequiredEvidenceJSON = encodeRequiredEvidence(required)
+		}
+		if err = s.saveEvidenceTx(tx, app, uploads, required); err != nil {
 			return err
 		}
 		if err = s.repo.ReleaseClaimsTx(tx, id); err != nil {
@@ -359,18 +460,25 @@ func (s *AdmissionService) List(userID uint, reviewer bool, status, kind string,
 		total = count
 		// Only pending rows the reader may review are screened, as in detailTx.
 		screened := make([]model.AdmissionApplication, 0, len(apps))
+		eligible := func(app model.AdmissionApplication) bool {
+			return reviewer && app.Status == model.AdmissionStatusPending && app.UserID != userID
+		}
 		for _, app := range apps {
-			if reviewer && app.Status == model.AdmissionStatusPending && app.UserID != userID {
+			if eligible(app) {
 				screened = append(screened, app)
 			}
 		}
-		hits, err := s.blacklistHitsTx(tx, screened)
+		screening, hits, err := s.admissionReadScreeningTx(tx, screened)
 		if err != nil {
 			return err
 		}
 		list = make([]AdmissionListItem, len(apps))
 		for i, app := range apps {
-			list[i] = AdmissionListItem{AdmissionApplication: app, Blacklisted: len(hits[app.ID]) > 0}
+			list[i] = AdmissionListItem{AdmissionApplication: app}
+			if eligible(app) {
+				list[i].BlacklistScreening = screening
+				list[i].Blacklisted = len(hits[app.ID]) > 0
+			}
 		}
 		return nil
 	})
@@ -431,17 +539,18 @@ func (s *AdmissionService) detailTx(tx *gorm.DB, userID, id uint) (*AdmissionDet
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		salary = nil
 	}
-	hits := []BlacklistHit{}
+	detail := &AdmissionDetail{Application: app, Evidence: evidence, Events: events, Salary: salary, CanReview: canReview, IsOwner: app.UserID == userID, BlacklistHits: []BlacklistHit{}}
 	if canReview && app.Status == model.AdmissionStatusPending {
-		found, err := s.blacklistHitsTx(tx, []model.AdmissionApplication{*app})
+		screening, found, err := s.admissionReadScreeningTx(tx, []model.AdmissionApplication{*app})
 		if err != nil {
-			return nil, ErrAdmissionInternal
+			return nil, err
 		}
+		detail.BlacklistScreening = screening
 		if found[app.ID] != nil {
-			hits = found[app.ID]
+			detail.BlacklistHits = found[app.ID]
 		}
 	}
-	return &AdmissionDetail{Application: app, Evidence: evidence, Events: events, Salary: salary, CanReview: canReview, IsOwner: app.UserID == userID, BlacklistHits: hits}, nil
+	return detail, nil
 }
 
 func (s *AdmissionService) Evidence(userID, id uint, kind string) (*model.AdmissionEvidence, error) {
@@ -513,12 +622,14 @@ func (s *AdmissionService) Process(actorID, id, version uint, invited bool, reas
 		}
 		// Re-check here: the blacklist may have been refreshed after the reviewer
 		// loaded the page. Reject stays available for blacklisted applicants.
+		// No screening applies when this install configures no blacklist source;
+		// a broken configuration or a missing trusted mirror still refuses.
 		if invited {
-			hits, err := s.blacklistHitsTx(tx, []model.AdmissionApplication{*app})
+			screening, hits, err := s.blacklistHitsTxStrict(tx, []model.AdmissionApplication{*app})
 			if err != nil {
 				return err
 			}
-			if len(hits) > 0 {
+			if screening == AdmissionBlacklistScreeningAvailable && len(hits) > 0 {
 				return ErrAdmissionBlacklisted
 			}
 		}
@@ -540,17 +651,17 @@ func (s *AdmissionService) Process(actorID, id, version uint, invited bool, reas
 		// 招新工资只奖励新成员入团；邀请现有成员的小号不计薪，也不受钱包能力开关限制。
 		if invited && app.Kind == model.AdmissionKindNewMember {
 			refID := fmt.Sprintf("admission:%d", id)
-			amount, salaryErr := salaryAmountTx(tx, model.SysConfigSalaryRecruitment, model.DefaultOperationSalary)
+			amount, configured, salaryErr := recruitmentSalaryAmountTx(tx)
 			if salaryErr != nil {
 				return salaryErr
 			}
-			if err = NewSysWalletService().ApplyWalletDeltaByOperatorTx(tx, actorID, actorID, amount, "军团申请 #"+fmt.Sprint(id), model.WalletRefInvitationSalary, refID); err != nil {
-				if errors.Is(err, ErrWalletCapabilityDisabled) {
-					return ErrAdmissionWalletDisabled
+			if configured && amount > 0 {
+				if err = NewSysWalletService().ApplyWalletDeltaByOperatorTx(tx, actorID, actorID, amount, "军团申请 #"+fmt.Sprint(id), model.WalletRefInvitationSalary, refID); err != nil {
+					if errors.Is(err, ErrWalletCapabilityDisabled) {
+						return ErrAdmissionWalletDisabled
+					}
+					return err
 				}
-				return err
-			}
-			if amount > 0 {
 				transaction, err := s.repo.SalaryTransactionTx(tx, actorID, refID)
 				if err != nil {
 					return err

@@ -129,11 +129,6 @@ export function useSrpWorkflow(deps: {
   const payoutTarget = ref<SrpApp | null>(null)
   const payoutSalaryMessage = ref('')
 
-  const convertISKToFuxiCoin = (amount: number) =>
-    Math.round((Number(amount ?? 0) / 1_000_000) * 100) / 100
-
-  const formatFuxiCoin = (amount: number) => convertISKToFuxiCoin(amount).toFixed(2)
-
   const openPayoutDialog = async (row: SrpApp) => {
     try {
       payoutSalaryMessage.value = await operationSalaryMessage('srp_payout', 1, t)
@@ -156,8 +151,7 @@ export function useSrpWorkflow(deps: {
       await ElMessageBox.confirm(
         t('srp.manage.fuxiPayoutConfirmText', {
           name: row.character_name,
-          ship: getName(row.ship_type_id, `TypeID: ${row.ship_type_id}`, 'type'),
-          amount: formatFuxiCoin(row.final_amount)
+          ship: getName(row.ship_type_id, `TypeID: ${row.ship_type_id}`, 'type')
         }) + `\n\n${salary}`,
         t('srp.manage.fuxiPayoutConfirmTitle'),
         {
@@ -173,9 +167,7 @@ export function useSrpWorkflow(deps: {
     actionLoading.value = true
     try {
       const result = await unwrapContract(payoutSrpApplication(row.id, { mode: 'fuxi_coin' }))
-      ElMessage.success(
-        t('srp.manage.fuxiPayoutSuccess', { amount: formatFuxiCoin(row.final_amount) })
-      )
+      ElMessage.success(t('srp.manage.fuxiPayoutSuccess'))
       showMailAttemptMessage(result, t)
       await deps.refreshData()
     } catch {
@@ -397,8 +389,6 @@ export function useSrpWorkflow(deps: {
     handleBatchPayout,
     // clipboard
     copyText,
-    copyBatchPayoutListText,
-    // formatters
-    formatFuxiCoin
+    copyBatchPayoutListText
   }
 }

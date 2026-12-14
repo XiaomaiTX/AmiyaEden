@@ -2,7 +2,7 @@
 status: active
 doc_type: architecture
 owner: engineering
-last_reviewed: 2026-11-10
+last_reviewed: 2026-12-13
 source_of_truth:
   - server/main.go
   - server/global/global.go
@@ -45,7 +45,10 @@ SDE 检查更新当前行为：
 
 - `AutoMigrate`
 - 自定义索引补齐
-- schema 规范化与兼容处理
+- 当前版本必需初始记录（工单分类、空白荣誉墙页面等）
+- 建筑服务目录幂等补齐（程序托管映射；不覆盖管理员为未知活动添加的条目）
+
+3.0.0 启动不转换旧业务数据：没有历史数据转换步骤，没有组织绑定表或绑定命令，也没有迁移审批配置——启动只按当前模型建表、对齐索引并写入上文列出的必需初始记录。旧实例须先按[手动升级指南](../guides/generalization-upgrade.md)完成离线处理。
 
 ## 任务调度启动副作用
 
@@ -90,4 +93,4 @@ SDE 检查更新当前行为：
 - 新人物 SSO 成功后，后台会触发 ESI 全量刷新与自动权限同步
 - 任务管理相关的异步执行使用共享后台任务管理器；周期任务支持管理员查看与超级管理员重设 cron
 - SDE 缺失会直接影响舰队配置 EFT 解析、名称翻译、搜索等共享能力
-- `register` 页面源码仍在仓库中，但不是当前支持的登录架构；`forget-password` 页面已移除
+- `register` 与 `forget-password` 页面已移除；注册只在 EVE SSO 回调后完成（见 `docs/features/current/auth-and-characters.md`）

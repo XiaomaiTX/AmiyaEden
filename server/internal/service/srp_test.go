@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
@@ -121,6 +122,7 @@ func TestCanManualAutoApproveApplication(t *testing.T) {
 }
 
 func TestApplyAutoApprovalToApplication(t *testing.T) {
+	withSrpCreditRateForTests(t, 4_000_000)
 	app := &model.SrpApplication{
 		RecommendedAmount: 10_000_000,
 		FinalAmount:       10_000_000,
@@ -148,6 +150,9 @@ func TestApplyAutoApprovalToApplication(t *testing.T) {
 	}
 	if app.ReviewNote != "补损根据舰队的自动补损设置，已由系统自动批准。" {
 		t.Fatalf("review_note = %q, want %q", app.ReviewNote, "补损根据舰队的自动补损设置，已由系统自动批准。")
+	}
+	if app.LockedIskPerCredit == nil || *app.LockedIskPerCredit != 4_000_000 {
+		t.Fatalf("locked_isk_per_credit = %v, want 4000000", app.LockedIskPerCredit)
 	}
 }
 
@@ -184,18 +189,21 @@ func TestConvertSrpAmountToFuxiCoin(t *testing.T) {
 	tests := []struct {
 		name   string
 		isk    float64
+		rate   int64
 		expect float64
 	}{
-		{name: "rounds down to two decimals", isk: 1_234_567, expect: 1.23},
-		{name: "rounds up to two decimals", isk: 1_235_678, expect: 1.24},
-		{name: "whole million maps to whole coin", isk: 20_000_000, expect: 20},
-		{name: "small amount keeps two decimals", isk: 499_000, expect: 0.50},
+		{name: "rounds down to two decimals", isk: 1_234_567, rate: 1_000_000, expect: 1.23},
+		{name: "rounds up to two decimals", isk: 1_235_678, rate: 1_000_000, expect: 1.24},
+		{name: "whole million maps to whole coin", isk: 20_000_000, rate: 1_000_000, expect: 20},
+		{name: "small amount keeps two decimals", isk: 499_000, rate: 1_000_000, expect: 0.50},
+		{name: "explicit rate converts per unit", isk: 2_500_000, rate: 5_000_000, expect: 0.50},
+		{name: "explicit rate rounds to two decimals", isk: 7_000_000, rate: 3_000_000, expect: 2.33},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := convertSrpAmountToFuxiCoin(tt.isk); got != tt.expect {
-				t.Fatalf("convertSrpAmountToFuxiCoin(%v) = %v, want %v", tt.isk, got, tt.expect)
+			if got := convertSrpAmountToFuxiCoin(tt.isk, tt.rate); got != tt.expect {
+				t.Fatalf("convertSrpAmountToFuxiCoin(%v, %v) = %v, want %v", tt.isk, tt.rate, got, tt.expect)
 			}
 		})
 	}
@@ -349,7 +357,11 @@ func TestPayoutFuxiCoinModeCreditsWalletAndMarksApplicationPaid(t *testing.T) {
 	db := newSrpServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
+	withSrpCreditRateForTests(t, 1_000_000)
 	t.Cleanup(func() { global.DB = oldDB })
+	if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: "10"}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	fleetID := "fleet-fuxi"
 	if err := db.Create(&model.Fleet{
@@ -367,19 +379,20 @@ func TestPayoutFuxiCoinModeCreditsWalletAndMarksApplicationPaid(t *testing.T) {
 	}
 
 	app := &model.SrpApplication{
-		UserID:            101,
-		CharacterID:       90001001,
-		CharacterName:     "Pilot One",
-		KillmailID:        880001,
-		FleetID:           &fleetID,
-		ShipTypeID:        22436,
-		ShipName:          "Guardian",
-		SolarSystemID:     30000142,
-		KillmailTime:      time.Date(2026, time.March, 2, 1, 0, 0, 0, time.UTC),
-		RecommendedAmount: 2_350_000,
-		FinalAmount:       2_350_000,
-		ReviewStatus:      model.SrpReviewApproved,
-		PayoutStatus:      model.SrpPayoutNotPaid,
+		UserID:             101,
+		CharacterID:        90001001,
+		CharacterName:      "Pilot One",
+		KillmailID:         880001,
+		FleetID:            &fleetID,
+		ShipTypeID:         22436,
+		ShipName:           "Guardian",
+		SolarSystemID:      30000142,
+		KillmailTime:       time.Date(2026, time.March, 2, 1, 0, 0, 0, time.UTC),
+		RecommendedAmount:  2_350_000,
+		FinalAmount:        2_350_000,
+		ReviewStatus:       model.SrpReviewApproved,
+		PayoutStatus:       model.SrpPayoutNotPaid,
+		LockedIskPerCredit: srpInt64Ptr(1_000_000),
 	}
 	if err := db.Create(app).Error; err != nil {
 		t.Fatalf("create app: %v", err)
@@ -529,6 +542,10 @@ func TestBatchPayoutAsFuxiCoinCreditsApprovedRequestsAcrossUsers(t *testing.T) {
 	db := newSrpServiceTestDB(t)
 	oldDB := global.DB
 	global.DB = db
+	withSrpCreditRateForTests(t, 1_000_000)
+	if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: "10"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	seedWalletCapabilityEnabledUserForTests(t, db, 88, 90000088, 1001)
 	t.Cleanup(func() { global.DB = oldDB })
 
@@ -549,47 +566,50 @@ func TestBatchPayoutAsFuxiCoinCreditsApprovedRequestsAcrossUsers(t *testing.T) {
 
 	apps := []*model.SrpApplication{
 		{
-			UserID:            201,
-			CharacterID:       90002001,
-			CharacterName:     "Pilot A",
-			KillmailID:        880101,
-			FleetID:           &fleetID,
-			ShipTypeID:        111,
-			ShipName:          "Scimitar",
-			SolarSystemID:     30000142,
-			KillmailTime:      time.Date(2026, time.March, 10, 12, 30, 0, 0, time.UTC),
-			RecommendedAmount: 1_250_000,
-			FinalAmount:       1_250_000,
-			ReviewStatus:      model.SrpReviewApproved,
-			PayoutStatus:      model.SrpPayoutNotPaid,
+			UserID:             201,
+			CharacterID:        90002001,
+			CharacterName:      "Pilot A",
+			KillmailID:         880101,
+			FleetID:            &fleetID,
+			ShipTypeID:         111,
+			ShipName:           "Scimitar",
+			SolarSystemID:      30000142,
+			KillmailTime:       time.Date(2026, time.March, 10, 12, 30, 0, 0, time.UTC),
+			RecommendedAmount:  1_250_000,
+			FinalAmount:        1_250_000,
+			ReviewStatus:       model.SrpReviewApproved,
+			PayoutStatus:       model.SrpPayoutNotPaid,
+			LockedIskPerCredit: srpInt64Ptr(1_000_000),
 		},
 		{
-			UserID:            202,
-			CharacterID:       90002002,
-			CharacterName:     "Pilot B",
-			KillmailID:        880102,
-			ShipTypeID:        222,
-			ShipName:          "Basilisk",
-			SolarSystemID:     30000142,
-			KillmailTime:      time.Date(2026, time.March, 10, 12, 40, 0, 0, time.UTC),
-			RecommendedAmount: 2_500_000,
-			FinalAmount:       2_500_000,
-			ReviewStatus:      model.SrpReviewApproved,
-			PayoutStatus:      model.SrpPayoutNotPaid,
+			UserID:             202,
+			CharacterID:        90002002,
+			CharacterName:      "Pilot B",
+			KillmailID:         880102,
+			ShipTypeID:         222,
+			ShipName:           "Basilisk",
+			SolarSystemID:      30000142,
+			KillmailTime:       time.Date(2026, time.March, 10, 12, 40, 0, 0, time.UTC),
+			RecommendedAmount:  2_500_000,
+			FinalAmount:        2_500_000,
+			ReviewStatus:       model.SrpReviewApproved,
+			PayoutStatus:       model.SrpPayoutNotPaid,
+			LockedIskPerCredit: srpInt64Ptr(1_000_000),
 		},
 		{
-			UserID:            201,
-			CharacterID:       90002003,
-			CharacterName:     "Pilot C",
-			KillmailID:        880103,
-			ShipTypeID:        333,
-			ShipName:          "Oneiros",
-			SolarSystemID:     30000142,
-			KillmailTime:      time.Date(2026, time.March, 10, 12, 50, 0, 0, time.UTC),
-			RecommendedAmount: 500_000,
-			FinalAmount:       500_000,
-			ReviewStatus:      model.SrpReviewApproved,
-			PayoutStatus:      model.SrpPayoutNotPaid,
+			UserID:             201,
+			CharacterID:        90002003,
+			CharacterName:      "Pilot C",
+			KillmailID:         880103,
+			ShipTypeID:         333,
+			ShipName:           "Oneiros",
+			SolarSystemID:      30000142,
+			KillmailTime:       time.Date(2026, time.March, 10, 12, 50, 0, 0, time.UTC),
+			RecommendedAmount:  500_000,
+			FinalAmount:        500_000,
+			ReviewStatus:       model.SrpReviewApproved,
+			PayoutStatus:       model.SrpPayoutNotPaid,
+			LockedIskPerCredit: srpInt64Ptr(1_000_000),
 		},
 		{
 			UserID:            203,
@@ -836,21 +856,26 @@ func TestPayoutAsFuxiCoinStoresPayerAsWalletOperator(t *testing.T) {
 	db := newSrpServiceTestDB(t)
 	originalDB := global.DB
 	global.DB = db
+	withSrpCreditRateForTests(t, 1_000_000)
 	defer func() { global.DB = originalDB }()
+	if err := db.Create(&model.SystemConfig{Key: model.SysConfigSalarySRP, Value: "10"}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	app := &model.SrpApplication{
-		UserID:            201,
-		CharacterID:       90002001,
-		CharacterName:     "Pilot A",
-		KillmailID:        880201,
-		ShipTypeID:        111,
-		ShipName:          "Scimitar",
-		SolarSystemID:     30000142,
-		KillmailTime:      time.Date(2026, time.March, 10, 12, 30, 0, 0, time.UTC),
-		RecommendedAmount: 1_250_000,
-		FinalAmount:       1_250_000,
-		ReviewStatus:      model.SrpReviewApproved,
-		PayoutStatus:      model.SrpPayoutNotPaid,
+		UserID:             201,
+		CharacterID:        90002001,
+		CharacterName:      "Pilot A",
+		KillmailID:         880201,
+		ShipTypeID:         111,
+		ShipName:           "Scimitar",
+		SolarSystemID:      30000142,
+		KillmailTime:       time.Date(2026, time.March, 10, 12, 30, 0, 0, time.UTC),
+		RecommendedAmount:  1_250_000,
+		FinalAmount:        1_250_000,
+		ReviewStatus:       model.SrpReviewApproved,
+		PayoutStatus:       model.SrpPayoutNotPaid,
+		LockedIskPerCredit: srpInt64Ptr(1_000_000),
 	}
 	if err := db.Create(app).Error; err != nil {
 		t.Fatalf("create app: %v", err)
@@ -920,21 +945,22 @@ func TestSubmitApplicationResubmitsRejectedApplicationAndClearsReviewFields(t *t
 	reviewerID := uint(99)
 	reviewedAt := now.Add(-30 * time.Minute)
 	app := &model.SrpApplication{
-		UserID:            42,
-		CharacterID:       90001001,
-		CharacterName:     "Pilot One",
-		KillmailID:        880111,
-		ShipTypeID:        22436,
-		SolarSystemID:     30000142,
-		KillmailTime:      now.Add(-1 * time.Hour),
-		Note:              "old note",
-		RecommendedAmount: 1,
-		FinalAmount:       2,
-		ReviewStatus:      model.SrpReviewRejected,
-		PayoutStatus:      model.SrpPayoutNotPaid,
-		ReviewNote:        "old reject",
-		ReviewedBy:        &reviewerID,
-		ReviewedAt:        &reviewedAt,
+		UserID:             42,
+		CharacterID:        90001001,
+		CharacterName:      "Pilot One",
+		KillmailID:         880111,
+		ShipTypeID:         22436,
+		SolarSystemID:      30000142,
+		KillmailTime:       now.Add(-1 * time.Hour),
+		Note:               "old note",
+		RecommendedAmount:  1,
+		FinalAmount:        2,
+		ReviewStatus:       model.SrpReviewRejected,
+		PayoutStatus:       model.SrpPayoutNotPaid,
+		ReviewNote:         "old reject",
+		ReviewedBy:         &reviewerID,
+		ReviewedAt:         &reviewedAt,
+		LockedIskPerCredit: srpInt64Ptr(3_000_000),
 	}
 	if err := db.Create(app).Error; err != nil {
 		t.Fatalf("create srp application: %v", err)
@@ -1512,6 +1538,14 @@ func newSrpServiceForTests() *SrpService {
 	}
 }
 
+func withSrpCreditRateForTests(t *testing.T, iskPerCredit int64) {
+	t.Helper()
+	previous := global.Config
+	rate := iskPerCredit
+	global.Config = &config.Config{Currency: config.CurrencyConfig{IskPerCredit: &rate}}
+	t.Cleanup(func() { global.Config = previous })
+}
+
 func TestReviewApplicationWritesApprovalAuditEvent(t *testing.T) {
 	db := newSrpServiceTestDB(t)
 	previous := global.DB
@@ -1564,6 +1598,10 @@ func TestReviewApplicationWritesApprovalAuditEvent(t *testing.T) {
 }
 
 func strPtr(value string) *string {
+	return &value
+}
+
+func srpInt64Ptr(value int64) *int64 {
 	return &value
 }
 

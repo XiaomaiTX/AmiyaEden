@@ -231,10 +231,15 @@ components:
       enum: [launcher, seat_profile]
     AdmissionTarget:
       type: object
-      required: [corporation_id, name]
+      required: [corporation_id, name, required_evidence]
       properties:
         corporation_id: { type: integer, format: int64 }
         name: { type: string }
+        required_evidence:
+          type: array
+          uniqueItems: true
+          description: Evidence kinds new-member applications to this target must provide, configured per target; empty means none.
+          items: { $ref: '#/components/schemas/AdmissionEvidenceKind' }
     AdmissionCharacterOption:
       type: object
       required: [character_id, character_name, corporation_id]
@@ -263,7 +268,7 @@ components:
         character_name: { type: string }
     AdmissionApplication:
       type: object
-      required: [id, user_id, kind, target_corporation_id, status, version, applicant_name, primary_character_id, qq, discord_id, note, submitted_at, handled_by, handler_name, closed_at, rejection_reason, evidence_expires_at, characters, created_at, updated_at]
+      required: [id, user_id, kind, target_corporation_id, status, version, applicant_name, primary_character_id, qq, discord_id, note, submitted_at, handled_by, handler_name, closed_at, rejection_reason, evidence_expires_at, characters, required_evidence, created_at, updated_at]
       properties:
         id: { type: integer, x-go-type: uint }
         user_id: { type: integer, x-go-type: uint }
@@ -283,6 +288,11 @@ components:
         rejection_reason: { type: string }
         evidence_expires_at: { type: string, format: date-time, nullable: true }
         characters: { type: array, items: { $ref: '#/components/schemas/AdmissionCharacter' } }
+        required_evidence:
+          type: array
+          uniqueItems: true
+          description: Required-evidence snapshot recorded when the application is submitted. Alt applications always report an empty array; existing applications receive their snapshot during the manual 3.0 upgrade.
+          items: { $ref: '#/components/schemas/AdmissionEvidenceKind' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     AdmissionListItem:
@@ -292,6 +302,7 @@ components:
           required: [blacklisted]
           properties:
             blacklisted: { type: boolean, description: Only pending applications the reader can review are screened. }
+            blacklist_screening: { type: string, enum: [available, unavailable], description: "Only for a pending application the reader can review. An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and no flag is raised. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers." }
     AdmissionPage:
       type: object
       required: [list, total, page, pageSize]
@@ -357,10 +368,11 @@ components:
           type: array
           description: Only for a pending application the reader can review; empty otherwise.
           items: { $ref: '#/components/schemas/AdmissionBlacklistHit' }
+        blacklist_screening: { type: string, enum: [available, unavailable], description: "An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and hits stay empty. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers." }
     AdmissionMultipartInput:
       type: object
       required: [payload]
-      description: Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; evidence requirements depend on the application kind and any retained evidence.
+      description: Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; the required kinds come from the application's required_evidence snapshot (or the selected target for a new application). Alt applications never accept uploads.
       properties:
         payload:
           type: string

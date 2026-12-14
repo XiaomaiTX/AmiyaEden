@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 
 	"gorm.io/gorm"
 )
@@ -25,12 +24,6 @@ const (
 
 var (
 	ErrInvalidCorporationAccessPolicy = errors.New("军团能力策略配置无效")
-	parsedCorpPolicyCache             struct {
-		mu  sync.RWMutex
-		raw string
-		cfg CorporationPolicyConfig
-		ok  bool
-	}
 )
 
 type CorporationPolicyConfig struct {
@@ -94,10 +87,6 @@ func (s *CorporationPolicyService) UpdatePolicies(raw CorporationPolicyConfig) e
 	return nil
 }
 
-// InvalidateCache is retained as a no-op for call-site compatibility during
-// Stage 0A. Cross-instance freshness now comes from the shared SysConfig Redis
-// cache and DB fallback. The in-process cache was removed because updates only
-// invalidated the local process, leaving other instances stale indefinitely.
 func (s *CorporationPolicyService) InvalidateCache() {}
 
 func (s *CorporationPolicyService) BuildUserPolicyContext(userID uint) UserCorpPolicyContext {
@@ -289,7 +278,7 @@ func normalizeCorpPolicyConfig(raw CorporationPolicyConfig) (CorporationPolicyCo
 		cfg.Version = 1
 	}
 	if cfg.DefaultMode == "" {
-		cfg.DefaultMode = corpPolicyDefaultModeAllow
+		cfg.DefaultMode = corpPolicyDefaultModeDeny
 	}
 	if cfg.DefaultMode != corpPolicyDefaultModeDeny && cfg.DefaultMode != corpPolicyDefaultModeAllow {
 		return CorporationPolicyConfig{}, fmt.Errorf("%w: default_mode 仅允许 allow 或 deny", ErrInvalidCorporationAccessPolicy)
@@ -351,40 +340,25 @@ func normalizeCorpPolicyConfig(raw CorporationPolicyConfig) (CorporationPolicyCo
 }
 
 func (s *CorporationPolicyService) loadPoliciesReadOnly() CorporationPolicyConfig {
-	raw, err := s.cfgRepo.Get(model.SysConfigCorporationAccessPolicies, "")
-	if err != nil || raw == "" {
-		return defaultCorpPolicyConfig()
+	raw, found, err := s.cfgRepo.GetStrict(model.SysConfigCorporationAccessPolicies)
+	if err != nil {
+		return failClosedCorpPolicyConfig()
 	}
-	return parseStoredPoliciesCached(raw)
+	if !found || raw == "" {
+		return failClosedCorpPolicyConfig()
+	}
+	return parseStoredPolicies(raw)
 }
 
 func (s *CorporationPolicyService) loadPoliciesTxReadOnly(tx *gorm.DB) CorporationPolicyConfig {
-	raw, err := s.cfgRepo.GetTx(tx, model.SysConfigCorporationAccessPolicies, "")
-	if err != nil || raw == "" {
-		return defaultCorpPolicyConfig()
+	raw, found, err := s.cfgRepo.GetStrictTx(tx, model.SysConfigCorporationAccessPolicies)
+	if err != nil {
+		return failClosedCorpPolicyConfig()
 	}
-	return parseStoredPoliciesCached(raw)
-}
-
-// parseStoredPoliciesCached avoids repeating JSON decoding and normalization on
-// every authenticated request while preserving cross-instance freshness because
-// the cache key is the exact raw blob fetched from Redis/DB.
-func parseStoredPoliciesCached(raw string) CorporationPolicyConfig {
-	parsedCorpPolicyCache.mu.RLock()
-	if parsedCorpPolicyCache.ok && parsedCorpPolicyCache.raw == raw {
-		cfg := parsedCorpPolicyCache.cfg
-		parsedCorpPolicyCache.mu.RUnlock()
-		return cfg
+	if !found || raw == "" {
+		return failClosedCorpPolicyConfig()
 	}
-	parsedCorpPolicyCache.mu.RUnlock()
-
-	parsed := parseStoredPolicies(raw)
-	parsedCorpPolicyCache.mu.Lock()
-	parsedCorpPolicyCache.raw = raw
-	parsedCorpPolicyCache.cfg = parsed
-	parsedCorpPolicyCache.ok = true
-	parsedCorpPolicyCache.mu.Unlock()
-	return parsed
+	return parseStoredPolicies(raw)
 }
 
 func cloneCorpPolicyConfig(cfg CorporationPolicyConfig) CorporationPolicyConfig {
@@ -405,14 +379,13 @@ func cloneCorpPolicyConfig(cfg CorporationPolicyConfig) CorporationPolicyConfig 
 }
 
 // parseStoredPolicies decodes a stored JSON blob into a policy config.
-// Legacy capabilities that are no longer enforced are silently dropped on
-// read; the caller surfaces them separately via StoredLegacyCapabilities so
-// the config UI can render an "invalid legacy" warning. Writes always reject
-// unenforced keys, so legacy entries disappear on the next save.
 func parseStoredPolicies(raw string) CorporationPolicyConfig {
 	var parsed CorporationPolicyConfig
 	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		return defaultCorpPolicyConfig()
+		return failClosedCorpPolicyConfig()
+	}
+	if parsed.DefaultMode != corpPolicyDefaultModeAllow && parsed.DefaultMode != corpPolicyDefaultModeDeny {
+		return failClosedCorpPolicyConfig()
 	}
 	normalized, err := normalizeCorpPolicyConfig(parsed)
 	if err == nil {
@@ -421,6 +394,14 @@ func parseStoredPolicies(raw string) CorporationPolicyConfig {
 	// Stored config contains legacy capabilities. Fall back to a lenient
 	// normalization that drops unknown keys so reads still succeed.
 	return normalizeStoredCorpPolicyConfig(parsed)
+}
+
+func failClosedCorpPolicyConfig() CorporationPolicyConfig {
+	return CorporationPolicyConfig{
+		Version:     1,
+		DefaultMode: corpPolicyDefaultModeDeny,
+		Policies:    []CorporationPolicy{},
+	}
 }
 
 // normalizeStoredCorpPolicyConfig is a read-only normalizer that drops
@@ -436,7 +417,7 @@ func normalizeStoredCorpPolicyConfig(raw CorporationPolicyConfig) CorporationPol
 		cfg.Version = 1
 	}
 	if cfg.DefaultMode != corpPolicyDefaultModeDeny && cfg.DefaultMode != corpPolicyDefaultModeAllow {
-		cfg.DefaultMode = corpPolicyDefaultModeAllow
+		cfg.DefaultMode = corpPolicyDefaultModeDeny
 	}
 	normalizedPolicies := make([]CorporationPolicy, 0, len(cfg.Policies))
 	seenCorpID := make(map[int64]struct{}, len(cfg.Policies))
@@ -501,8 +482,8 @@ func (s *CorporationPolicyService) StoredLegacyCapabilities() map[int64][]string
 	if s == nil || s.cfgRepo == nil {
 		return result
 	}
-	raw, err := s.cfgRepo.Get(model.SysConfigCorporationAccessPolicies, "")
-	if err != nil || raw == "" {
+	raw, found, err := s.cfgRepo.GetStrict(model.SysConfigCorporationAccessPolicies)
+	if err != nil || !found || raw == "" {
 		return result
 	}
 	var parsed CorporationPolicyConfig
@@ -517,14 +498,6 @@ func (s *CorporationPolicyService) StoredLegacyCapabilities() map[int64][]string
 		}
 	}
 	return result
-}
-
-func defaultCorpPolicyConfig() CorporationPolicyConfig {
-	return CorporationPolicyConfig{
-		Version:     1,
-		DefaultMode: corpPolicyDefaultModeAllow,
-		Policies:    []CorporationPolicy{},
-	}
 }
 
 func matchCorporationPolicy(cfg CorporationPolicyConfig, corporationID int64) (CorporationPolicy, bool) {

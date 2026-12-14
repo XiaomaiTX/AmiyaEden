@@ -61,7 +61,7 @@
       </ElCard>
 
       <ElCard shadow="never" class="mt-4">
-        <ElButton type="primary" :disabled="saving" @click="handleSave">
+        <ElButton type="primary" :disabled="saving || !settingsLoaded" @click="handleSave">
           {{ t('system.newbroSettings.save') }}
         </ElButton>
       </ElCard>
@@ -93,11 +93,13 @@
   const formRef = ref<FormInstance>()
   const loading = ref(false)
   const saving = ref(false)
+  // 加载成功前禁止保存，避免把初始占位金额覆盖回已保存配置。
+  const settingsLoaded = ref(false)
   const titleKey = 'newbro.recruitLink.settingsTab'
   const subtitleKey = 'newbro.recruitLink.settingsSubtitle'
   const form = reactive<NewbroRecruitSettings>({
     recruit_qq_url: '',
-    recruit_reward_amount: 50,
+    recruit_reward_amount: 0,
     recruit_cooldown_days: 90
   })
 
@@ -140,6 +142,7 @@
     try {
       const data = await unwrapContract(getRecruitSettings())
       applyRecruitSettings(data)
+      settingsLoaded.value = true
     } finally {
       loading.value = false
     }

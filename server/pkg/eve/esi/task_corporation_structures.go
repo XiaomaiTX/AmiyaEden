@@ -130,7 +130,15 @@ func (t *CorporationStructuresTask) Execute(ctx *TaskContext) error {
 		Pluck("corporation_id", &corporationID).Error; err != nil {
 		return fmt.Errorf("query corporation id: %w", err)
 	}
-	if !isCorporationAllowed(corporationID, utils.GetAllowCorporations()) {
+	provider, err := global.OrganizationIdentity()
+	if err != nil {
+		return fmt.Errorf("resolve organization identity: %w", err)
+	}
+	allowCorporations, err := utils.LoadAllowCorporationsForPrimary(provider.PrimaryCorporationID())
+	if err != nil {
+		return fmt.Errorf("load allow corporations: %w", err)
+	}
+	if !isCorporationAllowed(corporationID, allowCorporations) {
 		corpStructuresLogger().Debug("[ESI] 人物所在军团不在 allow_corporations，跳过军团建筑刷新",
 			zap.Int64("character_id", ctx.CharacterID),
 			zap.Int64("corporation_id", corporationID))

@@ -63,7 +63,7 @@ func (r *FuxiHallRepository) Characters(ids []int64) ([]model.EveCharacter, erro
 	if len(ids) == 0 {
 		return chars, nil
 	}
-	err := r.db.Select("character_id", "user_id", "fuxi_legion_tenure_days").Where("character_id IN ?", ids).Find(&chars).Error
+	err := r.db.Select("character_id", "user_id", "tenure_days", "tenure_scope_version").Where("character_id IN ?", ids).Find(&chars).Error
 	return chars, err
 }
 

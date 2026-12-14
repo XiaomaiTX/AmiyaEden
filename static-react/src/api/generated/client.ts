@@ -31,7 +31,7 @@ export interface EveCharacter {
   token_expiry: string;
   token_invalid: boolean;
   birthday?: string;
-  fuxi_legion_tenure_days?: number;
+  tenure_days?: number;
   corporation_id: number;
   alliance_id?: number;
   faction_id?: number;
@@ -526,6 +526,8 @@ export const AdmissionEvidenceKind = {
 export interface AdmissionTarget {
   corporation_id: number;
   name: string;
+  /** Evidence kinds new-member applications to this target must provide, configured per target; empty means none. */
+  required_evidence: AdmissionEvidenceKind[];
 }
 
 export interface AdmissionCharacterOption {
@@ -573,13 +575,29 @@ export interface AdmissionApplication {
   /** @nullable */
   evidence_expires_at: string | null;
   characters: AdmissionCharacter[];
+  /** Required-evidence snapshot recorded when the application is submitted. Alt applications always report an empty array; existing applications receive their snapshot during the manual 3.0 upgrade. */
+  required_evidence: AdmissionEvidenceKind[];
   created_at: string;
   updated_at: string;
 }
 
+/**
+ * Only for a pending application the reader can review. An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and no flag is raised. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+ */
+export type AdmissionListItemAllOfBlacklistScreening = typeof AdmissionListItemAllOfBlacklistScreening[keyof typeof AdmissionListItemAllOfBlacklistScreening];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const AdmissionListItemAllOfBlacklistScreening = {
+  available: 'available',
+  unavailable: 'unavailable',
+} as const;
+
 export type AdmissionListItemAllOf = {
   /** Only pending applications the reader can review are screened. */
   blacklisted: boolean;
+  /** Only for a pending application the reader can review. An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and no flag is raised. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers. */
+  blacklist_screening?: AdmissionListItemAllOfBlacklistScreening;
 };
 
 export type AdmissionListItem = AdmissionApplication & AdmissionListItemAllOf;
@@ -632,6 +650,18 @@ export interface AdmissionBlacklistHit {
   reason: string;
 }
 
+/**
+ * An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and hits stay empty. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers.
+ */
+export type AdmissionDetailBlacklistScreening = typeof AdmissionDetailBlacklistScreening[keyof typeof AdmissionDetailBlacklistScreening];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const AdmissionDetailBlacklistScreening = {
+  available: 'available',
+  unavailable: 'unavailable',
+} as const;
+
 export interface AdmissionDetail {
   application: AdmissionApplication;
   evidence: AdmissionEvidence[];
@@ -641,10 +671,12 @@ export interface AdmissionDetail {
   is_owner: boolean;
   /** Only for a pending application the reader can review; empty otherwise. */
   blacklist_hits: AdmissionBlacklistHit[];
+  /** An unconfigured blacklist source means this install does not use the blacklist: the field is omitted and hits stay empty. unavailable means a source is configured but has no trusted mirror; invitation is refused until it recovers. */
+  blacklist_screening?: AdmissionDetailBlacklistScreening;
 }
 
 /**
- * Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; evidence requirements depend on the application kind and any retained evidence.
+ * Entire multipart body is limited to 5 MiB. Each image is limited to 2 MiB; the required kinds come from the application's required_evidence snapshot (or the selected target for a new application). Alt applications never accept uploads.
  */
 export interface AdmissionMultipartInput {
   /** A plain text field containing a JSON object conforming to AdmissionWriteInput. */
@@ -6592,9 +6624,77 @@ export interface EveRegistrationSuccess {
   data: EveRegistrationResult;
 }
 
+/**
+ * Install-level public outbound links. Only configured keys appear; an absent key means this installation declares no such link and the consumer hides the entry point. No key has a built-in fallback address, so an empty object and an omitted links field both mean "no links".
+ */
+export interface PublicSiteConfigLinks {
+  /** Static SRP application help page owned by the organization. */
+  srp_help?: string;
+  /** Static SeAT member list page. */
+  seat_directory?: string;
+  /** Character detail path prefix that consumers append a concrete character address to. */
+  seat_profile_base?: string;
+  /** Public community invite address, not a member personal Discord identifier. */
+  discord?: string;
+  /** Recruiting guide page. */
+  recruit_guide?: string;
+}
+
+/**
+ * Non-sensitive site branding projection, safe for anonymous readers before login. It carries only display strings and public links and never a corporation or alliance ID, an organization slug, a credential or an administrative option.
+ */
+export interface PublicSiteConfig {
+  /** Organization display name; configuration validation keeps it non-empty. */
+  display_name: string;
+  /** Site title as declared. An empty string means the installer declared no extra title, and the display layer falls back to display_name. */
+  site_title: string;
+  /**
+   * Custom wallet display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.
+   * @minLength 1
+   */
+  wallet_label?: string;
+  /**
+   * Custom hall display label as saved by an administrator. Only configured non-empty labels are projected; an absent key means this installation uses the built-in default label.
+   * @minLength 1
+   */
+  hall_label?: string;
+  links?: PublicSiteConfigLinks;
+}
+
+export type PublicSiteConfigSuccessCode = typeof PublicSiteConfigSuccessCode[keyof typeof PublicSiteConfigSuccessCode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const PublicSiteConfigSuccessCode = {
+  NUMBER_200: 200,
+} as const;
+
+export interface PublicSiteConfigSuccess {
+  code: PublicSiteConfigSuccessCode;
+  msg: string;
+  data: PublicSiteConfig;
+}
+
 export interface SystemBasicConfig {
   corp_id: number;
   site_title: string;
+  /**
+   * Custom wallet display label. Absent means this installation uses the built-in default label.
+   * @minLength 1
+   */
+  wallet_label?: string;
+  /**
+   * Custom hall display label. Absent means this installation uses the built-in default label.
+   * @minLength 1
+   */
+  hall_label?: string;
+}
+
+export interface SystemDisplayLabelsInput {
+  /** Trimmed at save; an empty string restores the built-in default label. */
+  wallet_label: string;
+  /** Trimmed at save; an empty string restores the built-in default label. */
+  hall_label: string;
 }
 
 export interface SystemAllowedCorporations {
@@ -9424,6 +9524,8 @@ export type UpdateCorporationAccessPolicies200 = NullSuccess | BusinessError;
 export type UpdateCharacterESIRestrictionConfig200 = NullSuccess | BusinessError;
 
 export type UpdateMumbleConfig200 = NullSuccess | BusinessError;
+
+export type UpdateDisplayLabels200 = NullSuccess | BusinessError;
 
 export type UpdateSDEConfig200 = NullSuccess | BusinessError;
 
@@ -12381,6 +12483,15 @@ export const unbindEveCharacter = (
       options);
     }
   
+export const getPublicSiteConfig = (
+    
+ options?: SecondParameter<typeof contractRequest<PublicSiteConfigSuccess>>,) => {
+      return contractRequest<PublicSiteConfigSuccess>(
+      {url: `/api/v1/public/site-config`, method: 'GET'
+    },
+      options);
+    }
+  
 export const getBasicConfig = (
     
  options?: SecondParameter<typeof contractRequest<SystemBasicConfigSuccess>>,) => {
@@ -12466,6 +12577,17 @@ export const updateMumbleConfig = (
       {url: `/api/v1/system/basic-config/mumble`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: systemMumbleConfigInput
+    },
+      options);
+    }
+  
+export const updateDisplayLabels = (
+    systemDisplayLabelsInput: SystemDisplayLabelsInput,
+ options?: SecondParameter<typeof contractRequest<UpdateDisplayLabels200>>,) => {
+      return contractRequest<UpdateDisplayLabels200>(
+      {url: `/api/v1/system/basic-config/display-labels`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: systemDisplayLabelsInput
     },
       options);
     }
@@ -13414,6 +13536,7 @@ export type ListMyEveCharactersResult = NonNullable<Awaited<ReturnType<typeof li
 export type GetEveSsoBindResult = NonNullable<Awaited<ReturnType<typeof getEveSsoBind>>>
 export type SetPrimaryEveCharacterResult = NonNullable<Awaited<ReturnType<typeof setPrimaryEveCharacter>>>
 export type UnbindEveCharacterResult = NonNullable<Awaited<ReturnType<typeof unbindEveCharacter>>>
+export type GetPublicSiteConfigResult = NonNullable<Awaited<ReturnType<typeof getPublicSiteConfig>>>
 export type GetBasicConfigResult = NonNullable<Awaited<ReturnType<typeof getBasicConfig>>>
 export type GetAllowCorporationsResult = NonNullable<Awaited<ReturnType<typeof getAllowCorporations>>>
 export type UpdateAllowCorporationsResult = NonNullable<Awaited<ReturnType<typeof updateAllowCorporations>>>
@@ -13423,6 +13546,7 @@ export type GetCharacterESIRestrictionConfigResult = NonNullable<Awaited<ReturnT
 export type UpdateCharacterESIRestrictionConfigResult = NonNullable<Awaited<ReturnType<typeof updateCharacterESIRestrictionConfig>>>
 export type GetMumbleConfigResult = NonNullable<Awaited<ReturnType<typeof getMumbleConfig>>>
 export type UpdateMumbleConfigResult = NonNullable<Awaited<ReturnType<typeof updateMumbleConfig>>>
+export type UpdateDisplayLabelsResult = NonNullable<Awaited<ReturnType<typeof updateDisplayLabels>>>
 export type GetSDEConfigResult = NonNullable<Awaited<ReturnType<typeof getSDEConfig>>>
 export type UpdateSDEConfigResult = NonNullable<Awaited<ReturnType<typeof updateSDEConfig>>>
 export type GetSDEStatusResult = NonNullable<Awaited<ReturnType<typeof getSDEStatus>>>

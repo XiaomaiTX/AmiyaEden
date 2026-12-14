@@ -13,7 +13,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getCorporationPapSummary } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
@@ -25,8 +25,6 @@ import type {
   FleetCorporationPapOverviewPeriod as PapSummaryPeriod,
 } from '@/api/generated/client'
 import { getErrorMessage, ShopBadge } from './shop-page-utils'
-
-const defaultTickers = ['FUXI', 'FMA.1']
 
 function periodClass(value: string) {
   switch (value) {
@@ -59,7 +57,7 @@ export function OperationCorporationPapPage() {
   const [total, setTotal] = useState(0)
   const [period, setPeriod] = useState<PapSummaryPeriod>('last_month')
   const [year, setYear] = useState(currentYear)
-  const [tickerText, setTickerText] = useState(defaultTickers.join(', '))
+  const [tickerText, setTickerText] = useState('')
 
   const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
@@ -76,7 +74,26 @@ export function OperationCorporationPapPage() {
     [tickerText]
   )
 
+  // Discards responses from superseded requests (e.g. filters cleared while in flight).
+  const requestSeq = useRef(0)
+
   const loadData = useCallback(async () => {
+    if (tickerList.length === 0) {
+      requestSeq.current += 1
+      setLoading(false)
+      setError(null)
+      setRecords([])
+      setTotal(0)
+      setOverview({
+        filtered_pap_total: 0,
+        filtered_strat_op_total: 0,
+        all_pap_total: 0,
+        filtered_user_count: 0,
+        period,
+      })
+      return
+    }
+    const requestId = ++requestSeq.current
     setLoading(true)
     setError(null)
     try {
@@ -86,10 +103,11 @@ export function OperationCorporationPapPage() {
           size: pageSize,
           period,
           year: period === 'at_year' ? year : undefined,
-          corp_tickers: tickerList.join(',') || undefined,
+          corp_tickers: tickerList.join(','),
         }),
         'fetch corporation pap summary failed'
       )
+      if (requestId !== requestSeq.current) return
       setRecords(response.list ?? [])
       setTotal(response.total ?? 0)
       setPage(response.page ?? page)
@@ -104,6 +122,7 @@ export function OperationCorporationPapPage() {
         }
       )
     } catch (caughtError) {
+      if (requestId !== requestSeq.current) return
       setError(getErrorMessage(caughtError, t('fleet.corporationPap.loadFailed')))
       setRecords([])
       setTotal(0)
@@ -115,7 +134,9 @@ export function OperationCorporationPapPage() {
         period,
       })
     } finally {
-      setLoading(false)
+      if (requestId === requestSeq.current) {
+        setLoading(false)
+      }
     }
   }, [page, pageSize, period, t, tickerList, year])
 

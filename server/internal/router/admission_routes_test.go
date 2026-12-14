@@ -1,12 +1,15 @@
 package router
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
-	"amiya-eden/internal/utils"
+	"amiya-eden/internal/repository"
 	"amiya-eden/pkg/jwt"
 	"bytes"
 	"encoding/json"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"image"
 	"image/jpeg"
 	"mime/multipart"
@@ -14,21 +17,54 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 )
+
+func synthSiteConfigIdentity(t *testing.T, corpID int64, slug, displayName, siteTitle string) *global.InstallationIdentity {
+	t.Helper()
+	identity, err := global.NewInstallationIdentity(&config.Config{Organization: &config.OrganizationConfig{
+		Slug: slug, PrimaryCorporationID: corpID, DisplayName: displayName, SiteTitle: siteTitle,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity
+}
 
 func TestAdmissionRealRoutesAllowGuestAndScopeRecruiter(t *testing.T) {
 	r, _, guestToken, _ := newFuxiHallRouteTestRouter(t)
 	_ = global.Redis.Close()
 	global.Redis = redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 	db := global.DB
+	global.Config.Organization = &config.OrganizationConfig{AdmissionTargets: []config.AdmissionTargetConfig{
+		{CorporationID: model.SystemCorporationID, DisplayName: "Synthetic Legion", RequiredEvidence: []string{model.AdmissionEvidenceLauncher, model.AdmissionEvidenceSeatProfile}},
+		{CorporationID: model.AdmissionFMACorporationID, DisplayName: "Synthetic Academy", RequiredEvidence: []string{model.AdmissionEvidenceLauncher, model.AdmissionEvidenceSeatProfile}},
+	}}
+	previous, _ := global.OrganizationIdentity()
+	t.Cleanup(func() {
+		if previous == nil {
+			if err := global.SetOrganizationIdentity(nil); err != nil {
+				t.Fatalf("复位组织身份失败: %v", err)
+			}
+			return
+		}
+		identity, ok := previous.(*global.InstallationIdentity)
+		if !ok {
+			t.Fatalf("OrganizationIdentity() 返回了非预期类型 %T", previous)
+		}
+		if err := global.SetOrganizationIdentity(identity); err != nil {
+			t.Fatalf("恢复组织身份失败: %v", err)
+		}
+	})
+	if err := global.SetOrganizationIdentity(
+		synthSiteConfigIdentity(t, model.SystemCorporationID, "admission-routes-synth", "Synthetic Collective", "Synthetic Eden")); err != nil {
+		t.Fatalf("注入合成身份失败: %v", err)
+	}
 	if err := db.AutoMigrate(&model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}, &model.AdmissionApplication{}, &model.AdmissionCharacter{}, &model.AdmissionCharacterClaim{}, &model.AdmissionEvidence{}, &model.AdmissionProcessingEvent{}, &model.AdmissionSalary{}, &model.AuditEvent{}, &model.BlacklistEntry{}); err != nil {
 		t.Fatal(err)
 	}
-	utils.InvalidateAllowCorporationsCache()
-	t.Cleanup(utils.InvalidateAllowCorporationsCache)
+	if err := repository.NewSysConfigRepository().SetInt64Slice(model.SysConfigAllowCorporations, []int64{model.SystemCorporationID, model.AdmissionFMACorporationID}, "test"); err != nil {
+		t.Fatal(err)
+	}
 	db.Model(&model.User{}).Where("id = ?", 2).Updates(map[string]interface{}{"nickname": "Guest applicant", "primary_character_id": 1002})
 	for _, item := range []interface{}{&model.EveCharacter{CharacterID: 1002, CharacterName: "Applicant", UserID: 2, CorporationID: 1001}, &model.EveCharacter{CharacterID: 1001, CharacterName: "Recruiter", UserID: 1, CorporationID: model.SystemCorporationID}, &model.UserRole{UserID: 1, RoleCode: model.RoleRecruiter}, &model.EveCharacterCorpRole{CharacterID: 1001, CorporationID: model.SystemCorporationID, CorpRole: "Director"}} {
 		if err := db.Create(item).Error; err != nil {

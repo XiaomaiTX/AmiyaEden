@@ -90,7 +90,12 @@
             </ElFormItem>
 
             <ElFormItem>
-              <ElButton type="primary" :loading="configSaving" @click="handleSaveAutoApproveConfig">
+              <ElButton
+                type="primary"
+                :loading="configSaving"
+                :disabled="!configLoaded"
+                @click="handleSaveAutoApproveConfig"
+              >
                 {{ t('common.save') }}
               </ElButton>
             </ElFormItem>
@@ -514,7 +519,7 @@
   const configSaving = ref(false)
   const configLoaded = ref(false)
   const autoApproveConfig = reactive<WelfareAutoApproveConfig>({
-    auto_approve_fuxi_coin_threshold: 500
+    auto_approve_fuxi_coin_threshold: 0
   })
 
   async function loadAutoApproveConfig() {

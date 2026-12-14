@@ -259,6 +259,7 @@ func (s *AutoSrpService) processOneMember(
 			now := time.Now()
 			app.ReviewedAt = &now
 			app.ReviewNote = autoApproveReviewNote()
+			app.LockedIskPerCredit = currentSrpCreditRateSnapshot()
 		}
 
 		if err := s.srpRepo.CreateApplication(app); err != nil {

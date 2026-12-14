@@ -18,9 +18,14 @@ import (
 func InitDB() {
 	cfg := global.Config.Database
 
+	businessTZ, err := global.Config.ResolveBusinessTimeZone()
+	if err != nil {
+		global.Logger.Fatal("业务时区配置无效，拒绝建立数据库连接", zap.Error(err))
+	}
+
 	dsn := fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s TimeZone=Asia/Shanghai",
-		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode,
+		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s TimeZone=%s",
+		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode, businessTZ,
 	)
 
 	// GORM 日志级别
@@ -53,11 +58,11 @@ func InitDB() {
 	global.DB = db
 	global.Logger.Info("数据库连接成功", zap.String("host", cfg.Host), zap.String("db", cfg.DBName))
 
-	// 自动迁移
+	// 创建当前版本模型表结构
 	autoMigrate(db)
 }
 
-// autoMigrate 自动迁移数据库表结构
+// autoMigrate 创建当前版本表结构并初始化业务必需内容
 func autoMigrate(db *gorm.DB) {
 	if err := db.AutoMigrate(
 		&model.Announcement{}, &model.AnnouncementRead{}, &model.AnnouncementImage{},
@@ -149,14 +154,18 @@ func autoMigrate(db *gorm.DB) {
 		&model.TaskSchedule{},
 		&model.TaskExecution{},
 		&model.SystemConfig{},
-		// 伏羲大厅相关表
+		&model.AdmissionApplication{}, &model.AdmissionCharacter{},
+		&model.AdmissionCharacterClaim{}, &model.AdmissionEvidence{},
+		&model.AdmissionProcessingEvent{}, &model.AdmissionSalary{},
+		&model.BlacklistEntry{}, &model.BlacklistUnresolvedName{},
+		&model.BlacklistRefreshRun{}, &model.BlacklistRefreshAttempt{},
+		// 荣誉墙相关表
 		&model.FuxiHallPage{},
 		&model.FuxiHallCard{},
 		// RBAC 权限相关表
 		&model.UserRole{},
+		&model.EsiRoleMapping{}, &model.EsiTitleMapping{},
 		// ESI 自动权限映射表
-		&model.EsiRoleMapping{},
-		&model.EsiTitleMapping{},
 		&model.EveCharacterCorpRole{},
 		// 工单系统
 		&model.Ticket{},
@@ -174,51 +183,16 @@ func autoMigrate(db *gorm.DB) {
 		global.Logger.Fatal("QQ 官方机器人数据库迁移失败", zap.Error(err))
 	}
 
-	// 清理旧列/旧表（GORM AutoMigrate 不会自动删除）
-	if err := migrateSalarySettings(db); err != nil {
-		global.Logger.Fatal("工资配置迁移失败", zap.Error(err))
-	}
-	if err := migrateAdmissions(db); err != nil {
-		global.Logger.Fatal("军团申请迁移失败", zap.Error(err))
-	}
-	if err := migrateBlacklist(db); err != nil {
-		global.Logger.Fatal("联盟黑名单迁移失败", zap.Error(err))
-	}
-	if err := migrateRequiredUserContact(db); err != nil {
-		global.Logger.Fatal("强制用户联系方式迁移失败", zap.Error(err))
-	}
-	ensureFuxiHallSchema(db)
-	if err := migrateFuxiHall(db); err != nil {
-		global.Logger.Fatal("Failed to migrate Fuxi Hall", zap.Error(err))
-	}
-	ensureSkillPlanScopes(db)
-	dropObsoleteSchema(db)
 	ensureCustomIndexes(db)
+	ensureDefaultTicketCategories(db)
+	page := model.NewDefaultFuxiHallPage(string(model.FuxiHallPageFame))
+	if err := db.Where("page_key = ?", page.PageKey).FirstOrCreate(&page).Error; err != nil {
+		global.Logger.Fatal("初始化荣誉墙页面失败", zap.Error(err))
+	}
+
 	if err := service.ReconcileStructureServiceCatalog(); err != nil {
 		global.Logger.Warn("修复建筑服务目录失败", zap.Error(err))
 	}
-
-	// 数据迁移：user_role / esi 映射表从 role_id 迁移到 role_code，然后删除 role 表
-	roleSvc := service.NewRoleService()
-	roleSvc.MigrateUserRoleTableToCode()
-	roleSvc.MigrateEsiMappingsToCode()
-
-	// 折叠废弃的 mumble 单节点展示配置到 mumble.public_nodes
-	service.NewSysConfigService().MigrateLegacyMumblePublicNodes()
-
-	// 删除旧的 role 表（迁移完成后不再需要）
-	if db.Migrator().HasTable("role") {
-		if err := db.Migrator().DropTable("role"); err != nil {
-			global.Logger.Warn("删除旧 role 表失败", zap.Error(err))
-		} else {
-			global.Logger.Info("已删除旧 role 表")
-		}
-	}
-
-	// 迁移旧 User.Role 字段到 user_role 表
-	roleSvc.MigrateExistingUsers()
-
-	ensureDefaultTicketCategories(db)
 }
 
 func ensureDefaultTicketCategories(db *gorm.DB) {
@@ -243,90 +217,6 @@ func ensureDefaultTicketCategories(db *gorm.DB) {
 		}
 		if err := db.Create(&defaults[i]).Error; err != nil {
 			global.Logger.Warn("创建默认工单分类失败", zap.Error(err), zap.String("name", defaults[i].Name))
-		}
-	}
-}
-
-func ensureFuxiHallSchema(db *gorm.DB) {
-	migrator := db.Migrator()
-	if !migrator.HasColumn("fuxi_hall_card", "title_tags") {
-		if err := migrator.AddColumn(&model.FuxiHallCard{}, "TitleTags"); err != nil {
-			global.Logger.Warn("补齐 fuxi_hall_card.title_tags 失败", zap.Error(err))
-		}
-	}
-	if !migrator.HasColumn("fuxi_hall_card", "welfare_delivery_offset") {
-		if err := migrator.AddColumn(&model.FuxiHallCard{}, "WelfareDeliveryOffset"); err != nil {
-			global.Logger.Warn("补齐 fuxi_hall_card.welfare_delivery_offset 失败", zap.Error(err))
-		}
-	}
-}
-
-func ensureSkillPlanScopes(db *gorm.DB) {
-	if err := db.Exec(
-		`UPDATE skill_plan SET plan_scope = ? WHERE plan_scope IS NULL OR plan_scope = ''`,
-		model.SkillPlanScopeCorp,
-	).Error; err != nil {
-		global.Logger.Warn("回填 skill_plan.plan_scope 失败", zap.Error(err))
-	}
-}
-
-// dropObsoleteSchema 删除历史遗留的已被移除的列和表
-type obsoleteColumnDrop struct {
-	table string
-	col   string
-}
-
-func obsoleteColumnDrops() []obsoleteColumnDrop {
-	return []obsoleteColumnDrop{
-		{table: "fleet_config_fitting", col: "eft"},
-		{table: "fleet_config_fitting", col: "ship_name"},
-		{table: "user", col: "avatar"},
-		{table: "eve_character", col: "portrait_url"},
-		{table: "hall_of_fame_card", col: "avatar"},
-		{table: "fuxi_hall_card", col: "style_preset"},
-		{table: "fuxi_hall_card", col: "badge_tone"},
-		{table: "fuxi_hall_card", col: "cover_height"},
-		{table: "fuxi_hall_card", col: "cover_image"},
-		{table: "fuxi_hall_card", col: "title"},
-		{table: "ticket", col: "priority"},
-	}
-}
-
-func obsoleteTables() []string {
-	return []string{
-		"newbro_captain_affiliation", "captain_bounty_attribution", "captain_bounty_sync_state", "captain_reward_settlement", "newbro_player_state",
-		"shop_lottery_record",
-		"shop_lottery_prize",
-		"shop_lottery_activity",
-		"shop_redeem_code",
-		"srp_payout_mail_log",
-		"eve_character_notification",
-	}
-}
-
-func dropObsoleteSchema(db *gorm.DB) {
-	if err := cleanupLegacyCaptainData(db); err != nil {
-		panic(err)
-	}
-
-	migrator := db.Migrator()
-	for _, d := range obsoleteColumnDrops() {
-		if migrator.HasColumn(d.table, d.col) {
-			if err := migrator.DropColumn(d.table, d.col); err != nil {
-				global.Logger.Warn("删除旧列失败", zap.String("table", d.table), zap.String("col", d.col), zap.Error(err))
-			} else {
-				global.Logger.Info("已删除旧列", zap.String("table", d.table), zap.String("col", d.col))
-			}
-		}
-	}
-
-	for _, table := range obsoleteTables() {
-		if migrator.HasTable(table) {
-			if err := migrator.DropTable(table); err != nil {
-				global.Logger.Warn("删除旧表失败", zap.String("table", table), zap.Error(err))
-			} else {
-				global.Logger.Info("已删除旧表", zap.String("table", table))
-			}
 		}
 	}
 }
@@ -402,25 +292,4 @@ func assetIndexStatements() []string {
 		`CREATE INDEX IF NOT EXISTS idx_eve_character_asset_char_item ON eve_character_asset (character_id, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_eve_character_asset_location ON eve_character_asset (location_id)`,
 	}
-}
-
-// cleanupLegacyCaptainData intentionally preserves all wallet balances and journal rows.
-func cleanupLegacyCaptainData(db *gorm.DB) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		names := []string{"captain_attribution_sync", "captain_reward_processing"}
-		for _, table := range []string{"task_executions", "task_schedules"} {
-			if tx.Migrator().HasTable(table) {
-				if err := tx.Table(table).Where("task_name IN ?", names).Delete(map[string]interface{}{}).Error; err != nil {
-					return err
-				}
-			}
-		}
-		if tx.Migrator().HasTable("system_config") {
-			keys := []string{"newbro.max_character_sp", "newbro.multi_character_sp", "newbro.multi_character_threshold", "newbro.refresh_interval_days", "newbro.bonus_rate", "mentor.mentee_max_character_sp", "mentor.mentee_max_account_age_days"}
-			if err := tx.Table("system_config").Where("key IN ?", keys).Delete(map[string]interface{}{}).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }

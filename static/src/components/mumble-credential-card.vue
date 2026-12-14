@@ -94,6 +94,9 @@
 
   defineProps<{ canonicalName: string }>()
   const { t } = useI18n()
+
+  const silentErrors = { showErrorMessage: false }
+
   const status = ref<MumbleCredentialStatus | null>(null)
   const secret = ref('')
   const busy = ref(false)
@@ -101,7 +104,7 @@
   async function load() {
     busy.value = true
     try {
-      status.value = await unwrapContract(getMumbleCredential())
+      status.value = await unwrapContract(getMumbleCredential(silentErrors))
     } catch {
       ElMessage.error(t('mumble.credential.loadFailed'))
     } finally {
@@ -126,7 +129,7 @@
     busy.value = true
     try {
       const result = await unwrapContract(
-        rotate ? renewMumbleCredential() : issueMumbleCredential()
+        rotate ? renewMumbleCredential(silentErrors) : issueMumbleCredential(silentErrors)
       )
       status.value = result.credential
       secret.value = result.password
@@ -149,7 +152,7 @@
         }
       )
       busy.value = true
-      await unwrapContract(deleteMumbleCredential())
+      await unwrapContract(deleteMumbleCredential(silentErrors))
       if (status.value) status.value.enabled = false
       secret.value = ''
       ElMessage.success(t('mumble.credential.revoked'))

@@ -90,7 +90,7 @@
                 v-for="item in reviewTargets"
                 :key="item.corporation_id"
                 :value="String(item.corporation_id)"
-                :label="targetName(item.corporation_id)"
+                :label="item.name"
             /></ElSelect>
             <ElButton @click="resetFilters">{{ t('common.reset') }}</ElButton>
           </div>
@@ -140,6 +140,13 @@
             <ElTag v-if="row.blacklisted" class="blacklist-tag" type="danger" effect="dark">{{
               t('admissions.blacklist.tag')
             }}</ElTag>
+            <ElTag
+              v-if="mode === 'review' && row.blacklist_screening === 'unavailable'"
+              class="blacklist-tag"
+              type="warning"
+              effect="light"
+              >{{ t('admissions.blacklist.unavailableTag') }}</ElTag
+            >
             <div v-if="row.closed_at" class="processing-result">
               <p>{{ t('admissions.operator') }}: {{ row.handler_name }}</p>
               <time :datetime="row.closed_at">{{ date(row.closed_at) }}</time>
@@ -160,7 +167,7 @@
                 v-if="canInviteFromList(row)"
                 :label="t('admissions.invited')"
                 el-type="success"
-                :disabled="row.blacklisted"
+                :disabled="row.blacklisted || row.blacklist_screening === 'unavailable'"
                 @click="process('invited', row)" /><ArtButtonTable
                 :label="t('admissions.detail')"
                 el-type="primary"
@@ -273,7 +280,7 @@
             >
           </ElDescriptions>
           <ElAlert
-            v-if="detail.application.kind === 'new_member' && !detail.evidence.length"
+            v-if="expiredEvidenceNotice"
             class="evidence-notice"
             type="warning"
             :closable="false"
@@ -313,9 +320,16 @@
                 </li>
               </ul>
             </ElAlert>
+            <ElAlert
+              v-if="detail.blacklist_screening === 'unavailable'"
+              type="warning"
+              :closable="false"
+              show-icon
+              :title="t('admissions.blacklist.unavailableWarning')"
+            />
             <ElAlert type="info" :closable="false" show-icon :title="t('admissions.manual')" />
             <ElAlert
-              v-if="detail.application.kind === 'new_member'"
+              v-if="reviewEvidenceNotice"
               type="warning"
               :closable="false"
               show-icon
@@ -335,7 +349,11 @@
               <div class="actions">
                 <ElButton
                   type="success"
-                  :disabled="busy || detail.blacklist_hits.length > 0"
+                  :disabled="
+                    busy ||
+                    detail.blacklist_hits.length > 0 ||
+                    detail.blacklist_screening === 'unavailable'
+                  "
                   @click="process('invited')"
                   >{{ t('admissions.invitedAction') }}</ElButton
                 >
@@ -394,6 +412,7 @@
   } from '@/api/generated/client'
   import AdmissionForm from './admission-form.vue'
   import EvidenceImage from './evidence-image.vue'
+  import { readRequiredEvidence } from './evidence-requirements'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { operationSalaryMessage } from '@/utils/operation-salary'
   const { t } = useI18n()
@@ -417,6 +436,22 @@
   )
   const isList = computed(() => !id.value && (mode.value === 'review' || mode.value === 'history'))
   const detail = ref<AdmissionDetail | null>(null)
+  // 无材料要求的申请没有可到期或可比对的截图，不展示相应提示。
+  const expiredEvidenceNotice = computed(() => {
+    const value = detail.value
+    if (!value || value.application.kind !== 'new_member') return false
+    return value.evidence.length === 0 && readRequiredEvidence(value.application).length > 0
+  })
+  const reviewEvidenceNotice = computed(() => {
+    const value = detail.value
+    return (
+      !!value &&
+      value.application.kind === 'new_member' &&
+      (['launcher', 'seat_profile'] as const).every((kind) =>
+        readRequiredEvidence(value.application).includes(kind)
+      )
+    )
+  })
   const list = ref<AdmissionList | null>(null)
   const page = ref(1)
   const status = ref('pending')
@@ -437,7 +472,9 @@
       ) ?? []
   )
   const date = (value: string) => new Date(value).toLocaleString()
-  const targetName = (id: number) => t(`admissions.corporations.${id}`)
+  const targetName = (id: number) =>
+    admissions.context?.targets.find((item) => item.corporation_id === id)?.name ??
+    t('admissions.targetId', { id })
   const characterNames = (app: AdmissionApplication) =>
     app.characters.map((char) => char.character_name).join(', ')
   const blacklistValue = (hit: AdmissionBlacklistHit) =>

@@ -87,8 +87,8 @@ func (r *UserRepository) UpdateRole(id uint, role string) error {
 type UserFilter struct {
 	Keyword           string // 匹配昵称、QQ 或已绑定人物名（不区分大小写）
 	Status            *int
-	Role              string  // 单职权筛选，仅匹配当前 user_role 关联
-	AllowCorporations []int64 // 非空时只返回属于这些军团的用户
+	Role              string // 单职权筛选，仅匹配当前 user_role 关联
+	AllowCorporations []int64
 }
 
 // GetByPrimaryCharacterID 根据主人物 ID 查询用户
@@ -164,7 +164,10 @@ func buildUserListQuery(db *gorm.DB, filter UserFilter) *gorm.DB {
 			filter.Role,
 		)
 	}
-	if len(filter.AllowCorporations) > 0 {
+	if filter.AllowCorporations != nil {
+		if len(filter.AllowCorporations) == 0 {
+			return query.Where("1 = 0")
+		}
 		query = query.Where("id IN (SELECT DISTINCT user_id FROM eve_character WHERE corporation_id IN ?)", filter.AllowCorporations)
 	}
 

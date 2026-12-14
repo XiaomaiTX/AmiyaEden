@@ -138,7 +138,6 @@ export const appPageLoaders: Record<AppPageType, LazyRoute> = {
   ),
   'system-pap': lazyNamed(() => import('@/pages/system-pap-page'), 'SystemPAPPage'),
   'system-auto-role': lazyNamed(() => import('@/pages/system-auto-role-page'), 'SystemAutoRolePage'),
-  'system-user-center': lazyNamed(() => import('@/pages/system-user-center-page'), 'SystemUserCenterPage'),
   'system-webhook': lazyNamed(() => import('@/pages/system-webhook-page'), 'SystemWebhookPage'),
   'system-qq-official': lazyNamed(
     () => import('@/pages/system-qq-official-page'),

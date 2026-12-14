@@ -97,13 +97,13 @@ const enUS = {
   },
   refund: {
     isk: 'ISK',
-    coin: 'Fuxi Coins',
+    coin: '{walletLabel}',
     title: 'Captain tax refund',
     manage: 'Review captain refunds',
     settings: 'Captain Refund Settings',
     settingsTitle: 'Captain Refund and Newbro Eligibility Settings',
     settingsHint:
-      "Newbro eligibility rules are shared by captain refunds and mentor applications. Total SP across all bound characters and the oldest character's age must each be at or below their configured limits. Users with no bound characters or any missing character data are ineligible. Age uses the in-game character birthday, not website registration time. 1 Fuxi coin = 1 million ISK.",
+      "Newbro eligibility rules are shared by captain refunds and mentor applications. Total SP across all bound characters and the oldest character's age must each be at or below their configured limits. Users with no bound characters or any missing character data are ineligible. Age uses the in-game character birthday, not website registration time. Conversion to {walletLabel} uses the installation-configured exchange rate; refer to the server-calculated preview.",
     hint: "Uses locally synchronized bounty journals within the last 30 days; enter the range in EVE UTC. The captain's bounty in the selected system counts directly. A member bounty counts only when a same-type journal in the same system is within five minutes of a captain journal. At least one eligible newbro member must have qualifying bounty. Any claimed reward journal blocks the whole application.",
     captain: 'Captain character',
     system: 'Solar system',
@@ -117,7 +117,7 @@ const enUS = {
     details: 'View details',
     bounty: 'Bounty',
     taxRate: 'Refund tax rate',
-    reward: 'Reward (Fuxi coins)',
+    reward: 'Reward ({walletLabel})',
     character: 'Character',
     newbro: 'Newbro eligibility',
     sp: 'User total character SP',
@@ -218,7 +218,7 @@ const enUS = {
   },
 
   salaryManagement: {
-    confirmSalary: 'On successful completion, you will receive {amount} Fuxi coins in salary.',
+    confirmSalary: 'On successful completion, you will receive {amount} {walletLabel} in salary.',
     title: 'Salary management',
     description:
       'Recruitment, welfare and shop salaries are per application or order. SRP salary is per payout operation; a batch pays one salary. All authorized human operators earn equally. Automatic payouts earn no operator salary. Set an amount to 0 to disable it.',
@@ -232,8 +232,8 @@ const enUS = {
     fc_salary_monthly_limit: 'Monthly count limit',
     fcHint:
       'Existing FC payout rules apply. A monthly count limit of 0 prevents new FC salary payments.',
-    unit: 'Fuxi coins per item',
-    perOperationUnit: 'Fuxi coins per operation',
+    unit: '{walletLabel} per item',
+    perOperationUnit: '{walletLabel} per operation',
     loading: 'Loading salary settings…',
     loadFailed: 'Unable to load salary settings. Please retry.',
     saveFailed: 'Unable to save. Please retry.',
@@ -255,14 +255,11 @@ const enUS = {
     launcher: 'Game launcher screenshot',
     seat_profile: 'Completed alliance SeAT profile',
     seatHint:
-      'Bind every character shown in your launcher screenshot to {seat}, and bind your QQ in {seat} — expand the images below for instructions. Recruiters will compare your launcher and {seat} screenshots to verify that your {seat} bindings are correct.',
+      'Check the bound characters and contact details in {seat} as required by this corporation, then upload the screenshots requested for this application.',
     seat: 'alliance SeAT',
     required: 'Required',
-    corporations: {
-      '98185110':
-        'Fuxi Main Corporation (main character requires at least 7 million SP; existing Fuxi members have no SP requirement for alts)',
-      '98824507': 'Fuxi Newcomer Corporation (Fuxi Military Academy)',
-    },
+    noTargets: 'No target corporations are available for applications.',
+    chooseTarget: 'Choose a target corporation',
     altHint:
       'Bind all your alts to {seat}; they do not all need to be bound to corporation SeAT. You may submit an application with just one alt and list the others and your circumstances in the note for recruiters to check and approve together.',
     altBindHint:
@@ -273,8 +270,7 @@ const enUS = {
     bindHint:
       'Use Bind another character to link every character joining together to this account first.',
     bind: 'Manage bound characters',
-    qqGuide: 'How to fill in QQ',
-    doneGuide: 'Completed profile example',
+    recruitGuide: 'Application guide',
     zoom: 'View full image',
     submit: 'Submit application',
     save: 'Save changes',
@@ -308,7 +304,7 @@ const enUS = {
     manual: 'Invite every character in game first, then mark the application as invited here.',
     reviewEvidence:
       'Compare the character counts in the launcher and alliance SeAT screenshots, and check that every character matches. Ask the applicant to bind any missing characters. You may reject the application if many characters are missing or the applicant is unwilling to complete binding.',
-    expired: 'Evidence has expired. Upload both screenshots before resubmitting.',
+    expired: 'Evidence has expired. Upload the required screenshots again before resubmitting.',
     expires: 'Evidence expires',
     events: 'Processing history',
     salary: 'Application salary',
@@ -336,11 +332,17 @@ const enUS = {
         'Your wallet is disabled by corporation policy. The application remains pending. Contact a super admin to adjust the policy, then retry.',
       blacklisted:
         'The applicant matches the alliance blacklist and cannot be registered as invited. You can still reject.',
+      blacklistSourceUnconfigured:
+        'The alliance blacklist source configuration is invalid, so screening cannot run. Contact an administrator to fix blacklist.google_sheet_id and blacklist.google_sheet_gid, then retry. The application status is unchanged.',
+      blacklistSnapshotUnavailable:
+        'The alliance blacklist is not ready, so screening cannot run. Try again later, or ask an administrator to refresh the blacklist. The application status is unchanged.',
       internal: 'The operation was not completed. Refresh and retry.',
     },
     blacklist: {
       warning: 'The applicant matches the alliance blacklist and cannot be registered as invited',
       tag: 'Blacklisted',
+      screeningUnavailable:
+        'Alliance blacklist screening is unavailable. You cannot mark this application as invited, but you can still reject it.',
     },
     kind: 'Application type',
   },
@@ -451,11 +453,11 @@ const enUS = {
       skillPlanning: 'Skill Planning',
       welfare: 'Corp Welfare',
       newbro: 'Newbro Support',
-      shop: 'Fuxi Store',
+      shop: 'Shop',
       srp: 'SRP',
       ticket: 'Ticket Center',
       system: 'System Settings',
-      fuxiHall: 'Fuxi Hall',
+      fuxiHall: '{hallLabel}',
     },
     dashboard: {
       console: 'Console',
@@ -511,7 +513,7 @@ const enUS = {
       browse: 'Browse Products',
       manage: 'Shop Management',
       orderManage: 'Order Manage',
-      wallet: 'Fuxi Coin Wallet',
+      wallet: '{walletLabel}',
     },
     srp: {
       apply: 'SRP Apply',
@@ -536,7 +538,7 @@ const enUS = {
       blacklist: 'Blacklist',
       user: 'User Manage',
       taskManager: 'Task Manager',
-      wallet: 'Fuxi Coin Wallet Management',
+      wallet: '{walletLabel} Management',
       audit: 'Audit Logs',
       papExchange: 'PAP Exchange',
       pap: 'Alliance PAP',
@@ -547,8 +549,8 @@ const enUS = {
       basicConfig: 'Basic Config',
     },
     fuxiHall: {
-      fame: 'Fuxi Hall of Fame',
-      manage: 'Fuxi Hall Management',
+      fame: '{hallLabel}',
+      manage: '{hallLabel} Management',
     },
   },
   dashboardSkillReadiness: {
@@ -639,12 +641,11 @@ const enUS = {
       },
     },
     fame: {
-      title: 'Fuxi Hall of Fame',
       current: 'Current management',
       qq: 'QQ',
       copyQQ: 'Copy QQ number',
       copyCharacterName: 'Copy character name',
-      tenure: 'Main character total time in Fuxi',
+      tenure: 'Main character total time in this organization',
       duration: '{years} years {months} months',
       unknown: 'No record yet',
       editMine: 'Edit my card',
@@ -687,7 +688,7 @@ const enUS = {
     public: {
       emptyTitle: 'No Members Yet',
       emptySubtitle: 'Admins can add cards from the management page',
-      loadFailed: 'Failed to load Fuxi Hall page',
+      loadFailed: 'Failed to load {hallLabel} page',
     },
     manage: {
       addCard: 'Add Card',
@@ -721,7 +722,7 @@ const enUS = {
       saveSuccess: 'Saved successfully',
       saveFailed: 'Save failed',
       deleteSuccess: 'Deleted successfully',
-      loadFailed: 'Failed to load Fuxi Hall management data',
+      loadFailed: 'Failed to load {hallLabel} management data',
       sortFailed: 'Failed to save ordering',
     },
   },
@@ -1059,7 +1060,7 @@ const enUS = {
     },
   },
   walletAdmin: {
-    title: 'Wallet Management',
+    title: '{walletLabel} Management',
     subtitle: 'Manage user wallets, transactions, logs, and analytics.',
     loading: 'Loading wallet data...',
     loadFailed: 'Failed to load wallet data.',
@@ -1157,7 +1158,14 @@ const enUS = {
       ratio: 'Ratio',
     },
   },
+  display: { walletDefault: 'Balance', hallDefault: 'Corporation Hall' },
   systemBasicConfig: {
+    displayLabels: {
+      title: 'Display names',
+      wallet_label: 'Balance name',
+      hall_label: 'Corporation hall name',
+      hint: 'Up to 40 characters each; clear to restore defaults. Display only: amounts and exchange rates are unchanged.',
+    },
     title: 'Basic Config',
     subtitle: 'Maintain system identity, allowed corporations, and SDE settings.',
     loading: 'Loading basic config...',
@@ -1168,9 +1176,13 @@ const enUS = {
     },
     allowCorporations: {
       title: 'Allowed Corporations',
-      subtitle: 'One corporation ID per line. The system will always include Fuxi Legion {corpId}.',
+      subtitle: "One corporation ID per line. The system will always include the current installation's primary corporation {corpId}.",
       placeholder: 'Enter one corporation ID per line',
-      hint: 'Fuxi Legion {corpId} will always be preserved automatically.',
+      loadFailed: 'Could not load the saved corporation list. The field below is a replacement draft, not the current list. Replacing it may change access for other corporations.',
+      replace: 'Replace allowed corporations',
+      replacePlaceholder: 'Enter replacement corporation IDs, one per line',
+      replaceConfirm: 'The current list could not be loaded. Replace it with these corporation IDs? Any other saved IDs will be removed.\n\n{ids}',
+      hint: "The current installation's primary corporation {corpId} will always be preserved automatically.",
     },
     mumble: {
       title: 'Mumble Connection',
@@ -1210,48 +1222,6 @@ const enUS = {
       saveFailed: 'Failed to save.',
       saving: 'Saving...',
       invalidCorpId: 'Enter a valid corporation ID.',
-    },
-  },
-  userCenter: {
-    title: 'User Center',
-    subtitle: 'Show the current account snapshot and edit a local draft.',
-    unnamed: 'Unnamed account',
-    tags: {
-      focus: 'User Experience',
-      design: 'Visual Design',
-      chair: 'Interaction Chair',
-      team: 'Teamwork',
-    },
-    contact: {
-      email: 'Contact Email',
-      title: 'Profile Tag',
-      designer: 'Interaction Specialist',
-    },
-    profile: {
-      title: 'Profile',
-      subtitle: 'This page keeps a local draft only and does not submit to the backend.',
-      nickname: 'Nickname',
-      realName: 'Real Name',
-      sex: 'Gender',
-      sexMale: 'Male',
-      sexFemale: 'Female',
-      email: 'Email',
-      mobile: 'Mobile',
-      address: 'Address',
-      description: 'About Me',
-      edit: 'Edit',
-      save: 'Save',
-      saveSuccess: 'Profile draft saved',
-    },
-    password: {
-      title: 'Change Password',
-      subtitle: 'Demonstrates edit mode only, no backend call.',
-      current: 'Current Password',
-      next: 'New Password',
-      confirm: 'Confirm Password',
-      edit: 'Edit',
-      save: 'Save',
-      saveSuccess: 'Password draft saved',
     },
   },
   papExchange: {
@@ -1316,11 +1286,11 @@ const enUS = {
       esi_title_mapping_create: 'Create ESI title mapping',
       esi_title_mapping_delete: 'Delete ESI title mapping',
       corp_structure_authorization_update: 'Update corporation structure authorization',
-      fuxi_card_create: 'Create Fuxi Hall card',
+      fuxi_card_create: 'Create hall card',
       fuxi_contributions_refresh: 'Recalculate hall contributions',
-      fuxi_card_update: 'Update Fuxi Hall card',
-      fuxi_card_delete: 'Delete Fuxi Hall card',
-      fuxi_card_sort: 'Reorder Fuxi Hall cards',
+      fuxi_card_update: 'Update hall card',
+      fuxi_card_delete: 'Delete hall card',
+      fuxi_card_sort: 'Reorder hall cards',
       welfare_settings_update: 'Update welfare settings',
       task_schedule_update: 'Update task schedule',
       task_manual_run: 'Run task manually',
@@ -2083,10 +2053,10 @@ const enUS = {
     },
   },
   shop: {
-    currency: 'Fuxi Coin',
+    currency: '{walletLabel}',
     products: 'Products',
     myOrders: 'My Orders',
-    myBalance: 'My Balance',
+    myBalance: 'My {walletLabel}',
     unlimitedStock: 'Unlimited Stock',
     stockRemaining: '{n} left',
     limitPerUser: '{n} per user',
@@ -2155,7 +2125,7 @@ const enUS = {
     fields: {
       image: 'Image URL',
       description: 'Description',
-      price: 'Price (Fuxi Coin)',
+      price: 'Price ({walletLabel})',
       stock: 'Stock',
       maxPerUser: 'Limit per user',
       sort: 'Sort Order',
@@ -2164,7 +2134,7 @@ const enUS = {
     },
     columns: {
       image: 'Image',
-      price: 'Price (Fuxi Coin)',
+      price: 'Price ({walletLabel})',
       stock: 'Stock',
       limitPerUser: 'Limit',
       limitPeriod: 'Limit Period',
@@ -2175,8 +2145,8 @@ const enUS = {
     },
   },
   shopWallet: {
-    title: 'My Wallet',
-    subtitle: 'View your Fuxi Coin balance and transaction history.',
+    title: 'My {walletLabel}',
+    subtitle: 'View your {walletLabel} and transaction history.',
     loading: 'Loading wallet data...',
     loadFailed: 'Failed to load wallet data.',
     empty: 'No transaction data',
@@ -2477,7 +2447,7 @@ const enUS = {
       character_not_owned: 'the selected character is no longer owned by the applicant',
       age_limit: 'the character age limit is exceeded',
       minimum_pap: 'the minimum corporation PAP requirement is not met',
-      minimum_fuxi_legion_years: 'the Fuxi Legion tenure requirement is not met',
+      minimum_fuxi_legion_years: 'the organization tenure requirement is not met',
       evidence_missing: 'required evidence is missing',
       skill_plan: 'the skill-plan requirement is not met',
       unknown: 'an eligibility requirement is not met',
@@ -2531,7 +2501,7 @@ const enUS = {
     distModePerCharacter: 'Per Character',
     statusActive: 'Enabled',
     statusDisabled: 'Disabled',
-    payByFuxiCoin: 'Pay by Fuxi Coin',
+    payByFuxiCoin: 'Pay by {walletLabel}',
     sortOrder: 'Sort Order',
     requireSkillPlan: 'Require Skill Plan',
     requireEvidence: 'Require Evidence',
@@ -2775,7 +2745,7 @@ const enUS = {
     cards: {
       eveWalletBalance: 'EVE Wallet Balance',
       eveSkillPoints: 'EVE Skill Points',
-      systemWallet: 'Fuxi Coin',
+      systemWallet: '{walletLabel}',
       currentAlliancePap: 'Alliance PAP This Month',
     },
     fleetList: {

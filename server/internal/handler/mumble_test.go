@@ -14,10 +14,11 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestMumbleInternalEndpointsRejectJWTAndMalformedPayload(t *testing.T) {
+func newMumbleInternalTestRouter(t *testing.T) *gin.Engine {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	previousDB := global.DB
-	db, err := gorm.Open(sqlite.Open("file:mumble_handler_auth?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open("file:mumble_handler_auth_"+strings.ReplaceAll(t.Name(), "/", "_")+"?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
@@ -28,12 +29,18 @@ func TestMumbleInternalEndpointsRejectJWTAndMalformedPayload(t *testing.T) {
 		t.Fatalf("create config: %v", err)
 	}
 	global.DB = db
-	defer func() { global.DB = previousDB }()
+	t.Cleanup(func() { global.DB = previousDB })
 
 	router := gin.New()
 	h := NewMumbleHandler()
 	internal := router.Group("/api/internal/mumble/v1", middleware.RequireMumbleService())
 	internal.POST("/authenticate", h.Authenticate)
+	internal.POST("/identities/resolve", h.ResolveIdentities)
+	return router
+}
+
+func TestMumbleInternalEndpointsRejectJWTAndMalformedPayload(t *testing.T) {
+	router := newMumbleInternalTestRouter(t)
 
 	jwtRequest := httptest.NewRequest(http.MethodPost, "/api/internal/mumble/v1/authenticate", strings.NewReader(`{}`))
 	jwtRequest.Header.Set("Authorization", "Bearer eyJhbGciOiJIUzI1NiJ9.seat.jwt")

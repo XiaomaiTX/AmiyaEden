@@ -90,6 +90,9 @@ func blacklistError(err error) (int, string) {
 	if errors.Is(err, service.ErrBlacklistInvalidQuery) {
 		return response.CodeParamError, service.ErrBlacklistInvalidQuery.Error()
 	}
+	if errors.Is(err, service.ErrBlacklistSourceUnconfigured) {
+		return response.CodeBizError, service.ErrBlacklistSourceUnconfigured.Error()
+	}
 	for _, known := range blacklistUserErrors {
 		if errors.Is(err, known) {
 			return response.CodeBizError, known.Error()

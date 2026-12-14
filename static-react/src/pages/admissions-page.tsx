@@ -13,10 +13,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAdmissionContext } from '@/hooks/use-admission-context'
 import { useI18n } from '@/i18n'
-import { canAccessAdmission, compressAdmissionImage } from '@/lib/admissions'
+import {
+  canAccessAdmission,
+  compressAdmissionImage,
+  readRequiredEvidence,
+  requiredEvidenceFor,
+} from '@/lib/admissions'
 import { operationSalaryMessage } from '@/lib/operation-salary'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
 import { useSessionStore, useBadgeStore } from '@/stores'
+import { useSiteLink } from '@/stores/site-config-store'
 import type {
   AdmissionApplication,
   AdmissionBlacklistHit,
@@ -28,45 +34,76 @@ import type {
   AdmissionEvidenceKind as EvidenceKind,
 } from '@/api/generated/client'
 
-const evidenceKinds: EvidenceKind[] = ['launcher', 'seat_profile']
 const statusBadgeClass: Record<AdmissionStatus, string> = {
   pending: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
   invited: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
   rejected: 'bg-destructive/10 text-destructive',
 }
 const fieldClass = 'w-full rounded-md border border-input bg-background px-3 py-2'
+function admissionTargetName(targets: AdmissionContext['targets'] | undefined, id: number) {
+  return targets?.find((target) => target.corporation_id === id)?.name || String(id)
+}
+
 function errorKey(error: unknown) {
   return error instanceof Error && error.message.startsWith('admissions.errors.')
     ? error.message
     : 'admissions.errors.internal'
 }
 
-function AdmissionInstructions({ kind }: { kind: AdmissionKind }) {
+function AdmissionInstructions({
+  kind,
+  showSeatGuide,
+}: {
+  kind: AdmissionKind
+  showSeatGuide: boolean
+}) {
   const { t } = useI18n()
+  const seatDirectory = useSiteLink('seat_directory')
+  const recruitGuide = useSiteLink('recruit_guide')
+  // 目标未要求 SeAT 截图时不展示强制绑定说明（小号申请保持原有提示）。
+  if (kind === 'new_member' && !showSeatGuide) return null
   return (
-    <p
-      className={
-        kind === 'alt' ? 'font-semibold text-red-600 dark:text-red-400' : 'text-muted-foreground'
-      }
-    >
-      {t(kind === 'alt' ? 'admissions.altHint' : 'admissions.seatHint')
-        .split('{seat}')
-        .map((text, index) => (
-          <span key={index}>
-            {index > 0 && (
-              <a
-                className="text-blue-600 underline dark:text-blue-400"
-                href="https://seat.winterco.org/character/list"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('admissions.seat')}
-              </a>
-            )}
-            {text}
-          </span>
-        ))}
-    </p>
+    <>
+      <p
+        className={
+          kind === 'alt' ? 'font-semibold text-red-600 dark:text-red-400' : 'text-muted-foreground'
+        }
+      >
+        {t(kind === 'alt' ? 'admissions.altHint' : 'admissions.seatHint')
+          .split('{seat}')
+          .map((text, index) => (
+            <span key={index}>
+              {index > 0 &&
+                (seatDirectory ? (
+                  <a
+                    className="text-blue-600 underline dark:text-blue-400"
+                    href={seatDirectory}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('admissions.seat')}
+                  </a>
+                ) : (
+                  <span>{t('admissions.seat')}</span>
+                ))}
+              {text}
+            </span>
+          ))}
+      </p>
+      {/* 申请说明外链复用公开配置 links.recruit_guide；未配置时隐藏，不作为必填项。 */}
+      {recruitGuide && (
+        <p>
+          <a
+            className="text-blue-600 underline dark:text-blue-400"
+            href={recruitGuide}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('admissions.recruitGuide')}
+          </a>
+        </p>
+      )}
+    </>
   )
 }
 
@@ -134,7 +171,19 @@ function AdmissionForm({
   onSaved: (id: number) => void
 }) {
   const { t } = useI18n()
-  const [target, setTarget] = useState(application?.target_corporation_id ?? 98824507)
+  const [selectedTarget, setTarget] = useState(
+    application?.target_corporation_id ?? context.targets[0]?.corporation_id
+  )
+  const target = context.targets.find((item) => item.corporation_id === selectedTarget)
+  const hasTargets = context.targets.length > 0
+  // 新增/显式换目标按目标当前要求；同目标编辑或重提沿用申请快照。
+  const evidenceKinds = requiredEvidenceFor({
+    application,
+    applicationTargetId: application?.target_corporation_id,
+    selectedTargetId: selectedTarget,
+    target,
+  })
+  const requiresSeatProfile = kind === 'new_member' && evidenceKinds.includes('seat_profile')
   const [characters, setCharacters] = useState<number[]>(
     application?.characters.map((char) => char.character_id) ?? []
   )
@@ -162,10 +211,9 @@ function AdmissionForm({
       setBusy(false)
     }
   }
-  const targetName =
-    context.targets.find((item) => item.corporation_id === target)?.name ?? String(target)
   const submit = async (resubmit: boolean) => {
-    if (busy) return
+    if (busy || !target) return
+    const targetName = target.name || String(target.corporation_id)
     // 首次提交与补正重提前确认申请人已在游戏内提交入团申请；修改待处理申请不再询问。
     if (
       (!application || resubmit) &&
@@ -177,15 +225,21 @@ function AdmissionForm({
     setBusy(true)
     setError('')
     try {
+      // 只提交当前要求内的材料，换目标后残留的旧上传不会外发。
+      const payloadFiles: Partial<Record<EvidenceKind, Blob>> = {}
+      for (const kind of evidenceKinds) {
+        const blob = files[kind]
+        if (blob) payloadFiles[kind] = blob
+      }
       const result = await saveAdmission(
         {
           kind,
-          target_corporation_id: target,
+          target_corporation_id: target.corporation_id,
           character_ids: characters,
           ...(kind === 'alt' ? { note } : {}),
           expected_version: application?.version ?? 0,
         },
-        files,
+        payloadFiles,
         application?.id,
         resubmit
       )
@@ -211,7 +265,7 @@ function AdmissionForm({
           {t('admissions.bind')}
         </Link>
       </p>
-      <AdmissionInstructions kind={kind} />
+      <AdmissionInstructions kind={kind} showSeatGuide={requiresSeatProfile} />
       {kind === 'alt' && (
         <div>
           <h3 className="mb-1 font-medium">{t('admissions.contacts')}</h3>
@@ -225,16 +279,21 @@ function AdmissionForm({
         <span>{t('admissions.target')}</span>
         <select
           className={fieldClass}
-          disabled={busy}
-          value={target}
+          disabled={busy || !hasTargets}
+          value={target?.corporation_id ?? ''}
           onChange={(event) => {
             setTarget(Number(event.target.value))
             setCharacters([])
           }}
         >
+          {!target && (
+            <option value="" disabled>
+              {hasTargets ? t('admissions.chooseTarget') : ''}
+            </option>
+          )}
           {context.targets.map((item) => (
             <option key={item.corporation_id} value={item.corporation_id}>
-              {t(`admissions.corporations.${item.corporation_id}`)}
+              {item.name || String(item.corporation_id)}
             </option>
           ))}
         </select>
@@ -243,7 +302,7 @@ function AdmissionForm({
         <legend className="mb-2 font-medium">{t('admissions.characters')}</legend>
         <div className="grid max-w-[960px] grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2">
           {context.characters.map((char) => {
-            const disabled = busy || char.corporation_id === target
+            const disabled = busy || !target || char.corporation_id === target.corporation_id
             const selected = characters.includes(char.character_id)
             return (
               <label
@@ -300,7 +359,7 @@ function AdmissionForm({
           />
         </label>
       )}
-      {kind === 'new_member' && (
+      {kind === 'new_member' && evidenceKinds.length > 0 && (
         <>
           <div className="grid gap-4 lg:grid-cols-2">
             {evidenceKinds.map((kind) => (
@@ -327,37 +386,15 @@ function AdmissionForm({
               </label>
             ))}
           </div>
-          <details className="rounded-md border p-4">
-            <summary className="cursor-pointer font-medium">
-              {t('admissions.qqGuide')} / {t('admissions.doneGuide')}
-            </summary>
-            <div className="mt-4 grid gap-6 lg:grid-cols-2">
-              {[
-                ['qq-binding.png', 'qqGuide'],
-                ['seat-completed.png', 'doneGuide'],
-              ].map(([file, label]) => (
-                <figure key={file}>
-                  <figcaption className="mb-2">{t(`admissions.${label}`)}</figcaption>
-                  <a href={`/admissions/${file}`} target="_blank" rel="noreferrer">
-                    <img
-                      src={`/admissions/${file}`}
-                      alt={t(`admissions.${label}`)}
-                      className="max-h-[32rem] max-w-full object-contain object-left"
-                    />
-                  </a>
-                </figure>
-              ))}
-            </div>
-          </details>
         </>
       )}
-      {error && (
+      {(!hasTargets || error) && (
         <p role="alert" className="text-destructive">
-          {t(error)}
+          {t(!hasTargets ? 'admissions.noTargets' : error)}
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" isDisabled={busy || characters.length === 0}>
+        <Button type="submit" isDisabled={busy || !target || characters.length === 0}>
           {t(
             mustResubmit
               ? 'admissions.resubmit'
@@ -369,7 +406,7 @@ function AdmissionForm({
         {application?.status === 'rejected' && !mustResubmit && (
           <Button
             type="button"
-            isDisabled={busy || characters.length === 0}
+            isDisabled={busy || !target || characters.length === 0}
             onClick={() => void submit(true)}
           >
             {t('admissions.resubmit')}
@@ -629,7 +666,7 @@ export function AdmissionsPage() {
                   )
                   .map((item) => (
                     <option key={item.corporation_id} value={item.corporation_id}>
-                      {t(`admissions.corporations.${item.corporation_id}`)}
+                      {item.name || String(item.corporation_id)}
                     </option>
                   ))}
               </select>
@@ -654,7 +691,7 @@ export function AdmissionsPage() {
                     <td className="p-3">{app.applicant_name}</td>
                     <td className="p-3">{t(`admissions.${app.kind}`)}</td>
                     <td className="p-3">
-                      {t(`admissions.corporations.${app.target_corporation_id}`)}
+                      {admissionTargetName(context?.targets, app.target_corporation_id)}
                     </td>
                     <td className="p-3">
                       {app.characters.map((char) => char.character_name).join(', ')}
@@ -674,6 +711,11 @@ export function AdmissionsPage() {
                         <span className="ml-2 inline-flex rounded-md bg-destructive px-2 py-0.5 text-xs font-medium text-white">
                           {t('admissions.blacklist.tag')}
                         </span>
+                      )}
+                      {mode === 'review' && app.blacklist_screening === 'unavailable' && (
+                        <p className="mt-1 text-xs text-destructive">
+                          {t('admissions.blacklist.screeningUnavailable')}
+                        </p>
                       )}
                       {app.closed_at && (
                         <div className="mt-1 space-y-1 text-xs text-muted-foreground">
@@ -703,7 +745,9 @@ export function AdmissionsPage() {
                           <Button
                             type="button"
                             size="sm"
-                            isDisabled={busy || app.blacklisted}
+                            isDisabled={
+                              busy || app.blacklisted || app.blacklist_screening === 'unavailable'
+                            }
                             onClick={() => void process('invited', app)}
                           >
                             {t('admissions.invited')}
@@ -783,7 +827,7 @@ export function AdmissionsPage() {
               </h2>
               <p className="mt-2">
                 {t(`admissions.${detail.application.status}`)} ·{' '}
-                {t(`admissions.corporations.${detail.application.target_corporation_id}`)}
+                {admissionTargetName(context?.targets, detail.application.target_corporation_id)}
               </p>
               <p>{detail.application.characters.map((char) => char.character_name).join(', ')}</p>
               <p>{t(`admissions.${detail.application.kind}`)}</p>
@@ -816,9 +860,12 @@ export function AdmissionsPage() {
                   {new Date(detail.application.evidence_expires_at).toLocaleString()}
                 </p>
               )}
-              {detail.application.kind === 'new_member' && detail.evidence.length === 0 && (
-                <p className="text-destructive">{t('admissions.expired')}</p>
-              )}
+              {/* 无材料要求的申请没有可到期或可比对的截图，不展示相应提示。 */}
+              {detail.application.kind === 'new_member' &&
+                detail.evidence.length === 0 &&
+                readRequiredEvidence(detail.application).length > 0 && (
+                  <p className="text-destructive">{t('admissions.expired')}</p>
+                )}
             </CardContent>
           </Card>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -840,6 +887,14 @@ export function AdmissionsPage() {
                 <CardTitle>{t('admissions.reviewApplication')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {detail.blacklist_screening === 'unavailable' && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-destructive p-3 text-destructive"
+                  >
+                    {t('admissions.blacklist.screeningUnavailable')}
+                  </p>
+                )}
                 {detail.blacklist_hits.length > 0 && (
                   <div
                     role="alert"
@@ -861,11 +916,14 @@ export function AdmissionsPage() {
                   </div>
                 )}
                 <p>{t('admissions.manual')}</p>
-                {detail.application.kind === 'new_member' && (
-                  <p className="rounded-md bg-muted p-3 text-sm">
-                    {t('admissions.reviewEvidence')}
-                  </p>
-                )}
+                {detail.application.kind === 'new_member' &&
+                  (['launcher', 'seat_profile'] as const).every((kind) =>
+                    readRequiredEvidence(detail.application).includes(kind)
+                  ) && (
+                    <p className="rounded-md bg-muted p-3 text-sm">
+                      {t('admissions.reviewEvidence')}
+                    </p>
+                  )}
                 <label className="block space-y-2">
                   <span>{t('admissions.reason')}</span>
                   <textarea
@@ -879,7 +937,11 @@ export function AdmissionsPage() {
                 </label>
                 <div className="flex flex-wrap gap-3">
                   <Button
-                    isDisabled={busy || detail.blacklist_hits.length > 0}
+                    isDisabled={
+                      busy ||
+                      detail.blacklist_hits.length > 0 ||
+                      detail.blacklist_screening === 'unavailable'
+                    }
                     onClick={() => void process('invited')}
                   >
                     {t('admissions.invitedAction')}

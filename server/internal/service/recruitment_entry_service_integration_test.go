@@ -72,6 +72,15 @@ func newRecruitmentEntryServiceTestDB(t *testing.T) *gorm.DB {
 		&model.SystemWallet{},
 		&model.WalletTransaction{},
 	)
+
+	// 既有用例断言按既有金额 50 发放：严格读取下需显式保存过该行（缺行不再默认 50）。
+	if err := db.Create(&model.SystemConfig{
+		Key:   model.SysConfigNewbroRecruitRewardAmount,
+		Value: "50",
+		Desc:  "test recruit reward amount",
+	}).Error; err != nil {
+		t.Fatalf("seed recruit reward amount: %v", err)
+	}
 	seedWalletCapabilityEnabledUserForTests(t, db, 100, 90000100, 1001)
 	seedWalletCapabilityEnabledUserForTests(t, db, 200, 90000200, 1001)
 	seedWalletCapabilityEnabledUserForTests(t, db, 42, 90000042, 1001)

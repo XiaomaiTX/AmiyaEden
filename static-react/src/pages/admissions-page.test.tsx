@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { I18nProvider } from '@/i18n'
 import { usePreferenceStore } from '@/stores'
+import { useSiteConfigStore } from '@/stores/site-config-store'
 import { AdmissionsPage } from './admissions-page'
 import type { AdmissionContext, AdmissionDetail } from '@/api/generated/client'
 import { operationRates } from '@/api/generated/client'
@@ -57,8 +58,16 @@ function context(member = false): AdmissionContext {
     discord_id: 'discord-only',
     reviewable_corporation_ids: [],
     targets: [
-      { corporation_id: 98185110, name: 'Fuxi Legion' },
-      { corporation_id: 98824507, name: 'Fuxi Military Academy' },
+      {
+        corporation_id: 3001,
+        name: 'Aurora Corps',
+        required_evidence: ['launcher', 'seat_profile'],
+      },
+      {
+        corporation_id: 3002,
+        name: 'Borealis Corps',
+        required_evidence: ['launcher', 'seat_profile'],
+      },
     ],
     characters: [
       { character_id: 101, character_name: 'Pilot A', corporation_id: 1001 },
@@ -72,7 +81,8 @@ function detail(status: 'pending' | 'rejected' | 'invited' = 'pending'): Admissi
       id: 17,
       user_id: 1,
       kind: 'new_member',
-      target_corporation_id: 98185110,
+      target_corporation_id: 3001,
+      required_evidence: ['launcher', 'seat_profile'],
       status,
       version: 3,
       applicant_name: 'Applicant',
@@ -132,6 +142,14 @@ function open(path: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   usePreferenceStore.setState({ locale: 'zh-CN' })
+  useSiteConfigStore.setState({
+    config: {
+      display_name: 'Example Legion',
+      site_title: 'Example Eden',
+      links: { seat_directory: 'https://seat.example.test/character/list' },
+    },
+    loaded: true,
+  })
   mocks.context = context()
   vi.mocked(operationRates).mockResolvedValue({
     code: 200,
@@ -162,7 +180,7 @@ test('new submission requires confirming the in-game application first', () => {
   fireEvent.click(screen.getAllByRole('checkbox')[0])
   fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
   expect(confirm).toHaveBeenCalledWith(
-    '请先在游戏内向目标军团提交入团申请，再提交本申请。\n\n确认你已经在游戏内向 Fuxi Military Academy 提交入团申请？'
+    '请先在游戏内向目标军团提交入团申请，再提交本申请。\n\n确认你已经在游戏内向 Aurora Corps 提交入团申请？'
   )
   expect(mocks.save).not.toHaveBeenCalled()
 })
@@ -178,7 +196,7 @@ test('character tiles show portraits without IDs and support whole-tile multi-se
   mocks.context!.characters.push({
     character_id: 103,
     character_name: 'Already joined',
-    corporation_id: 98824507,
+    corporation_id: 3001,
   })
   open('/admissions/new')
   const group = screen.getByRole('group', { name: '本单加入人物' })
@@ -201,7 +219,7 @@ test('character tiles show portraits without IDs and support whole-tile multi-se
   await user.click(within(group).getByText('Already joined'))
   expect(joined).toBeDisabled()
   expect(joined).not.toBeChecked()
-  await user.selectOptions(screen.getByRole('combobox'), '98185110')
+  await user.selectOptions(screen.getByRole('combobox'), '3002')
   expect(pilotB).not.toBeChecked()
   expect(joined).toBeEnabled()
 })
@@ -210,36 +228,28 @@ test('Discord-only multi-character application has exactly two image slots and p
   open('/admissions/new')
   expect(screen.queryByText('联系资料')).not.toBeInTheDocument()
   expect(screen.queryByText('Discord: discord-only')).not.toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue('98824507')
-  expect(
-    screen.getByRole('option', { name: '伏羲新手团（Fuxi Military Academy）' })
-  ).toBeInTheDocument()
-  expect(
-    screen.getByRole('option', {
-      name: '伏羲主团 （主号需7百万以上技能。已在伏羲的人，小号无要求）',
-    })
-  ).toBeInTheDocument()
+  expect(screen.getByRole('combobox')).toHaveValue('3001')
+  expect(screen.getByRole('option', { name: 'Aurora Corps' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Borealis Corps' })).toBeInTheDocument()
   screen
     .getAllByRole('link', { name: '联盟SeAT' })
     .forEach((link) =>
-      expect(link).toHaveAttribute('href', 'https://seat.winterco.org/character/list')
+      expect(link).toHaveAttribute('href', 'https://seat.example.test/character/list')
     )
   expect(document.querySelectorAll('input[type=file]')).toHaveLength(2)
   document
     .querySelectorAll('input[type=file]')
     .forEach((input) => expect(input).toHaveAttribute('aria-required', 'true'))
-  const images = screen.getAllByRole('img', { hidden: true })
-  expect(images.map((image) => image.getAttribute('src'))).toEqual([
-    '/admissions/qq-binding.png',
-    '/admissions/seat-completed.png',
-  ])
+  // 教程图已移除：不再渲染旧 /admissions/*.png 资产，申请说明外链默认未配置。
+  expect(document.querySelectorAll('img[src^="/admissions/"]')).toHaveLength(0)
+  expect(screen.queryByRole('link', { name: '申请说明' })).not.toBeInTheDocument()
   screen.getAllByRole('checkbox').forEach((checkbox) => fireEvent.click(checkbox))
   fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
   await screen.findByRole('alert')
   expect(mocks.save).toHaveBeenCalledWith(
     {
       kind: 'new_member',
-      target_corporation_id: 98824507,
+      target_corporation_id: 3001,
       character_ids: [101, 102],
       expected_version: 0,
     },
@@ -250,8 +260,9 @@ test('Discord-only multi-character application has exactly two image slots and p
   expect(
     screen.getAllByRole('checkbox').every((input) => (input as HTMLInputElement).checked)
   ).toBe(true)
-  expect(screen.getByRole('combobox')).toHaveValue('98824507')
+  expect(screen.getByRole('combobox')).toHaveValue('3001')
 })
+
 test('member can submit one alt with a note and open alliance SeAT', async () => {
   mocks.context = context(true)
   mocks.save.mockRejectedValue(new Error('admissions.errors.conflict'))
@@ -260,7 +271,7 @@ test('member can submit one alt with a note and open alliance SeAT', async () =>
   expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)
   expect(screen.getByRole('link', { name: 'alliance SeAT' })).toHaveAttribute(
     'href',
-    'https://seat.winterco.org/character/list'
+    'https://seat.example.test/character/list'
   )
   const note = screen.getByRole('textbox', { name: 'Application note (optional)' })
   expect(note).toHaveAttribute('maxlength', '2000')
@@ -319,7 +330,7 @@ test('review has only Invited and Reject; wallet failure preserves pending and r
   const pending = detail()
   pending.can_review = true
   pending.is_owner = false
-  mocks.context = { ...context(true), reviewable_corporation_ids: [98185110] }
+  mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   mocks.detail.mockResolvedValue({ code: 200, msg: 'ok', data: pending })
   mocks.invite
     .mockRejectedValueOnce(new Error('admissions.errors.walletDisabled'))
@@ -342,7 +353,7 @@ test('review has only Invited and Reject; wallet failure preserves pending and r
 })
 test('English management filters include kind and only reviewable corporations', async () => {
   usePreferenceStore.setState({ locale: 'en-US' })
-  mocks.context = { ...context(true), reviewable_corporation_ids: [98185110] }
+  mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   open('/admissions/review')
   fireEvent.change(await screen.findByRole('combobox', { name: 'Application type' }), {
     target: { value: 'alt' },
@@ -355,14 +366,13 @@ test('English management filters include kind and only reviewable corporations',
       kind: 'alt',
     })
   )
-  expect(
-    screen.queryByRole('option', { name: 'Fuxi Newcomer Corporation' })
-  ).not.toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Aurora Corps' })).toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: 'Borealis Corps' })).not.toBeInTheDocument()
 })
 
 test('processed rows identify application kind and processing result without opening details', async () => {
   usePreferenceStore.setState({ locale: 'en-US' })
-  mocks.context = { ...context(true), reviewable_corporation_ids: [98185110] }
+  mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   const app = {
     ...detail('rejected').application,
     kind: 'alt' as const,
@@ -476,7 +486,7 @@ test('history offers separate editing only for unfinished applications', async (
 })
 
 test('review list invites pending alt applications directly, except the reviewer own', async () => {
-  mocks.context = { ...context(true), reviewable_corporation_ids: [98185110] }
+  mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   const alt = {
     ...detail().application,
     id: 18,
@@ -521,7 +531,7 @@ test.each([false, true])(
     open('/admissions/applications/17')
     fireEvent.click(await screen.findByRole('button', { name: '已邀请' }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('4.25 伏羲币工资'))
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('4.25 余额工资'))
     )
     if (consent)
       await waitFor(() =>
@@ -594,7 +604,7 @@ test('applicant view never shows the blacklist warning', async () => {
 })
 
 test('review list marks blacklisted rows and disables their Invited button', async () => {
-  mocks.context = { ...context(true), reviewable_corporation_ids: [98185110] }
+  mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   const alt = {
     ...detail().application,
     id: 18,

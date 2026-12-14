@@ -46,7 +46,6 @@ import { useAdmissionStore } from '@/store/modules/admissions'
 import { useBadgeStore } from '@/store/modules/badge'
 import { useMenuStore } from '@/store/modules/menu'
 import { setWorktab } from '@/utils/navigation'
-import { setPageTitle } from '@/utils/router'
 import { RoutesAlias } from '../routesAlias'
 import { staticRoutes } from '../routes/staticRoutes'
 import { loadingService } from '@/utils/ui'
@@ -242,7 +241,6 @@ async function handleRouteGuard(
   // 6. 处理已匹配的路由
   if (to.matched.length > 0) {
     setWorktab(to)
-    setPageTitle(to)
     next()
     return
   }

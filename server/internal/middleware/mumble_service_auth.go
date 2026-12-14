@@ -14,8 +14,13 @@ import (
 func RequireMumbleService() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		configured := strings.TrimSpace(service.NewSysConfigService().GetMumbleConfig().ServiceToken)
+		if configured == "" {
+			response.Fail(c, response.CodeBizError, "Mumble 服务凭据未配置，请配置 mumble.service_token")
+			c.Abort()
+			return
+		}
 		provided := strings.TrimSpace(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
-		if configured == "" || provided == "" || subtle.ConstantTimeCompare([]byte(configured), []byte(provided)) != 1 {
+		if provided == "" || subtle.ConstantTimeCompare([]byte(configured), []byte(provided)) != 1 {
 			response.Fail(c, response.CodeUnauthorized, "服务身份验证失败")
 			c.Abort()
 			return

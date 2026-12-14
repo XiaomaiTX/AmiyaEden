@@ -63,7 +63,7 @@ const hall = (cards: HallCard[]) => ({
     page: {
       id: 1,
       page_key: 'hall-of-fame' as const,
-      title: '伏羲名人堂',
+      title: '荣誉墙',
       subtitle: '',
       description_html: '',
       floors: [

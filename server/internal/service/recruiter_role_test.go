@@ -3,10 +3,14 @@ package service
 import (
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/repository"
-	"amiya-eden/internal/utils"
 	"slices"
 	"testing"
 )
+
+func injectSystemPrimaryIdentity(t *testing.T) {
+	t.Helper()
+	initialStateInjectIdentity(t, model.SystemCorporationID)
+}
 
 func assertRecruiterRoles(t *testing.T, userID uint, expected ...string) {
 	t.Helper()
@@ -26,6 +30,7 @@ func assertRecruiterRoles(t *testing.T, userID uint, expected ...string) {
 
 func TestRecruiterRoleIsGrantedAndRevokedWithoutChangingOtherRoles(t *testing.T) {
 	db := admissionServiceTestDB(t)
+	injectSystemPrimaryIdentity(t)
 	character := seedAdmissionUser(t, db, 1, model.AdmissionFMACorporationID, model.RoleFC)
 	repo, svc := repository.NewAutoRoleRepository(), NewAutoRoleService()
 	if err := repo.SyncCharacterCorpRoles(character.CharacterID, character.CorporationID, []string{"Director"}); err != nil {
@@ -46,6 +51,7 @@ func TestRecruiterRoleIsGrantedAndRevokedWithoutChangingOtherRoles(t *testing.T)
 
 func TestNewAllowedDirectorIsPromotedToUserAlongsideRecruiter(t *testing.T) {
 	db := admissionServiceTestDB(t)
+	injectSystemPrimaryIdentity(t)
 	character := seedAdmissionUser(t, db, 1, model.SystemCorporationID, model.RoleGuest)
 	if err := repository.NewAutoRoleRepository().SyncCharacterCorpRoles(character.CharacterID, character.CorporationID, []string{"Director"}); err != nil {
 		t.Fatal(err)
@@ -58,10 +64,10 @@ func TestNewAllowedDirectorIsPromotedToUserAlongsideRecruiter(t *testing.T) {
 
 func TestNonMemberFMARecruiterDoesNotGainMembership(t *testing.T) {
 	db := admissionServiceTestDB(t)
+	injectSystemPrimaryIdentity(t)
 	if err := repository.NewSysConfigRepository().SetInt64Slice(model.SysConfigAllowCorporations, []int64{model.SystemCorporationID}, "test"); err != nil {
 		t.Fatal(err)
 	}
-	utils.InvalidateAllowCorporationsCache()
 	character := seedAdmissionUser(t, db, 1, model.AdmissionFMACorporationID, model.RoleGuest)
 	if err := repository.NewAutoRoleRepository().SyncCharacterCorpRoles(character.CharacterID, character.CorporationID, []string{"Director"}); err != nil {
 		t.Fatal(err)
@@ -80,6 +86,7 @@ func TestNonMemberFMARecruiterDoesNotGainMembership(t *testing.T) {
 
 func TestRecruiterRoleIgnoresManualAssignmentAndMappings(t *testing.T) {
 	db := admissionServiceTestDB(t)
+	injectSystemPrimaryIdentity(t)
 	character := seedAdmissionUser(t, db, 1, model.AdmissionFMACorporationID, model.RoleUser)
 	svc := NewRoleService()
 	if err := svc.SetUserRoles(t.Context(), 99, []string{model.RoleSuperAdmin}, 1, []string{model.RoleUser, model.RoleRecruiter}); err != nil {

@@ -3,7 +3,6 @@ package service
 import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
-	"amiya-eden/internal/utils"
 	"fmt"
 	"reflect"
 	"testing"
@@ -18,6 +17,7 @@ func TestBadgeServiceGetBadgeCountsReturnsOnlyPermittedNonZeroFields(t *testing.
 	originalDB := global.DB
 	global.DB = db
 	defer func() { global.DB = originalDB }()
+	initialStateInjectIdentity(t, initialStateSynthCorpID)
 
 	user := model.User{BaseModel: model.BaseModel{ID: 910001}, Nickname: "Pilot One", QQ: "12345"}
 	if err := db.Create(&user).Error; err != nil {
@@ -347,10 +347,9 @@ func TestBadgeServiceGetBadgeCountsIncludesCorporationStructuresAttentionForAdmi
 	db := newBadgeServiceTestDB(t)
 	originalDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
+	initialStateInjectIdentity(t, 9001)
 	defer func() {
 		global.DB = originalDB
-		utils.InvalidateAllowCorporationsCache()
 	}()
 
 	admin := model.User{BaseModel: model.BaseModel{ID: 910007}, Nickname: "Admin One", QQ: "99999"}

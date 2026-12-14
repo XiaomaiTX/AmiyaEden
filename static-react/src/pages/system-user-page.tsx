@@ -34,8 +34,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
+import { buildSeatProfileUrl } from '@/lib/site-links'
 import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
+import { useSiteLink } from '@/stores/site-config-store'
 import type { SystemRoleDefinition, SystemUserListItem } from '@/api/generated/client'
 import { getErrorMessage, ShopDialog } from './shop-page-utils'
 
@@ -389,6 +391,9 @@ export function SystemUserPage() {
 
   const getUserCharacters = (user: SystemUserListItem) => user.characters ?? []
 
+  const seatProfileBase = useSiteLink('seat_profile_base')
+  const seatProfileHref = (characterId: number) => buildSeatProfileUrl(seatProfileBase, characterId)
+
   return (
     <section className="space-y-4">
       <div className="rounded-lg border bg-card p-5">
@@ -697,14 +702,20 @@ export function SystemUserPage() {
                                           </span>
                                         </TableCell>
                                         <TableCell className="px-3 py-2">
-                                          <a
-                                            className="text-primary hover:underline"
-                                            href={`https://seat.winterco.space/character/view/sheet/${character.character_id}`}
-                                            rel="noreferrer noopener"
-                                            target="_blank"
-                                          >
-                                            {character.character_id}
-                                          </a>
+                                          {seatProfileHref(character.character_id) ? (
+                                            <a
+                                              className="text-primary hover:underline"
+                                              href={
+                                                seatProfileHref(character.character_id) ?? undefined
+                                              }
+                                              rel="noreferrer noopener"
+                                              target="_blank"
+                                            >
+                                              {character.character_id}
+                                            </a>
+                                          ) : (
+                                            <span className="text-muted-foreground">-</span>
+                                          )}
                                         </TableCell>
                                         <TableCell className="px-3 py-2">
                                           {numberFormatter.format(character.total_sp)}

@@ -2,7 +2,7 @@
 status: active
 doc_type: api
 owner: engineering
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-10
 source_of_truth:
   - contracts/openapi.yaml
   - contracts/modules
@@ -37,7 +37,7 @@ source_of_truth:
 
 | Method | Path                                         | 说明                                                                                                                                                                             |
 | ------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/internal/mumble/v1/authenticate`       | 验证主人物名和 Mumble App Password；`server_instance_id` 可选且当前仅供调用方标识；成功返回稳定 Mumble User ID、canonical name 与 `fuxi_*` runtime groups；失败统一返回业务 deny |
+| POST   | `/api/internal/mumble/v1/authenticate`       | 验证主人物名和 Mumble App Password；`server_instance_id` 可选且当前仅供调用方标识；成功返回稳定 Mumble User ID、canonical name 与 `ae_*` runtime groups；失败统一返回业务 deny |
 | POST   | `/api/internal/mumble/v1/identities/resolve` | 最多批量解析 500 个稳定 ID 和/或 canonical name，供在线会话重验与协议身份查找；返回当前资格、名称与 runtime groups                                                               |
 
 ### 静态文件
@@ -67,7 +67,7 @@ source_of_truth:
 | 工单                             | [ticket.yaml](../../contracts/modules/ticket.yaml)                                                                                                                                                       | [工单系统](../features/current/ticket-system.md)                                                                                                        |
 | SRP                              | [srp.yaml](../../contracts/modules/srp.yaml)                                                                                                                                                             | [SRP](../features/current/srp.md)                                                                                                                       |
 | 公告                             | [openapi.yaml](../../contracts/openapi.yaml)                                                                                                                                                             | [军团公告](../features/current/announcements.md)                                                                                                        |
-| 伏羲大厅                         | [fuxi-hall.yaml](../../contracts/modules/fuxi-hall.yaml)                                                                                                                                                 | [伏羲大厅](../features/current/fuxi-hall.md)                                                                                                            |
+| 荣誉墙（大厅）                   | [fuxi-hall.yaml](../../contracts/modules/fuxi-hall.yaml)                                                                                                                                                 | [荣誉墙（大厅）](../features/current/fuxi-hall.md)                                                                                                      |
 | 任务与审计、Webhook              | [tasks.yaml](../../contracts/modules/tasks.yaml)、[audit-webhook.yaml](../../contracts/modules/audit-webhook.yaml)                                                                                       | [任务管理](../features/current/task-manager.md)、[审计日志](../features/current/audit-log.md)                                                           |
 | 系统配置、自动职权、书签、黑名单 | [system-config.yaml](../../contracts/modules/system-config.yaml)、[auto-role.yaml](../../contracts/modules/auto-role.yaml)、[bookmarks-blacklist.yaml](../../contracts/modules/bookmarks-blacklist.yaml) | [系统管理](../features/current/administration.md)                                                                                                       |
 | SDE 查询与配置                   | [openapi.yaml](../../contracts/openapi.yaml)、[system-config.yaml](../../contracts/modules/system-config.yaml)                                                                                           | [SDE](../features/current/sde.md)                                                                                                                       |

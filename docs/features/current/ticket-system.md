@@ -2,7 +2,7 @@
 status: active
 doc_type: feature
 owner: engineering
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-13
 source_of_truth:
   - server/internal/model/ticket.go
   - server/internal/repository/ticket.go
@@ -70,7 +70,7 @@ source_of_truth:
 
 ## 加团工单切换
 
-军团加入改用独立[军团申请](corporation-admissions.md)。启动迁移幂等停用已有“加团申请”“加团”“小号加团”，持久化 `retired_admission` 标记，不创建缺失分类。后端拒绝 disabled／retired 分类的新工单，分类管理不能通过重新启用、重命名或重新创建旧名称恢复路径；双端新建列表过滤这类分类。
+军团加入改用独立[军团申请](corporation-admissions.md)。3.0.0 启动不再改写工单分类；工单服务在运行时同时按 `retired_admission` 标记与旧名称（“加团申请”“加团”“小号加团”）拒绝新建、重新启用或改名恢复，不创建缺失分类。后端拒绝 disabled／retired 分类的新工单，分类管理不能通过重新启用、重命名或重新创建旧名称恢复路径；双端新建列表过滤这类分类。
 
 已有工单的读取、回复、处理和权限保持原状，不迁移为申请、不补发招新工资。应用回退不自动解除退休标记；旧版本回退时也必须维持这些分类 disabled，并限制分类管理恢复旧创建路径。
 

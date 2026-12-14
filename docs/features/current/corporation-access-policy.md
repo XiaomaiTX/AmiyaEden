@@ -46,7 +46,7 @@ Stage 0A 之后，后端把 capability 目录分成两层：
 ## 配置结构
 
 - `version: number`
-- `default_mode: "allow" | "deny"`（默认 `allow`）
+- `default_mode: "allow" | "deny"`（保存时省略则使用 `deny`）
 - `policies: CorporationPolicy[]`
 
 `CorporationPolicy`：
@@ -65,8 +65,12 @@ Stage 0A 之后，后端把 capability 目录分成两层：
 
 - `super_admin` 永远放行 capability 检查。
 - `full_access=true` 的军团跳过 capability 检查。
-- 未命中策略按 `default_mode` 处理（默认 `allow`）。
-- capability 字典：见 `model.enforcedCorpCapabilities`，共 42 项；包括已执法的菜单域、SRP、福利、工单、商店、系统、运营、信息、技能规划、新人/导师、伏羲殿等。
+- `sys_config` 中 `app.corporation_access_policies` 实际缺行或值为空时，按 `deny` 处理。已有显式策略不变；未命中军团策略时，仍按配置中的 `default_mode` 处理。
+- capability 字典：见 `model.enforcedCorpCapabilities`，共 42 项；包括已执法的菜单域、SRP、福利、工单、商店、系统、运营、信息、技能规划、新人/导师、大厅等。
+
+## 旧实例升级
+
+3.0.0 不在启动时转换历史隐式权限。一次性升级 SQL 只把 2.1.2 的"缺行即允许"物化为显式的 `default_mode: allow`；已存在的空串或非法 JSON（2.1.2 同样按允许读、3.0 按拒绝读）会让 SQL 停止，由管理员确认并显式保存，不静默改变权限。已有合法 `default_mode` 的策略不被覆盖；其余缺配置按 `deny` 处理，维护者须按 [手动升级指南](../../guides/generalization-upgrade.md)核对并明确保存需要开放的范围。
 
 ## 路由与菜单能力边界
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
 	"amiya-eden/internal/testutil"
@@ -41,7 +42,7 @@ func TestUnifiedNewbroBoundariesAndMissingData(t *testing.T) {
 func TestRefundMatchingAndTimeBoundaries(t *testing.T) {
 	start := time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
-	calc := CaptainRefundCalculation{Request: CaptainRefundRequest{CaptainCharacterID: 1, SystemID: 30000001, Start: start, End: end}, Settings: CaptainRefundSettings{TaxRate: 30}, Members: []RefundMember{{CharacterID: 1, UserID: 1}, {CharacterID: 2, UserID: 2, Eligibility: NewbroEligibilityResult{IsCurrentlyNewbro: true}}, {CharacterID: 3, UserID: 3}}}
+	calc := CaptainRefundCalculation{Request: CaptainRefundRequest{CaptainCharacterID: 1, SystemID: 30000001, Start: start, End: end}, Settings: CaptainRefundSettings{TaxRate: 30}, ISKPerFuxiCoin: 1_000_000, Members: []RefundMember{{CharacterID: 1, UserID: 1}, {CharacterID: 2, UserID: 2, Eligibility: NewbroEligibilityResult{IsCurrentlyNewbro: true}}, {CharacterID: 3, UserID: 3}}}
 	journal := func(id, char int64, at time.Time, amount float64) model.EVECharacterWalletJournal {
 		return model.EVECharacterWalletJournal{ID: id, CharacterID: char, Date: at, Amount: amount, RefType: "bounty_prizes", ContextID: 30000001}
 	}
@@ -78,10 +79,16 @@ func seedRefundTestDB(t *testing.T, db *gorm.DB) (*CaptainRefundService, Captain
 		t.Fatal(err)
 	}
 	clearCorpPolicyCache()
-	oldDB, oldRedis := global.DB, global.Redis
+	oldDB, oldRedis, oldCfg := global.DB, global.Redis, global.Config
 	global.DB = db
 	global.Redis = nil
-	t.Cleanup(func() { global.DB = oldDB; global.Redis = oldRedis; clearCorpPolicyCache() })
+	// Explicit legacy 1,000,000 ISK/coin rate: fixed-rate installations must keep
+	// producing the same amounts after the rate became a required install config.
+	rate := int64(1_000_000)
+	global.Config = &config.Config{
+		Currency: config.CurrencyConfig{IskPerCredit: &rate},
+	}
+	t.Cleanup(func() { global.DB = oldDB; global.Redis = oldRedis; global.Config = oldCfg; clearCorpPolicyCache() })
 	for _, uid := range []uint{1, 2, 3} {
 		seedWalletCapabilityEnabledUserForTests(t, db, uid, int64(uid), 1001)
 	}
@@ -316,6 +323,20 @@ func TestRefundSnapshotFrozenAndNoEffectiveNewbro(t *testing.T) {
 	frozen, err := svc.Detail(1, row.ID, false)
 	if err != nil || frozen.Calculation.Settings.TaxRate != 30 || frozen.Reward != 0.6 || !frozen.Calculation.Members[1].Eligibility.IsCurrentlyNewbro {
 		t.Fatalf("snapshot changed %+v %v", frozen, err)
+	}
+	// The rate locked at submission survives later rate changes untouched.
+	if frozen.Calculation.ISKPerFuxiCoin != 1_000_000 {
+		t.Fatalf("submission rate not locked into snapshot: %+v", frozen.Calculation)
+	}
+	other := int64(500_000)
+	oldCfg := global.Config
+	global.Config = &config.Config{
+		Currency: config.CurrencyConfig{IskPerCredit: &other},
+	}
+	t.Cleanup(func() { global.Config = oldCfg })
+	afterRateChange, err := svc.Detail(1, row.ID, false)
+	if err != nil || afterRateChange.Reward != 0.6 || afterRateChange.Calculation.ISKPerFuxiCoin != 1_000_000 {
+		t.Fatalf("rate change rewrote a stored application: %+v %v", afterRateChange, err)
 	}
 	if err = svc.Review(9, row.ID, false, "retry"); err != nil {
 		t.Fatal(err)

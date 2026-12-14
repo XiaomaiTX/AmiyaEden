@@ -1,9 +1,9 @@
 package esi
 
 import (
+	"amiya-eden/config"
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
-	"amiya-eden/internal/utils"
 	"context"
 	"fmt"
 	"net/http"
@@ -22,20 +22,31 @@ func TestCorpRolesSnapshotProvenanceAndFailedSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}); err != nil {
+	if err := db.AutoMigrate(&model.EveCharacter{}, &model.EveCharacterCorpRole{}, &model.SystemConfig{}, &model.AdmissionApplication{}); err != nil {
 		t.Fatal(err)
 	}
 	oldDB, oldLogger, oldHook := global.DB, global.Logger, OnCorporationAuthorityChanged
+	oldConfig := global.Config
+	oldIdentity, _ := global.OrganizationIdentity()
 	global.DB = db
 	global.SetLogger(zap.NewNop())
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
 		global.SetLogger(oldLogger)
 		OnCorporationAuthorityChanged = oldHook
-		utils.InvalidateAllowCorporationsCache()
+		global.Config = oldConfig
+		previous, _ := oldIdentity.(*global.InstallationIdentity)
+		_ = global.SetOrganizationIdentity(previous)
 	})
-	character := model.EveCharacter{CharacterID: 9001, CharacterName: "Recruiter", UserID: 1, CorporationID: model.SystemCorporationID}
+	const primaryCorp, targetCorp int64 = 98000001, 98000003
+	if err := global.SetOrganizationIdentity(mustSynthIdentity(t, primaryCorp)); err != nil {
+		t.Fatal(err)
+	}
+	global.Config = &config.Config{Organization: &config.OrganizationConfig{
+		Slug: "corp-roles-test", PrimaryCorporationID: primaryCorp, DisplayName: "Synthetic Org",
+		AdmissionTargets: []config.AdmissionTargetConfig{{CorporationID: targetCorp, DisplayName: "Synthetic Target"}},
+	}}
+	character := model.EveCharacter{CharacterID: 9001, CharacterName: "Recruiter", UserID: 1, CorporationID: primaryCorp}
 	if err := db.Create(&character).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +75,7 @@ func TestCorpRolesSnapshotProvenanceAndFailedSync(t *testing.T) {
 		t.Fatalf("failed sync changed authority: hooks=%d roles=%+v", changed, roles)
 	}
 	for _, role := range roles {
-		if role.CorporationID != model.SystemCorporationID {
+		if role.CorporationID != primaryCorp {
 			t.Fatalf("wrong source: %+v", role)
 		}
 	}
@@ -72,8 +83,8 @@ func TestCorpRolesSnapshotProvenanceAndFailedSync(t *testing.T) {
 	if interval.Active != 24*time.Hour || interval.Inactive != 24*time.Hour {
 		t.Fatal("role sync cadence changed")
 	}
-	// FMA remains a recruitment target even if it is not in the member allowlist.
-	if err := db.Model(&character).Update("corporation_id", model.AdmissionFMACorporationID).Error; err != nil {
+	// The configured recruitment target need not be in the member allowlist.
+	if err := db.Model(&character).Update("corporation_id", targetCorp).Error; err != nil {
 		t.Fatal(err)
 	}
 	status = http.StatusOK
@@ -83,7 +94,20 @@ func TestCorpRolesSnapshotProvenanceAndFailedSync(t *testing.T) {
 	if err := db.Find(&roles).Error; err != nil {
 		t.Fatal(err)
 	}
-	if len(roles) != 2 || roles[0].CorporationID != model.AdmissionFMACorporationID || roles[1].CorporationID != model.AdmissionFMACorporationID {
-		t.Fatalf("FMA authority snapshot missing: %+v", roles)
+	if len(roles) != 2 || roles[0].CorporationID != targetCorp || roles[1].CorporationID != targetCorp {
+		t.Fatalf("target authority snapshot missing: %+v", roles)
 	}
+}
+
+func mustSynthIdentity(t *testing.T, primaryCorp int64) *global.InstallationIdentity {
+	t.Helper()
+	identity, err := global.NewInstallationIdentity(&config.Config{Organization: &config.OrganizationConfig{
+		Slug:                 "corp-roles-test",
+		PrimaryCorporationID: primaryCorp,
+		DisplayName:          "Synthetic Org",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity
 }

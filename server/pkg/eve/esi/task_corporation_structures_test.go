@@ -3,7 +3,6 @@ package esi
 import (
 	"amiya-eden/global"
 	"amiya-eden/internal/model"
-	"amiya-eden/internal/utils"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -39,10 +38,8 @@ func TestCorporationStructuresTaskExecutePersistsEnrichedSnapshotFields(t *testi
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -110,10 +107,8 @@ func TestCorporationStructuresTaskExecuteFallsBackToExistingSnapshotValues(t *te
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -186,10 +181,8 @@ func TestCorporationStructuresTaskExecuteUsesPlaceholdersWhenNoSnapshotAndNoLook
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -247,10 +240,8 @@ func TestCorporationStructuresTaskExecuteDedupesDuplicateStructureIDKeepingLast(
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -327,10 +318,8 @@ func TestCorporationStructuresTaskExecuteDeletesMissingStructures(t *testing.T) 
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -403,10 +392,8 @@ func TestCorporationStructuresTaskExecuteClearsCorporationWhenESIReturnsEmpty(t 
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -478,10 +465,8 @@ func TestCorporationStructuresTaskExecuteDoesNotDeleteOnFetchFailure(t *testing.
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -533,10 +518,8 @@ func TestCorporationStructuresTaskExecuteOnlyDeletesTargetCorporation(t *testing
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (
@@ -610,6 +593,16 @@ func TestCorporationStructuresTaskExecuteOnlyDeletesTargetCorporation(t *testing
 
 func seedCorporationStructuresTaskScope(t *testing.T, db *gorm.DB, characterID, corporationID int64) {
 	t.Helper()
+	oldIdentity, _ := global.OrganizationIdentity()
+	previous, _ := oldIdentity.(*global.InstallationIdentity)
+	if err := global.SetOrganizationIdentity(mustSynthIdentity(t, 98000001)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := global.SetOrganizationIdentity(previous); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := db.Create(&model.EveCharacter{
 		CharacterID:   characterID,
 		CharacterName: "Director",
@@ -670,10 +663,8 @@ func TestCorporationStructuresTaskDegradesWhenAssetsScopeForbidden(t *testing.T)
 	db := newCorporationStructuresTaskTestDB(t)
 	oldDB := global.DB
 	global.DB = db
-	utils.InvalidateAllowCorporationsCache()
 	t.Cleanup(func() {
 		global.DB = oldDB
-		utils.InvalidateAllowCorporationsCache()
 	})
 
 	const (

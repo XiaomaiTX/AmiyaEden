@@ -23,7 +23,7 @@ type SysWalletService struct {
 
 const walletTransactionReasonMaxLength = 256
 
-var ErrWalletCapabilityDisabled = errors.New("当前军团策略禁止使用伏羲币钱包")
+var ErrWalletCapabilityDisabled = errors.New("当前军团策略禁止使用积分钱包")
 
 type WalletListFilter struct {
 	UserKeyword string
