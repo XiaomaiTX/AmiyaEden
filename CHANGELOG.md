@@ -5,12 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- 新增 QQ 官方机器人接入：后端主动连接腾讯 WebSocket 网关接收群事件，无需配置公网 Webhook。支持受控群通知、授权后的人工入群审批及 Vue/React 运维。舰队提醒和建筑预警通过同一套持久调度、额度和风控执行。AppID、AppSecret 和人工审批写入在系统后台配置；投递与审批写入默认关闭。
-
 ## [3.0.0] - 2026-12-13
 
 3.0.0 是通用化版本：同一套系统支持任意独立军团 / 联盟实例，组织身份、外部来源和汇率由安装配置指定，余额与大厅名称、工资等业务参数由后台明确设置。保留旧实例数据的升级由维护者按 [3.0.0 手动升级指南](docs/guides/generalization-upgrade.md)在停机窗口手动执行；新部署直接使用空数据库和空数据目录。
@@ -24,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 外部来源可配置：联盟黑名单改为由本安装配置表格 ID（`blacklist.google_sheet_id`），无内置表格；公开外链（`organization.links`）只填写并展示本组织自己配置的 HTTPS 链接，未配置的入口不显示。
 - 汇率与工资显式配置：内部货币汇率 `currency.isk_per_credit` 没有内置默认值，未配置时积分出账停用；补损在批准时锁定当时的配置汇率并按锁率出账，队长退税在提交时即按当时汇率把金额锁进申请快照，之后修改汇率都不改写已提交或已批准申请的金额。工资各类别不再预置默认金额，缺配置不发薪，显式 0 仍表示 0。
 - 黑名单刷新记录来源指纹与尝试流水：只有与当前配置来源一致、由该来源最新成功发布且完整的本地镜像才用于入团筛查；升级保留的旧来源数据不冒充新来源快照，需要管理员配置同一来源后手动刷新。
+- 新增 QQ 官方机器人接入：后端主动连接腾讯 WebSocket 网关接收群事件，无需配置公网 Webhook。支持受控群通知、授权后的人工入群审批及 Vue/React 运维。舰队提醒和建筑预警通过同一套持久调度、额度和风控执行。AppID、AppSecret 和人工审批写入在系统后台配置；投递与审批写入默认关闭。
+- 新增公司账本：管理员登记军团 ISK 债务，支持事务性还款与冲销、幂等请求、全局与按管理员汇总、历史记录与筛选；全部操作强制写入审计记录，还款审计包含父债务 ID，详情读取经共享债务锁保证一致；Vue 与 React 双端提供管理页面并同步权限门与中英审计文案。
+- 名人堂卡片编辑器统一：公共页与管理页共用同一个卡片编辑器，管理员在任意公共卡片上使用完整编辑器（先加载管理副本，保存时保留贡献偏移）；成员编辑自己的卡片可修改头衔、主题色、头像形状与字号，own-card 接口要求并覆写全部六个展示字段，校验与管理端一致，头衔上限 12 个且管理卡片至少保留一个头衔；编辑器打开前重新加载卡片并以 toast 提示加载失败，避免旧快照保存静默覆盖管理员修改。
+- 入团申请提交前确认游戏内投递：新申请与小号申请在首次提交或重新提交前须确认已向目标军团在游戏内投递申请，编辑待审申请不再重复询问（纯前端提醒）；FMA 目标名更正为游戏内准确名称 "Fuxi Military Academy"。
 - 新增 [3.0.0 手动升级指南](docs/guides/generalization-upgrade.md)与一次性升级 SQL（docs/guides/3.0-upgrade.sql）：保留账号、业务和财务记录，先在隔离恢复副本上演练核对，再切换正式环境；该 SQL 面向 2.1.2 基线编写，尚未在真实生产数据库验收。
 
 ### Changed
@@ -31,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 荣誉墙（大厅）中性化：新安装打开的是无标题、无楼层、无卡片的空白页面，由管理员自行配置；展示页改用随包的中性舰船背景，两套前端同路径 `src/assets/hall/hall-background.webp`，不再显示固定军团徽记或旧军团徽章，肖像缺失时显示中性底色。
 - 系统军团 ID 与网站标题不再来自代码常量，改由安装配置加载；基础配置页仍不提供编辑这两项。
 - 军团 PAP 的发放与核算规则保持不变。
+- React 与 Vue 前端分别对齐 shadcn/ui 与 Element Plus 设计体系：注册表单与公告页统一至各自设计体系，React 新增可复用 Badge、Alert 与 RadioGroup 组件并替换原生表单控件，业务页面状态标识、反馈提示与语义配色统一，硬编码颜色改为主题变量并完善暗色模式；名人堂保留独立视觉设计。
 
 ### Removed
 
@@ -41,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - EVE SSO 登录在第一次成功回调后完成：已有人物重新登录时后端尽量续用已覆盖本次权限的 ESI 凭据，不再自动二跳 EVE 授权页；需要恢复授权时由用户在 ESI 检查页显式补授。
+- 修复 React 端补损（SRP）与舰队 Auto-SRP 偏离文档规则：待审与历史页签改由服务端分页，已批准未支付的申请出现在待审并带出账操作，较慢的旧页签响应不再覆盖当前列表；单发出账显式使用 `fuxi_coin` 模式，修复此前被标记已付但未实际支付积分；新舰队选择学说后 Auto-SRP 默认自动批准（用户已选择模式则不覆盖），与 Vue 表单一致。
+- 小号入会申请要求绑定伏羲或 FMA 角色：申请入口、创建、编辑与重新提交使用同一成员资格规则，不再受网站访问权限与账号角色影响。
+- 侧边栏与浏览器 favicon 恢复展示安装军团的 EVE logo：公开站点配置新增 `primary_corporation_id`，logo 不可用时回退中性图标。
 
 ## [2.1.2] - 2026-12-05
 
