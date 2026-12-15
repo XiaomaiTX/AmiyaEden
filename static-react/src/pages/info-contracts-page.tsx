@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react'
 import { getContractDetail, getContracts } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -50,13 +51,13 @@ function formatTime(value: string | undefined) {
 function contractTypeTone(type: string) {
   switch (type) {
     case 'item_exchange':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'auction':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'courier':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'loan':
-      return 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+      return 'bg-primary/10 text-primary'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -65,14 +66,14 @@ function contractTypeTone(type: string) {
 function contractStatusTone(status: string) {
   switch (status) {
     case 'outstanding':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'in_progress':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'finished':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'rejected':
     case 'failed':
-      return 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+      return 'bg-destructive/10 text-destructive'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -320,18 +321,14 @@ export function InfoContractsPage() {
               {contractRows.map((contract) => (
                 <TableRow key={contract.contract_id} className="border-b">
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${contractTypeTone(contract.type)}`}
-                    >
+                    <Badge className={contractTypeTone(contract.type)}>
                       {formatContractTypeLabel(t, contract.type)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${contractStatusTone(contract.status)}`}
-                    >
+                    <Badge className={contractStatusTone(contract.status)}>
                       {formatContractStatusLabel(t, contract.status)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
                     <div className="font-medium">

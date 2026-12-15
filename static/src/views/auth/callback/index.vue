@@ -148,9 +148,9 @@
     width: 380px;
     max-width: 100%;
     padding: 48px;
-    border-radius: 16px;
-    background: var(--el-bg-color, #fff);
-    box-shadow: 0 16px 48px -20px rgb(32 48 71 / 18%);
+    border-radius: var(--el-border-radius-base);
+    background: var(--el-bg-color);
+    box-shadow: var(--el-box-shadow-light);
 
     &.registration-card {
       width: 460px;
@@ -184,7 +184,7 @@
     }
 
     .error-msg {
-      @apply text-red-400;
+      color: var(--el-color-danger);
     }
   }
 

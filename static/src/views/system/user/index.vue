@@ -685,7 +685,7 @@
     }
 
     .user-characters-panel__row:hover {
-      background: rgba(64, 158, 255, 0.04);
+      background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
     }
 
     .user-characters-panel__avatar-cell {
@@ -743,7 +743,7 @@
     }
 
     .user-character-sp {
-      background: rgba(103, 194, 58, 0.14);
+      background: color-mix(in srgb, var(--el-color-success) 14%, transparent);
       color: var(--el-color-success);
       font-weight: 600;
       letter-spacing: 0.01em;

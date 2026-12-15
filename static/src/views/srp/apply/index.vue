@@ -575,13 +575,6 @@
     margin-top: 4px;
   }
 
-  .fleet-info-label {
-    font-size: 14px;
-    font-weight: 500;
-    margin-bottom: 12px;
-    color: #606266;
-  }
-
   .fleet-detail-card {
     border-radius: 6px;
     padding: 12px 16px;

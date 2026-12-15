@@ -495,7 +495,7 @@
 
   .skill-plan-item.active {
     border-color: var(--el-color-primary);
-    box-shadow: 0 10px 24px rgb(64 158 255 / 12%);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
     background: var(--el-bg-color-overlay);
   }
 

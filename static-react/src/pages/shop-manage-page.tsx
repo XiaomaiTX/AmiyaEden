@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -32,8 +33,7 @@ import {
   formatDateTime,
   getErrorMessage,
   getLimitPeriodLabel,
-  productStatusClass,
-  ShopBadge,
+  productStatusVariant,
   ShopDialog,
 } from './shop-page-utils'
 
@@ -306,7 +306,7 @@ export function ShopManagePage() {
                       {product.description || '-'}
                     </div>
                   </TableCell>
-                  <TableCell className="px-3 py-2 font-medium text-orange-600">
+                  <TableCell className="px-3 py-2 font-medium text-warning">
                     {formatCoin(product.price)} {t('shop.currency')}
                   </TableCell>
                   <TableCell className="px-3 py-2">
@@ -315,7 +315,7 @@ export function ShopManagePage() {
                         product.stock < 0
                           ? 'text-muted-foreground'
                           : product.stock === 0
-                            ? 'text-rose-600'
+                            ? 'text-destructive'
                             : ''
                       }
                     >
@@ -331,11 +331,11 @@ export function ShopManagePage() {
                     {getLimitPeriodLabel(t, product.limit_period)}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <ShopBadge className={productStatusClass(product.status)}>
+                    <Badge variant={productStatusVariant(product.status)}>
                       {product.status === 1
                         ? t('shopManage.statusOnSale')
                         : t('shopManage.statusOffSale')}
-                    </ShopBadge>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{product.sort_order}</TableCell>
                   <TableCell className="px-3 py-2">{formatDateTime(product.updated_at)}</TableCell>

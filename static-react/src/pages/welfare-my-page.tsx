@@ -212,7 +212,7 @@ export function WelfareMyPage() {
                       </p>
                     ) : null}
                     {!row.canApplyNow && row.ineligibleReason ? (
-                      <p className="text-xs text-amber-600">{row.ineligibleReason}</p>
+                      <p className="text-xs text-warning">{row.ineligibleReason}</p>
                     ) : null}
                   </div>
                   <Button

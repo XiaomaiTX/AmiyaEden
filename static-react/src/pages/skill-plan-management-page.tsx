@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Table,
@@ -28,7 +29,7 @@ import type {
   SkillPlanRecord as SkillPlanListItem,
   SkillPlanScope,
 } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopBadge, ShopDialog } from './shop-page-utils'
+import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
 
 interface SkillPlanManagementPageProps {
   titleKey: string
@@ -354,9 +355,9 @@ export function SkillPlanManagementPage({
                     {plan.description || t('skillPlan.descriptionEmpty')}
                   </div>
                 </div>
-                <ShopBadge className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+                <Badge variant="muted">
                   {scopeLabel(t, plan.plan_scope)}
-                </ShopBadge>
+                </Badge>
               </div>
               {canManage ? (
                 <div className="flex gap-1">

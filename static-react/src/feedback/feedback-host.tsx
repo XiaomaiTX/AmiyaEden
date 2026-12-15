@@ -14,9 +14,9 @@ import { cn } from '@/lib/utils'
 
 const toastTypeClass: Record<string, string> = {
   success: 'border-success/20 bg-success/10 text-success-foreground',
-  error: 'border-rose-200 bg-rose-50 text-rose-800',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
-  info: 'border-sky-200 bg-sky-50 text-sky-800',
+  error: 'border-destructive/20 bg-destructive/10 text-destructive',
+  warning: 'border-warning/20 bg-warning/10 text-warning',
+  info: 'border-info/20 bg-info/10 text-info',
 }
 
 export function FeedbackHost() {

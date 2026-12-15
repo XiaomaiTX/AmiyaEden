@@ -1,20 +1,20 @@
 <template>
   <div class="announcement-board">
     <header class="announcement-masthead">
-      <div class="announcement-heading">
-        <span class="announcement-mark"><ArtSvgIcon icon="ri:megaphone-line" /></span>
-        <h1>{{ t('announcement.title') }}</h1>
-      </div>
-      <ElButton
-        v-if="manage"
-        class="announcement-publish"
-        :disabled="busy"
-        @click="startEdit(true)"
-      >
+      <h1>{{ t('announcement.title') }}</h1>
+      <ElButton v-if="manage" type="primary" :disabled="busy" @click="startEdit(true)">
         {{ t('announcement.publish') }}
       </ElButton>
     </header>
-    <p v-if="error" role="alert">{{ t('announcement.error') }}</p>
+    <ElAlert
+      v-if="error"
+      role="alert"
+      class="mb-4"
+      type="error"
+      :title="t('announcement.error')"
+      :closable="false"
+      show-icon
+    />
     <div class="announcement-layout">
       <aside class="announcement-index">
         <div class="announcement-index-heading">
@@ -44,12 +44,16 @@
                 />
                 <span class="announcement-title-text">{{ row.title }}</span>
               </span>
-              <span v-if="row.hidden" class="announcement-status is-hidden">{{
+              <ElTag v-if="row.hidden" class="announcement-status" size="small" type="info">{{
                 t('announcement.hidden')
-              }}</span>
-              <span v-else-if="row.unread" class="announcement-status">{{
-                t('announcement.unread')
-              }}</span>
+              }}</ElTag>
+              <ElTag
+                v-else-if="row.unread"
+                class="announcement-status"
+                size="small"
+                type="primary"
+                >{{ t('announcement.unread') }}</ElTag
+              >
             </div>
             <span class="announcement-entry-author">
               <span

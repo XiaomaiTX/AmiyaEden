@@ -27,6 +27,8 @@
     --color-destructive: var(--destructive);
     --color-success-foreground: var(--success-foreground);
     --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -67,8 +69,11 @@
     --accent: oklch(0.925 0.006 250);
     --accent-foreground: oklch(0.25 0.01 250);
     --destructive: oklch(0.577 0.245 27.325);
-    --success: oklch(0.94 0.03 156);
-    --success-foreground: oklch(0.3 0.08 156);
+    /* Status colors are used as text and as low-opacity surface tints. */
+    --success: oklch(0.43 0.1 156);
+    --success-foreground: var(--success);
+    --warning: oklch(0.44 0.1 60);
+    --info: oklch(0.45 0.13 250);
     --border: oklch(0.88 0.005 250);
     --input: oklch(0.86 0.005 250);
     --ring: oklch(0.65 0.01 250);
@@ -104,8 +109,10 @@
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.28 0.06 156);
-    --success-foreground: oklch(0.97 0.02 156);
+    --success: oklch(0.78 0.14 156);
+    --success-foreground: var(--success);
+    --warning: oklch(0.82 0.14 80);
+    --info: oklch(0.78 0.12 245);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);

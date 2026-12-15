@@ -5,6 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
 import {
   Table,
   TableHeader,
@@ -17,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getEveBindURL } from '@/api/auth'
 import { listMyEveCharacters, listEveSsoScopes } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useI18n } from '@/i18n'
@@ -157,19 +159,20 @@ export function InfoEsiCheckPage() {
                 {t('infoEsiCheck.allCharactersCount', { count: characters.length })}
               </span>
               {invalidCharacters.length === 0 ? (
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <Badge variant="success" className="px-3 py-1 text-sm">
                   {t('infoEsiCheck.allValid')}
-                </span>
+                </Badge>
               ) : (
                 <>
-                  <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                  <Badge variant="destructive" className="px-3 py-1 text-sm">
                     {t('infoEsiCheck.invalidCount', { count: invalidCharacters.length })}
-                  </span>
+                  </Badge>
                   {invalidCharacters.map((character) => (
                     <Button
                       key={character.character_id}
                       type="button"
-                      className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm text-amber-700 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                      variant="outline"
+                      className="rounded-full border-warning/40 bg-warning/10 px-3 py-1 text-sm text-warning hover:bg-warning/20"
                       onClick={() => setSelectedCharacterId(character.character_id)}
                     >
                       {character.character_name}
@@ -247,16 +250,14 @@ export function InfoEsiCheckPage() {
               </div>
 
               {selectedCharacter?.token_invalid ? (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <Alert variant="destructive">
                   <div className="font-semibold">{t('infoEsiCheck.tokenInvalid')}</div>
                   <div className="mt-1">{t('infoEsiCheck.tokenInvalidTip')}</div>
-                </div>
+                </Alert>
               ) : null}
 
               {selectedCharacter && hasMissingRequiredScopes ? (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  {t('infoEsiCheck.reauthTip')}
-                </div>
+                <Alert variant="warning">{t('infoEsiCheck.reauthTip')}</Alert>
               ) : null}
 
               <div className="overflow-hidden rounded-lg border">
@@ -285,14 +286,14 @@ export function InfoEsiCheckPage() {
                         <TableCell className="px-3 py-2">{row.module}</TableCell>
                         <TableCell className="px-3 py-2 text-center">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${row.required ? 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'}`}
+                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${row.required ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground'}`}
                           >
                             {row.required ? t('infoEsiCheck.required') : t('infoEsiCheck.optional')}
                           </span>
                         </TableCell>
                         <TableCell className="px-3 py-2 text-center">
                           {row.authorized ? (
-                            <span className="font-bold text-emerald-600">✓</span>
+                            <span className="font-bold text-success">✓</span>
                           ) : (
                             <span className="font-bold text-destructive">✗</span>
                           )}

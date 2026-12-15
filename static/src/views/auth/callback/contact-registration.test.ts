@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { compileStyle, parse } from '@vue/compiler-sfc'
 
-test('contact registration dark styles remain scoped to the form and submit button', () => {
+function compileRegistrationStyle() {
   const filename = new URL('./contact-registration.vue', import.meta.url)
   const { descriptor } = parse(readFileSync(filename, 'utf8'))
   const style = descriptor.styles.find((block) => block.scoped)
@@ -16,21 +16,70 @@ test('contact registration dark styles remain scoped to the form and submit butt
     scoped: true
   })
   assert.deepEqual(result.errors, [])
+  return { source: style.content, code: result.code }
+}
 
-  const css = result.code.replace(/\/\*[\s\S]*?\*\//g, '')
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  for (const declaration of ['--reg-surface:', 'color: #142039', 'background: #9ab0ff']) {
-    const rule = rules.find((match) => match[1].includes('.dark') && match[2].includes(declaration))
-    assert.ok(rule, `missing dark declaration: ${declaration}`)
-    const selector = rule[1].trim()
-    assert.ok(selector.startsWith('.dark .contact-registration'), selector)
-    assert.ok(selector.includes('[data-v-registration-test]'), selector)
-    if (!declaration.startsWith('--')) {
-      assert.ok(selector.includes('.registration-submit'), selector)
-    }
-    if (declaration.startsWith('background:')) {
-      assert.ok(selector.includes(':hover:not(:disabled)'), selector)
-    }
+test('contact registration theme tokens bind to Element Plus variables', () => {
+  const { source } = compileRegistrationStyle()
+  const bindings: Array<[string, string]> = [
+    ['--reg-surface:', 'var(--el-bg-color)'],
+    ['--reg-text:', 'var(--el-text-color-primary)'],
+    ['--reg-muted:', 'var(--el-text-color-regular)'],
+    ['--reg-border:', 'var(--el-border-color)'],
+    ['--reg-tint:', 'var(--el-fill-color-light)'],
+    ['--reg-accent:', 'var(--el-color-primary)']
+  ]
+  const rootRule = source.match(/\.contact-registration\s*\{([^{}]*)\}/)
+  assert.ok(rootRule, 'missing .contact-registration rule')
+  for (const [property, value] of bindings) {
+    assert.ok(
+      rootRule[1].includes(`${property} ${value};`),
+      `missing binding: ${property} ${value}`
+    )
   }
-  assert.doesNotMatch(result.code, /(?:^|\})\s*\.dark\s*\{/)
+  assert.ok(
+    source.includes('color: var(--el-color-danger)'),
+    'error color must use --el-color-danger'
+  )
+})
+
+test('contact registration drops legacy hardcoded dark colors', () => {
+  const { source } = compileRegistrationStyle()
+  const legacyColors = [
+    '#fff',
+    '#203047',
+    '#64748b',
+    '#e2e8f0',
+    '#f5f7fc',
+    '#4665d5',
+    '#1d2737',
+    '#e6edf7',
+    '#a3b2c7',
+    '#344156',
+    '#253146',
+    '#7593ff',
+    '#c33838',
+    '#3854bd',
+    '#d3454f',
+    '#142039',
+    '#9ab0ff'
+  ]
+  for (const color of legacyColors) {
+    assert.ok(!source.includes(color), `legacy color must be removed: ${color}`)
+  }
+  assert.ok(!source.includes('.dark'), 'dark-mode overrides must be removed in favor of EP tokens')
+  assert.ok(!source.includes('rgb(70 101 213'), 'legacy focus shadows must be removed')
+})
+
+test('contact registration scoped styles never leak a global .dark rule', () => {
+  const { code } = compileRegistrationStyle()
+  assert.doesNotMatch(code, /(?:^|\})\s*\.dark\s*\{/)
+  for (const selector of [
+    '.contact-registration',
+    '.registration-submit',
+    '.registration-error',
+    '.registration-language'
+  ]) {
+    assert.ok(code.includes(selector), `missing scoped rule: ${selector}`)
+  }
 })

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -24,18 +25,18 @@ import type {
   FleetCorporationPapItem as CorporationPapSummaryItem,
   FleetCorporationPapOverviewPeriod as PapSummaryPeriod,
 } from '@/api/generated/client'
-import { getErrorMessage, ShopBadge } from './shop-page-utils'
+import { getErrorMessage } from './shop-page-utils'
 
-function periodClass(value: string) {
+function periodVariant(value: string) {
   switch (value) {
     case 'current_month':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'success'
     case 'last_month':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'warning'
     case 'at_year':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'info'
     default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+      return 'muted'
   }
 }
 
@@ -284,7 +285,7 @@ export function OperationCorporationPapPage() {
               {records.map((row) => (
                 <TableRow key={row.user_id} className="border-b">
                   <TableCell className="px-3 py-2">
-                    <ShopBadge className={periodClass(period)}>{row.corp_ticker}</ShopBadge>
+                    <Badge variant={periodVariant(period)}>{row.corp_ticker}</Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{row.nickname || '-'}</TableCell>
                   <TableCell className="px-3 py-2">{row.main_character_name || '-'}</TableCell>

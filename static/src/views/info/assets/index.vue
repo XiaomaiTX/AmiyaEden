@@ -12,11 +12,13 @@
         <div v-if="locationsData" class="flex items-center gap-4 text-sm text-gray-500">
           <span>
             {{ $t('info.assetCount') }}:
-            <strong class="text-blue-500">{{ locationsData.total_items }}</strong>
+            <strong class="text-[var(--el-color-primary)]">{{ locationsData.total_items }}</strong>
           </span>
           <span>
             {{ $t('info.locationName') }}:
-            <strong class="text-blue-500">{{ locationsData.total_locations }}</strong>
+            <strong class="text-[var(--el-color-primary)]">{{
+              locationsData.total_locations
+            }}</strong>
           </span>
         </div>
       </div>
@@ -397,7 +399,7 @@
   }
 
   .assets-groups:hover {
-    scrollbar-color: rgba(144, 147, 153, 0.4) transparent;
+    scrollbar-color: color-mix(in srgb, var(--el-color-info) 40%, transparent) transparent;
   }
 
   .assets-groups::-webkit-scrollbar {
@@ -411,7 +413,7 @@
   }
 
   .assets-groups:hover::-webkit-scrollbar-thumb {
-    background: rgba(144, 147, 153, 0.4);
+    background: color-mix(in srgb, var(--el-color-info) 40%, transparent);
   }
 
   .location-section {

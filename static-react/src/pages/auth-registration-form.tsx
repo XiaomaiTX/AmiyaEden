@@ -4,6 +4,7 @@ import { unwrapContract } from '@/api/response'
 import { HttpError } from '@/api/http-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { useI18n } from '@/i18n'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
 import { usePreferenceStore } from '@/stores'
@@ -144,35 +145,34 @@ export function AuthRegistrationForm({
           {t('registration.nicknameHint')}
         </small>
       </div>
-      <fieldset className="registration-contact-method">
-        <legend>
+      <RadioGroup
+        className="registration-contact-method"
+        aria-labelledby="registration-contact-method-legend"
+        value={contactMethod}
+        onChange={(method) => {
+          setContactMethod(method as 'qq' | 'discord_id')
+          setError('')
+        }}
+      >
+        <span id="registration-contact-method-legend" className="registration-legend">
           {t('registration.contactMethod')}
           <span className="registration-required" aria-hidden="true">
             *
           </span>
-        </legend>
+        </span>
         <div className="registration-options">
           {(['qq', 'discord_id'] as const).map((method) => (
-            <label
+            <Radio
               key={method}
+              value={method}
               className="registration-option"
-              data-selected={contactMethod === method}
+              aria-label={t(method === 'qq' ? 'common.qq' : 'common.discord')}
             >
-              <input
-                type="radio"
-                name="contact-method"
-                value={method}
-                checked={contactMethod === method}
-                onChange={() => {
-                  setContactMethod(method)
-                  setError('')
-                }}
-              />
-              <span>{t(method === 'qq' ? 'common.qq' : 'common.discord')}</span>
-            </label>
+              {t(method === 'qq' ? 'common.qq' : 'common.discord')}
+            </Radio>
           ))}
         </div>
-      </fieldset>
+      </RadioGroup>
       <label className="registration-field">
         <span>
           {t(contactMethod === 'qq' ? 'characters.profile.qq' : 'characters.profile.discordId')}

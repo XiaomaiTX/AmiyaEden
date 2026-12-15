@@ -60,53 +60,34 @@ export function getLimitPeriodLabel(
   return translated === key ? value : translated
 }
 
-export function productStatusClass(status: number) {
+export function productStatusVariant(status: number): 'success' | 'destructive' {
   return status === 1
-    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-    : 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+    ? 'success'
+    : 'destructive'
 }
 
-export function orderStatusClass(status: string) {
+export function orderStatusVariant(status: string) {
   switch (status) {
     case 'requested':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'warning'
     case 'delivered':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'success'
     case 'rejected':
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      return 'destructive'
     default:
-      return 'bg-muted text-muted-foreground'
+      return 'muted'
   }
 }
 
-export function refTypeClass(value: string) {
+export function refTypeVariant(value: string) {
   switch (value) {
     case 'shop_purchase':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'info'
     case 'shop_refund':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'warning'
     default:
-      return 'bg-muted text-muted-foreground'
+      return 'muted'
   }
-}
-
-export function ShopBadge({
-  className,
-  children,
-}: {
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium leading-5',
-        className
-      )}
-    >
-      {children}
-    </span>
-  )
 }
 
 export function ShopDialog({

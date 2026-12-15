@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { CaptainRefundPage } from '@/pages/captain-refund-page'
 import type {
@@ -79,10 +80,19 @@ beforeEach(() => {
   vi.mocked(getAdminCaptainRefund).mockResolvedValue(success(application))
   vi.mocked(rejectCaptainRefund).mockResolvedValue(success({}))
 })
+
+async function selectCaptain() {
+  const user = userEvent.setup()
+  const trigger = await screen.findByRole('button', { name: /refund\.captain/ })
+  await waitFor(() => expect(trigger).toHaveTextContent('Captain'))
+  await user.click(trigger)
+  fireEvent.click(await screen.findByRole('option', { name: 'Captain' }))
+}
+
 describe('captain refund UI', () => {
   test('sends UTC request, invalidates changed preview and submits without client amounts', async () => {
     render(<CaptainRefundPage />)
-    await screen.findByRole('option', { name: 'Captain' })
+    await selectCaptain()
     await waitFor(() =>
       expect(listMyCaptainRefunds).toHaveBeenCalledWith({ current: 1, size: 200 })
     )
@@ -159,7 +169,7 @@ describe('captain refund UI', () => {
       )
     vi.mocked(createCaptainRefund).mockRejectedValueOnce(new Error('claim conflict'))
     render(<CaptainRefundPage />)
-    await screen.findByRole('option', { name: 'Captain' })
+    await selectCaptain()
     fireEvent.change(screen.getByLabelText('refund.members'), {
       target: { value: 'New Member' },
     })

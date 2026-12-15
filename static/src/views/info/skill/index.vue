@@ -169,7 +169,7 @@
             :percentage="calcTimeProgress(currentTraining)"
             :stroke-width="4"
             :show-text="false"
-            color="#5b9bd5"
+            color="var(--el-color-primary)"
             class="mt-1"
           />
         </div>
@@ -590,7 +590,7 @@
     width: var(--progress, 0%);
     pointer-events: none;
     content: '';
-    background: rgb(91 164 207 / 18%);
+    background: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
     transition: width 0.4s ease;
   }
 
@@ -605,7 +605,7 @@
   }
 
   .category-cell.active::before {
-    background: rgba(var(--el-color-primary-rgb), 0.15);
+    background: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
   }
 
   .category-name {
@@ -688,11 +688,15 @@
   }
 
   .level-bar.trained {
-    background: #5ba4cf;
+    background: var(--el-color-primary);
   }
 
   .level-bar.partially-trained {
-    background: linear-gradient(90deg, #5ba4cf 50%, var(--el-border-color-lighter) 50%);
+    background: linear-gradient(
+      90deg,
+      var(--el-color-primary) 50%,
+      var(--el-border-color-lighter) 50%
+    );
   }
 
   .level-bars.small .level-bar {
@@ -738,7 +742,7 @@
     font-size: 12px;
     font-weight: bold;
     line-height: 1;
-    color: #5ba4cf;
+    color: var(--el-color-primary);
     letter-spacing: -2px;
   }
 

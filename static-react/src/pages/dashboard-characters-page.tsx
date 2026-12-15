@@ -378,9 +378,7 @@ export function DashboardCharactersPage() {
             <span
               className={[
                 'rounded-full px-3 py-1 text-xs font-medium',
-                profileComplete
-                  ? 'bg-emerald-500/10 text-emerald-600'
-                  : 'bg-amber-500/10 text-amber-600',
+                profileComplete ? 'bg-success/10 text-success-foreground' : 'bg-warning/10 text-warning',
               ].join(' ')}
             >
               {profileComplete
@@ -394,7 +392,7 @@ export function DashboardCharactersPage() {
         </div>
 
         {lockReasons.length > 0 ? (
-          <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-4 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
             <p className="font-medium">{t('characters.lockoutWarning.title')}</p>
             <p className="mt-1">{t('characters.lockoutWarning.summary')}</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -409,8 +407,8 @@ export function DashboardCharactersPage() {
           className={[
             'mt-4 rounded-lg border px-4 py-3 text-sm',
             profileComplete
-              ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700'
-              : 'border-amber-500/20 bg-amber-500/5 text-amber-700',
+              ? 'border-success/20 bg-success/5 text-success-foreground'
+              : 'border-warning/20 bg-warning/5 text-warning',
           ].join(' ')}
         >
           {profileComplete
@@ -423,7 +421,7 @@ export function DashboardCharactersPage() {
             className={[
               'mt-4 rounded-lg border px-4 py-3 text-sm',
               notice.kind === 'success'
-                ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700'
+                ? 'border-success/20 bg-success/5 text-success-foreground'
                 : 'border-destructive/20 bg-destructive/5 text-destructive',
             ].join(' ')}
           >
@@ -485,7 +483,7 @@ export function DashboardCharactersPage() {
                 {t('characters.directReferral.subtitle')}
               </p>
             </div>
-            <span className="rounded-full bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-600">
+            <span className="rounded-full bg-info/10 px-3 py-1 text-xs font-medium text-info">
               {t('characters.directReferral.windowTag')}
             </span>
           </div>
@@ -497,7 +495,7 @@ export function DashboardCharactersPage() {
           ) : null}
 
           {directReferralStatus.needs_profile_qq ? (
-            <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-700">
+            <div className="mt-4 rounded-lg border border-warning/20 bg-warning/5 px-4 py-3 text-sm text-warning">
               {t('characters.directReferral.fillProfileQQFirst')}
             </div>
           ) : (
@@ -620,7 +618,7 @@ export function DashboardCharactersPage() {
                   alt={character.character_name}
                   className={[
                     'size-14 rounded-full border object-cover',
-                    character.token_invalid ? 'border-red-500' : 'border-border',
+                    character.token_invalid ? 'border-destructive' : 'border-border',
                   ].join(' ')}
                 />
 
@@ -676,7 +674,7 @@ export function DashboardCharactersPage() {
 
                     {canManageCorpKm ? (
                       hasCorpKmScope(character) ? (
-                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-medium text-emerald-600">
+                        <span className="rounded-full bg-success/10 px-2 py-1 text-xs font-medium text-success-foreground">
                           {t('characters.corpKm.enabled')}
                         </span>
                       ) : (

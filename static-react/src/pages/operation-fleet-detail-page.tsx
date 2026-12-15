@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getInvites, syncESIMembers } from '@/api/generated/client'
@@ -19,17 +20,17 @@ import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
 import type { FleetInvite, FleetMemberWithPap as MemberWithPap } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopBadge, ShopDialog } from './shop-page-utils'
+import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
 import { FleetQQPingPanel } from './operation-fleet-qq-ping-panel'
 
-function importanceBadgeClass(value: string) {
+function importanceBadgeVariant(value: string) {
   switch (value) {
     case 'cta':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'warning'
     case 'strat_op':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'success'
     default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+      return 'muted'
   }
 }
 
@@ -285,15 +286,9 @@ export function OperationFleetDetailPage() {
         accessorKey: 'active',
         header: t('common.status'),
         cell: ({ row }) => (
-          <ShopBadge
-            className={
-              row.original.active
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
-            }
-          >
+          <Badge variant={row.original.active ? 'success' : 'muted'}>
             {row.original.active ? t('fleet.invite.active') : t('fleet.invite.inactive')}
-          </ShopBadge>
+          </Badge>
         ),
       },
       {
@@ -373,9 +368,9 @@ export function OperationFleetDetailPage() {
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">{t('fleet.fields.importance')}</div>
                 <div className="mt-1">
-                  <ShopBadge className={importanceBadgeClass(fleet.importance)}>
+                  <Badge variant={importanceBadgeVariant(fleet.importance)}>
                     {fleet.importance}
-                  </ShopBadge>
+                  </Badge>
                 </div>
               </div>
               <div className="rounded-lg border p-3">

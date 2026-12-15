@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { listMyEveCharacters } from '@/api/generated/client'
 import { listPersonalSkillPlans, listSkillPlans } from '@/api/generated/client'
@@ -19,7 +20,7 @@ import type {
   SkillPlanCompletionCharacter as CompletionCharacter,
   SkillPlanRecord as SkillPlanListItem,
 } from '@/api/generated/client'
-import { getErrorMessage, ShopBadge, ShopDialog } from './shop-page-utils'
+import { getErrorMessage, ShopDialog } from './shop-page-utils'
 
 function scopeLabel(t: ReturnType<typeof useI18n>['t'], scope: 'corp' | 'personal') {
   return scope === 'corp' ? t('skillPlan.scope.corp') : t('skillPlan.scope.personal')
@@ -216,12 +217,12 @@ export function SkillPlanCompletionCheckPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           {selectedCharacters.length ? (
             selectedCharacters.map((character) => (
-              <ShopBadge
+              <Badge
                 key={character.character_id}
-                className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300"
+                variant="muted"
               >
                 {character.character_name}
-              </ShopBadge>
+              </Badge>
             ))
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -233,12 +234,12 @@ export function SkillPlanCompletionCheckPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           {selectedPlans.length ? (
             selectedPlans.map((plan) => (
-              <ShopBadge
+              <Badge
                 key={plan.id}
-                className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300"
+                variant="muted"
               >
                 {planLabel(t, plan)}
-              </ShopBadge>
+              </Badge>
             ))
           ) : (
             <p className="text-sm text-muted-foreground">{t('skillPlanCheck.noPlansSelected')}</p>
@@ -259,9 +260,9 @@ export function SkillPlanCompletionCheckPage() {
               {t('skillPlanCheck.resultSubtitle')}
             </p>
           </div>
-          <ShopBadge className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+          <Badge variant="muted">
             {t('skillPlanCheck.planCount', { count: result?.plan_count ?? 0 })}
-          </ShopBadge>
+          </Badge>
         </div>
 
         <div className="mt-4 space-y-4">
@@ -282,9 +283,9 @@ export function SkillPlanCompletionCheckPage() {
                       })}
                     </div>
                   </div>
-                  <ShopBadge className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+                  <Badge variant="muted">
                     {character.completed_plans}/{character.total_plans}
-                  </ShopBadge>
+                  </Badge>
                 </summary>
 
                 <div className="mt-3 space-y-3">
@@ -299,17 +300,11 @@ export function SkillPlanCompletionCheckPage() {
                             </div>
                           ) : null}
                         </div>
-                        <ShopBadge
-                          className={
-                            plan.fully_satisfied
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                              : 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                          }
-                        >
+                        <Badge variant={plan.fully_satisfied ? 'success' : 'destructive'}>
                           {plan.fully_satisfied
                             ? t('skillPlanCheck.planCompleted')
                             : t('skillPlanCheck.planIncomplete')}
-                        </ShopBadge>
+                        </Badge>
                       </summary>
 
                       <div className="mt-3 space-y-3">

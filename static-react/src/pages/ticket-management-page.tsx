@@ -36,11 +36,11 @@ function formatTime(value: string | undefined) {
 function statusTone(status: TicketStatus) {
   switch (status) {
     case 'pending':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'in_progress':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'completed':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     default:
       return 'bg-muted text-muted-foreground'
   }
