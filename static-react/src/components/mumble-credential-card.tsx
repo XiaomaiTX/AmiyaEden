@@ -7,6 +7,7 @@ import {
   type MumbleCredentialStatus,
 } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 
@@ -109,7 +110,7 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
         </div>
         {status ? (
           <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${status.enabled ? 'bg-emerald-500/10 text-emerald-600' : 'bg-muted text-muted-foreground'}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${status.enabled ? 'bg-success/10 text-success-foreground' : 'bg-muted text-muted-foreground'}`}
           >
             {status.enabled ? t('mumble.credential.enabled') : t('mumble.credential.disabled')}
           </span>
@@ -117,18 +118,17 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
       </div>
 
       {notice ? (
-        <div
-          className={`mt-4 rounded-lg border px-4 py-3 text-sm ${notice.kind === 'success' ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700' : 'border-destructive/20 bg-destructive/5 text-destructive'}`}
+        <Alert
+          variant={notice.kind === 'success' ? 'success' : 'destructive'}
+          className="mt-4"
         >
           {notice.text}
-        </div>
+        </Alert>
       ) : null}
 
       {password ? (
-        <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-          <p className="text-sm font-medium text-amber-800">
-            {t('mumble.credential.oneTimeWarning')}
-          </p>
+        <Alert variant="warning" className="mt-4">
+          <p className="text-sm font-medium">{t('mumble.credential.oneTimeWarning')}</p>
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-[auto_1fr_auto] sm:items-center">
             <span className="text-muted-foreground">{t('mumble.credential.password')}</span>
             <code className="break-all rounded bg-background px-3 py-2">{password}</code>
@@ -139,7 +139,7 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
           <Button type="button" variant="ghost" className="mt-2" onClick={() => setPassword('')}>
             {t('mumble.credential.dismissSecret')}
           </Button>
-        </div>
+        </Alert>
       ) : null}
 
       <div className="mt-5 space-y-3 text-sm">

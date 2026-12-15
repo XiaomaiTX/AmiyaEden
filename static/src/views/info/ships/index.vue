@@ -32,7 +32,7 @@
         <div v-if="shipData" class="flex items-center gap-4 text-sm text-gray-500">
           <span>
             {{ $t('info.flyableShips') }}:
-            <strong class="text-green-500">{{ shipData.flyable_ships }}</strong>
+            <strong class="text-[var(--el-color-success)]">{{ shipData.flyable_ships }}</strong>
             / {{ shipData.total_ships }}
           </span>
         </div>
@@ -369,7 +369,7 @@
   }
 
   .ships-groups:hover {
-    scrollbar-color: rgba(144, 147, 153, 0.4) transparent;
+    scrollbar-color: color-mix(in srgb, var(--el-color-info) 40%, transparent) transparent;
   }
 
   .ships-groups::-webkit-scrollbar {
@@ -383,7 +383,7 @@
   }
 
   .ships-groups:hover::-webkit-scrollbar-thumb {
-    background: rgba(144, 147, 153, 0.4);
+    background: color-mix(in srgb, var(--el-color-info) 40%, transparent);
   }
 
   .market-group-section {
@@ -471,8 +471,8 @@
   }
 
   .ship-card.flyable {
-    background: rgba(103, 194, 58, 0.06);
-    border-color: rgba(103, 194, 58, 0.2);
+    background: color-mix(in srgb, var(--el-color-success) 6%, transparent);
+    border-color: color-mix(in srgb, var(--el-color-success) 20%, transparent);
   }
 
   .ship-card.not-flyable {

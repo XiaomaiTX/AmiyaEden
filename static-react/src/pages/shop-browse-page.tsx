@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -36,10 +37,9 @@ import {
   formatDateTime,
   getErrorMessage,
   getLimitPeriodLabel,
-  orderStatusClass,
-  ShopBadge,
+  orderStatusVariant,
   ShopDialog,
-  productStatusClass,
+  productStatusVariant,
 } from './shop-page-utils'
 
 type ActiveTab = 'products' | 'orders'
@@ -319,23 +319,23 @@ export function ShopBrowsePage() {
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <ShopBadge className={productStatusClass(item.status)}>
+                    <Badge variant={productStatusVariant(item.status)}>
                       {item.status === 1
                         ? t('shopManage.statusOnSale')
                         : t('shopManage.statusOffSale')}
-                    </ShopBadge>
+                    </Badge>
                     {item.stock < 0 ? (
-                      <ShopBadge className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+                      <Badge variant="muted">
                         {t('shop.unlimitedStock')}
-                      </ShopBadge>
+                      </Badge>
                     ) : (
-                      <ShopBadge className="bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+                      <Badge variant="muted">
                         {t('shop.stockRemaining', { n: item.stock })}
-                      </ShopBadge>
+                      </Badge>
                     )}
                   </div>
                   <div className="space-y-1 text-sm">
-                    <div className="font-semibold text-orange-600">
+                    <div className="font-semibold text-warning">
                       {formatCoin(item.price)} {t('shop.currency')}
                     </div>
                     {item.max_per_user > 0 ? (
@@ -490,13 +490,13 @@ export function ShopBrowsePage() {
                       <TableCell className="px-3 py-2">
                         {formatCoin(order.unit_price)} {t('shop.currency')}
                       </TableCell>
-                      <TableCell className="px-3 py-2 font-medium text-red-600">
+                      <TableCell className="px-3 py-2 font-medium text-destructive">
                         {formatCoin(order.total_price)} {t('shop.currency')}
                       </TableCell>
                       <TableCell className="px-3 py-2">
-                        <ShopBadge className={orderStatusClass(order.status)}>
+                        <Badge variant={orderStatusVariant(order.status)}>
                           {orderStatusLabel(t, order.status)}
-                        </ShopBadge>
+                        </Badge>
                       </TableCell>
                       <TableCell className="px-3 py-2">{order.reviewer_name || '-'}</TableCell>
                       <TableCell className="px-3 py-2">{order.remark || '-'}</TableCell>

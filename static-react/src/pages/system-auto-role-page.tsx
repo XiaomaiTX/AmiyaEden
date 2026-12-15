@@ -14,6 +14,8 @@ import {
   TableCell,
 } from '@/components/ui/table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   createEsiRoleMapping as createEsiRoleMappingRequest,
@@ -259,7 +261,11 @@ export function SystemAutoRolePage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive" className="text-sm">
+          {error}
+        </Alert>
+      ) : null}
       {loading ? (
         <p className="text-sm text-muted-foreground">{t('autoRolePage.messages.loading')}</p>
       ) : null}
@@ -312,16 +318,12 @@ export function SystemAutoRolePage() {
                     <TableRow key={row.id} className="border-b align-top">
                       <TableCell className="px-3 py-2">{index + 1}</TableCell>
                       <TableCell className="px-3 py-2">
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                          {row.esi_role}
-                        </span>
+                        <Badge className="bg-warning/10 text-warning">{row.esi_role}</Badge>
                       </TableCell>
                       <TableCell className="px-3 py-2">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getRoleTone(row.role_code)}`}
-                        >
+                        <Badge className={getRoleTone(row.role_code)}>
                           {row.role_name || row.role_code}
-                        </span>
+                        </Badge>
                         <span className="ml-2 text-xs text-muted-foreground">{row.role_code}</span>
                       </TableCell>
                       <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
@@ -385,11 +387,9 @@ export function SystemAutoRolePage() {
                         {row.title_name || t('autoRolePage.titleFallback', { id: row.title_id })}
                       </TableCell>
                       <TableCell className="px-3 py-2">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getRoleTone(row.role_code)}`}
-                        >
+                        <Badge className={getRoleTone(row.role_code)}>
                           {row.role_name || row.role_code}
-                        </span>
+                        </Badge>
                         <span className="ml-2 text-xs text-muted-foreground">{row.role_code}</span>
                       </TableCell>
                       <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
@@ -595,20 +595,20 @@ export function SystemAutoRolePage() {
 function getRoleTone(roleCode: string) {
   switch (roleCode) {
     case 'super_admin':
-      return 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+      return 'bg-destructive/10 text-destructive'
     case 'admin':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'senior_fc':
     case 'fc':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'captain':
-      return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+      return 'bg-primary/10 text-primary'
     case 'mentor':
     case 'welfare':
-      return 'bg-teal-100 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300'
+      return 'bg-success/10 text-success-foreground'
     case 'srp':
     case 'shop_order_manage':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     default:
       return 'bg-muted text-muted-foreground'
   }

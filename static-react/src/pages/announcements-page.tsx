@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import {
   createAnnouncement,
   updateAnnouncement,
@@ -14,6 +14,8 @@ import { useBadgeStore } from '@/stores/badge-store'
 import { useSessionStore } from '@/stores/session-store'
 import { RichTextEditor } from '@/components/rich-text-editor'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Clock3, FileText, Megaphone, UserRound } from 'lucide-react'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
 import './announcements.css'
@@ -37,6 +39,8 @@ export function AnnouncementsPage() {
   const [error, setError] = useState<string | null>(null)
   const request = useRef(0)
   const autoOpened = useRef(false)
+  const hiddenLabelId = useId()
+  const remindLabelId = useId()
   const fail = (cause: unknown) => setError(cause instanceof Error ? cause.message : '')
   async function badges() {
     const id = useSessionStore.getState().characterId
@@ -150,15 +154,9 @@ export function AnnouncementsPage() {
   return (
     <div className="announcement-board">
       <header className="announcement-masthead">
-        <div className="announcement-heading">
-          <span className="announcement-mark">
-            <Megaphone aria-hidden="true" />
-          </span>
-          <h1>{t('announcement.title')}</h1>
-        </div>
+        <h1>{t('announcement.title')}</h1>
         {manage && (
           <Button
-            className="announcement-publish"
             isDisabled={busy}
             onPress={() => {
               request.current++
@@ -278,23 +276,27 @@ export function AnnouncementsPage() {
                 imageUploadLabel={t('announcement.image')}
                 maxImages={6}
               />
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={hidden}
-                  onChange={(e) => setHidden(e.target.checked)}
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  aria-labelledby={hiddenLabelId}
+                  isSelected={hidden}
+                  onChange={(checked) => setHidden(checked === true)}
                 />
-                {t('announcement.hidden')}
-              </label>
+                <Label id={hiddenLabelId} className="cursor-pointer font-normal">
+                  {t('announcement.hidden')}
+                </Label>
+              </div>
               {selected && (
-                <label className="flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={remind}
-                    onChange={(e) => setRemind(e.target.checked)}
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    aria-labelledby={remindLabelId}
+                    isSelected={remind}
+                    onChange={(checked) => setRemind(checked === true)}
                   />
-                  {t('announcement.remind')}
-                </label>
+                  <Label id={remindLabelId} className="cursor-pointer font-normal">
+                    {t('announcement.remind')}
+                  </Label>
+                </div>
               )}
               <div className="flex gap-2">
                 <Button type="submit" isDisabled={busy}>

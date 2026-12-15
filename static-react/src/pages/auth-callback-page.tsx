@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { fetchGetUserInfo } from '@/api/auth'
@@ -111,7 +111,7 @@ export function AuthCallbackPage() {
 
   if (ticket && !token && !error) {
     return (
-      <main className="registration-page">
+      <main className="flex min-h-svh w-full min-w-0 items-center justify-center px-4 py-8">
         <AuthRegistrationForm
           ticket={ticket}
           onComplete={(newToken) => {

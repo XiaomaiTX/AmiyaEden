@@ -590,7 +590,7 @@ export function DashboardSkillReadinessPage() {
           </DialogDescription>
         </DialogHeader>
         {detail?.character.token_invalid ? (
-          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+          <p className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
             {t('dashboardSkillReadiness.tokenInvalid')}
           </p>
         ) : null}

@@ -186,9 +186,9 @@ export function InfoShipsPage() {
                     <TableCell className="px-3 py-2">{ship.race_name}</TableCell>
                     <TableCell className="px-3 py-2">
                       {ship.can_fly ? (
-                        <span className="text-emerald-600">{t('infoShips.status.flyable')}</span>
+                        <span className="text-success">{t('infoShips.status.flyable')}</span>
                       ) : (
-                        <span className="text-amber-600">{t('infoShips.status.unavailable')}</span>
+                        <span className="text-warning">{t('infoShips.status.unavailable')}</span>
                       )}
                     </TableCell>
                   </TableRow>

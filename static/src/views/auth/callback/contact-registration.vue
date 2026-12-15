@@ -6,19 +6,23 @@
     @submit.prevent="submit"
   >
     <div class="registration-language" role="group" :aria-label="t('registration.language')">
-      <button
-        type="button"
+      <el-button
+        text
+        size="small"
         lang="zh-CN"
+        :type="locale === LanguageEnum.ZH ? 'primary' : 'default'"
         :aria-pressed="locale === LanguageEnum.ZH"
         @click="changeLanguage(LanguageEnum.ZH)"
-        >{{ t('registration.chinese') }}</button
+        >{{ t('registration.chinese') }}</el-button
       >
-      <button
-        type="button"
+      <el-button
+        text
+        size="small"
         lang="en"
+        :type="locale === LanguageEnum.EN ? 'primary' : 'default'"
         :aria-pressed="locale === LanguageEnum.EN"
         @click="changeLanguage(LanguageEnum.EN)"
-        >{{ t('registration.english') }}</button
+        >{{ t('registration.english') }}</el-button
       >
     </div>
     <header class="registration-heading">
@@ -58,34 +62,23 @@
         t('registration.nicknameHint')
       }}</small>
     </div>
-    <fieldset class="registration-contact-method">
-      <legend
+    <el-radio-group
+      v-model="contactMethod"
+      class="registration-contact-method"
+      aria-labelledby="registration-contact-method-label"
+      @change="error = ''"
+    >
+      <span id="registration-contact-method-label" class="registration-legend"
         >{{ t('registration.contactMethod')
-        }}<span class="registration-required" aria-hidden="true">*</span></legend
+        }}<span class="registration-required" aria-hidden="true">*</span></span
       >
       <div class="registration-options">
-        <label class="registration-option" :data-selected="contactMethod === 'qq'">
-          <input
-            v-model="contactMethod"
-            type="radio"
-            name="contact-method"
-            value="qq"
-            @change="error = ''"
-          />
-          <span>{{ t('registration.qq') }}</span>
-        </label>
-        <label class="registration-option" :data-selected="contactMethod === 'discord_id'">
-          <input
-            v-model="contactMethod"
-            type="radio"
-            name="contact-method"
-            value="discord_id"
-            @change="error = ''"
-          />
-          <span>{{ t('registration.discord') }}</span>
-        </label>
+        <el-radio value="qq" class="registration-option">{{ t('registration.qq') }}</el-radio>
+        <el-radio value="discord_id" class="registration-option">{{
+          t('registration.discord')
+        }}</el-radio>
       </div>
-    </fieldset>
+    </el-radio-group>
     <div class="registration-field">
       <label for="registration-contact"
         >{{ t(contactMethod === 'qq' ? 'registration.qq' : 'registration.discordId')
@@ -201,12 +194,12 @@
 
 <style scoped>
   .contact-registration {
-    --reg-surface: #fff;
-    --reg-text: #203047;
-    --reg-muted: #64748b;
-    --reg-border: #e2e8f0;
-    --reg-tint: #f5f7fc;
-    --reg-accent: #4665d5;
+    --reg-surface: var(--el-bg-color);
+    --reg-text: var(--el-text-color-primary);
+    --reg-muted: var(--el-text-color-regular);
+    --reg-border: var(--el-border-color);
+    --reg-tint: var(--el-fill-color-light);
+    --reg-accent: var(--el-color-primary);
     box-sizing: border-box;
     width: 100%;
     max-width: 460px;
@@ -288,24 +281,24 @@
     gap: 9px;
   }
 
-  .registration-field > span,
-  .registration-field > label,
-  .registration-contact-method legend {
+  .registration-contact-method {
+    min-width: 0;
+    margin: 23px 0 18px;
+  }
+
+  .registration-legend {
+    display: block;
+    margin-bottom: 9px;
     color: var(--reg-text);
     font-size: 13px;
     font-weight: 550;
   }
 
-  .registration-contact-method {
-    min-width: 0;
-    margin: 23px 0 18px;
-    padding: 0;
-    border: 0;
-  }
-
-  .registration-contact-method legend {
-    margin-bottom: 9px;
-    padding: 0;
+  .registration-field > span,
+  .registration-field > label {
+    color: var(--reg-text);
+    font-size: 13px;
+    font-weight: 550;
   }
 
   .registration-options {
@@ -315,37 +308,49 @@
   }
 
   .registration-option {
-    display: flex;
-    align-items: center;
-    gap: 9px;
     min-height: 44px;
+    margin: 0;
     padding: 10px 14px;
     border: 1px solid var(--reg-border);
     border-radius: 8px;
+    color: var(--reg-text);
     cursor: pointer;
   }
 
-  .registration-option[data-selected='true'] {
+  .registration-option.is-checked {
     border-color: var(--reg-accent);
     background: var(--reg-tint);
     color: var(--reg-accent);
   }
 
-  .registration-option:focus-within {
-    outline: 3px solid rgb(70 101 213 / 16%);
-    outline-offset: 2px;
+  .registration-option :deep(.el-radio__label) {
+    padding-right: 0;
+    color: inherit;
+    font-size: 14px;
   }
 
-  .registration-option input {
+  .registration-option :deep(.el-radio__input.is-checked .el-radio__inner) {
+    border-color: var(--reg-accent);
+    background: var(--reg-accent);
+  }
+
+  .registration-option :deep(.el-radio__input.is-checked + .el-radio__label) {
+    color: var(--reg-accent);
+  }
+
+  .registration-option :deep(.el-radio__inner) {
     width: 16px;
     height: 16px;
-    margin: 0;
-    accent-color: var(--reg-accent);
+  }
+
+  .registration-option:has(:focus-visible) {
+    outline: 3px solid color-mix(in srgb, var(--reg-accent) 20%, transparent);
+    outline-offset: 2px;
   }
 
   .registration-error {
     margin: 14px 0 0;
-    color: #c33838;
+    color: var(--el-color-danger);
     font-size: 13px;
     line-height: 1.7;
   }
@@ -354,22 +359,9 @@
     width: 100%;
     height: 44px;
     margin: 28px 0 0;
-    border: 0;
     border-radius: 8px;
-    background: var(--reg-accent);
-    color: #fff;
     font-size: 14px;
     font-weight: 550;
-    cursor: pointer;
-  }
-
-  .contact-registration .registration-submit:hover:not(:disabled) {
-    background: #3854bd;
-  }
-
-  .contact-registration .registration-submit:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
   }
 
   .contact-registration .registration-login {
@@ -377,37 +369,7 @@
     width: 100%;
     height: 36px;
     margin: 10px 0 0;
-    border: 0;
-    background: transparent;
-    color: var(--reg-muted);
     font-size: 13px;
-    cursor: pointer;
-  }
-
-  .contact-registration .registration-login:hover {
-    background: var(--reg-tint);
-    color: var(--reg-text);
-  }
-
-  /* Keep the ancestor in scoped CSS: :global(.dark) drops the trailing selector. */
-  .dark .contact-registration {
-    --reg-surface: #1d2737;
-    --reg-text: #e6edf7;
-    --reg-muted: #a3b2c7;
-    --reg-border: #344156;
-    --reg-tint: #253146;
-    --reg-accent: #7593ff;
-  }
-
-  @media (max-width: 520px) {
-    .contact-registration {
-      padding: 28px 24px;
-      border-radius: 16px;
-    }
-
-    .registration-heading h1 {
-      font-size: 23px;
-    }
   }
 
   .registration-field :deep(.el-input__wrapper) {
@@ -420,7 +382,7 @@
   .registration-field :deep(.el-input__wrapper.is-focus) {
     box-shadow:
       0 0 0 1px var(--reg-accent) inset,
-      0 0 0 3px rgb(70 101 213 / 12%);
+      0 0 0 3px color-mix(in srgb, var(--reg-accent) 15%, transparent);
   }
   .registration-field :deep(.el-input__inner) {
     height: 44px;
@@ -437,39 +399,23 @@
     gap: 2px;
     margin: -10px -8px 16px 0;
   }
-  .registration-language button {
-    min-width: 38px;
-    min-height: 30px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--reg-muted);
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .registration-language button[aria-pressed='true'] {
-    background: var(--reg-tint);
-    color: var(--reg-accent);
-    font-weight: 600;
-  }
-  .registration-language button:focus-visible {
-    outline: 2px solid var(--reg-accent);
-    outline-offset: 2px;
-  }
   .registration-required {
     margin-left: 4px;
-    color: #d3454f;
+    color: var(--el-color-danger);
   }
   .registration-hint {
     color: var(--reg-muted);
     font-size: 12px;
   }
 
-  .dark .contact-registration .registration-submit {
-    color: #142039;
-  }
-  .dark .contact-registration .registration-submit:hover:not(:disabled) {
-    background: #9ab0ff;
+  @media (max-width: 520px) {
+    .contact-registration {
+      padding: 28px 24px;
+      border-radius: 16px;
+    }
+
+    .registration-heading h1 {
+      font-size: 23px;
+    }
   }
 </style>

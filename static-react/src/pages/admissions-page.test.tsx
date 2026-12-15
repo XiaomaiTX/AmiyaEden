@@ -220,7 +220,8 @@ test('character tiles show portraits without IDs and support whole-tile multi-se
   await user.click(within(group).getByText('Already joined'))
   expect(joined).toBeDisabled()
   expect(joined).not.toBeChecked()
-  await user.selectOptions(screen.getByRole('combobox'), '3002')
+  fireEvent.click(screen.getByRole('button', { name: /目标军团/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Borealis Corps' }))
   expect(pilotB).not.toBeChecked()
   expect(joined).toBeEnabled()
 })
@@ -229,9 +230,8 @@ test('Discord-only multi-character application has exactly two image slots and p
   open('/admissions/new')
   expect(screen.queryByText('联系资料')).not.toBeInTheDocument()
   expect(screen.queryByText('Discord: discord-only')).not.toBeInTheDocument()
-  expect(screen.getByRole('combobox')).toHaveValue('3001')
-  expect(screen.getByRole('option', { name: 'Aurora Corps' })).toBeInTheDocument()
-  expect(screen.getByRole('option', { name: 'Borealis Corps' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /目标军团/ })).toHaveTextContent('Aurora Corps')
+  expect(screen.queryByRole('option', { name: 'Aurora Corps' })).not.toBeInTheDocument()
   screen
     .getAllByRole('link', { name: '联盟SeAT' })
     .forEach((link) =>
@@ -261,7 +261,7 @@ test('Discord-only multi-character application has exactly two image slots and p
   expect(
     screen.getAllByRole('checkbox').every((input) => (input as HTMLInputElement).checked)
   ).toBe(true)
-  expect(screen.getByRole('combobox')).toHaveValue('3001')
+  expect(screen.getByRole('button', { name: /目标军团/ })).toHaveTextContent('Aurora Corps')
 })
 
 test('member can submit one alt with a note and open alliance SeAT', async () => {
@@ -356,9 +356,8 @@ test('English management filters include kind and only reviewable corporations',
   usePreferenceStore.setState({ locale: 'en-US' })
   mocks.context = { ...context(true), reviewable_corporation_ids: [3001] }
   open('/admissions/review')
-  fireEvent.change(await screen.findByRole('combobox', { name: 'Application type' }), {
-    target: { value: 'alt' },
-  })
+  fireEvent.click(await screen.findByRole('button', { name: /Application type/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Apply for alts' }))
   await waitFor(() =>
     expect(mocks.reviews).toHaveBeenLastCalledWith({
       current: 1,
@@ -367,7 +366,8 @@ test('English management filters include kind and only reviewable corporations',
       kind: 'alt',
     })
   )
-  expect(screen.getByRole('option', { name: 'Aurora Corps' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Target corporation/ }))
+  expect(await screen.findByRole('option', { name: 'Aurora Corps' })).toBeInTheDocument()
   expect(screen.queryByRole('option', { name: 'Borealis Corps' })).not.toBeInTheDocument()
 })
 

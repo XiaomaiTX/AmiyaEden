@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { walletReason } from '@/lib/wallet-reason'
 import {
   Select,
@@ -28,8 +29,7 @@ import {
   formatDateTime,
   formatSignedCoin,
   getErrorMessage,
-  refTypeClass,
-  ShopBadge,
+  refTypeVariant,
 } from './shop-page-utils'
 
 function refTypeLabel(t: ReturnType<typeof useI18n>['t'], value: string) {
@@ -110,7 +110,7 @@ export function ShopWalletPage() {
           <div>
             <p className="text-sm text-muted-foreground">{t('shop.myBalance')}</p>
             <p
-              className={`mt-1 text-3xl font-semibold ${wallet && wallet.balance < 0 ? 'text-rose-600' : 'text-emerald-600'}`}
+              className={`mt-1 text-3xl font-semibold ${wallet && wallet.balance < 0 ? 'text-destructive' : 'text-success'}`}
             >
               {wallet ? `${formatCoin(wallet.balance)} ${t('shop.currency')}` : '-'}
             </p>
@@ -144,12 +144,12 @@ export function ShopWalletPage() {
                 <TableRow key={row.id} className="border-b">
                   <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
                   <TableCell className="px-3 py-2">
-                    <ShopBadge className={refTypeClass(row.ref_type)}>
+                    <Badge variant={refTypeVariant(row.ref_type)}>
                       {refTypeLabel(t, row.ref_type)}
-                    </ShopBadge>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2 font-medium">
-                    <span className={row.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                    <span className={row.amount >= 0 ? 'text-success' : 'text-destructive'}>
                       {formatSignedCoin(row.amount)} {t('shop.currency')}
                     </span>
                   </TableCell>

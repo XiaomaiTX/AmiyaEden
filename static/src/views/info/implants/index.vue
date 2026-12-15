@@ -31,7 +31,9 @@
         <div v-if="implantsData" class="flex items-center gap-4 text-sm text-gray-500">
           <span
             >{{ $t('info.jumpCloneCount') }}:
-            <strong class="text-blue-400">{{ implantsData.jump_clones.length }}</strong></span
+            <strong class="text-[var(--el-color-primary)]">{{
+              implantsData.jump_clones.length
+            }}</strong></span
           >
         </div>
       </div>
@@ -282,7 +284,7 @@
   }
 
   .implants-panel:hover {
-    scrollbar-color: rgba(144, 147, 153, 0.4) transparent;
+    scrollbar-color: color-mix(in srgb, var(--el-color-info) 40%, transparent) transparent;
   }
 
   .implants-panel::-webkit-scrollbar {
@@ -295,7 +297,7 @@
   }
 
   .implants-panel:hover::-webkit-scrollbar-thumb {
-    background: rgba(144, 147, 153, 0.4);
+    background: color-mix(in srgb, var(--el-color-info) 40%, transparent);
   }
 
   /* ===== 疲劳信息 ===== */

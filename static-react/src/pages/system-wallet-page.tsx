@@ -32,6 +32,7 @@ import {
   adminListSystemWallets,
 } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCorpCapability } from '@/hooks/use-corp-capability'
@@ -79,16 +80,16 @@ function refTypeTone(value: string) {
     case 'pap_reward':
     case 'pap_fc_salary':
     case 'welfare_payout':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'admin_adjust':
     case 'shop_refund':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'admin_award':
     case 'srp_payout':
     case 'captain_refund':
     case 'newbro_captain_reward':
     case 'mentor_reward':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -97,11 +98,11 @@ function refTypeTone(value: string) {
 function adjustActionTone(action: AdjustAction) {
   switch (action) {
     case 'add':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'deduct':
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      return 'bg-destructive/10 text-destructive'
     default:
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
   }
 }
 
@@ -422,9 +423,7 @@ function WalletListPanel({
                   <TableCell className="px-3 py-2 font-medium">
                     <span
                       className={
-                        wallet.balance >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                        wallet.balance >= 0 ? 'text-success' : 'text-destructive'
                       }
                     >
                       {formatCoin(wallet.balance)}
@@ -664,9 +663,7 @@ function WalletTransactionsPanel({
                   <TableCell className="px-3 py-2 font-medium">
                     <span
                       className={
-                        row.amount >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                        row.amount >= 0 ? 'text-success' : 'text-destructive'
                       }
                     >
                       {formatSignedCoin(row.amount)}
@@ -675,11 +672,9 @@ function WalletTransactionsPanel({
                   <TableCell className="px-3 py-2">{formatCoin(row.balance_after)}</TableCell>
                   <TableCell className="px-3 py-2">{walletReason(row, t)}</TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${refTypeTone(row.ref_type)}`}
-                    >
+                    <Badge className={refTypeTone(row.ref_type)}>
                       {refTypeLabel(t, row.ref_type)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
                     {row.operator_name ||
@@ -855,13 +850,9 @@ function WalletLogsPanel({
                     {row.operator_character_name || row.operator_id}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${adjustActionTone(
-                        row.action
-                      )}`}
-                    >
+                    <Badge className={adjustActionTone(row.action)}>
                       {t(`walletAdmin.actions.${row.action}`)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{formatCoin(row.amount)}</TableCell>
                   <TableCell className="px-3 py-2">{formatCoin(row.before)}</TableCell>

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -32,8 +33,7 @@ import {
   formatDateTime,
   formatContact,
   getErrorMessage,
-  orderStatusClass,
-  ShopBadge,
+  orderStatusVariant,
   ShopDialog,
 } from './shop-page-utils'
 
@@ -303,13 +303,13 @@ export function ShopOrderManagePage() {
                   </TableCell>
                   <TableCell className="px-3 py-2">{order.product_name}</TableCell>
                   <TableCell className="px-3 py-2">{order.quantity}</TableCell>
-                  <TableCell className="px-3 py-2 font-medium text-red-600">
+                  <TableCell className="px-3 py-2 font-medium text-destructive">
                     {formatCoin(order.total_price)} {t('shop.currency')}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <ShopBadge className={orderStatusClass(order.status)}>
+                    <Badge variant={orderStatusVariant(order.status)}>
                       {orderStatusLabel(t, order.status)}
-                    </ShopBadge>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{order.reviewer_name || '-'}</TableCell>
                   <TableCell className="px-3 py-2">{order.remark || '-'}</TableCell>
@@ -337,9 +337,9 @@ export function ShopOrderManagePage() {
                         </Button>
                       </div>
                     ) : (
-                      <ShopBadge className={orderStatusClass(order.status)}>
+                      <Badge variant={orderStatusVariant(order.status)}>
                         {orderStatusLabel(t, order.status)}
-                      </ShopBadge>
+                      </Badge>
                     )}
                   </TableCell>
                 </TableRow>

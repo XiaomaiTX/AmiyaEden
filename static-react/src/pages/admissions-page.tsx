@@ -11,6 +11,14 @@ import {
 import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useAdmissionContext } from '@/hooks/use-admission-context'
 import { useI18n } from '@/i18n'
 import {
@@ -35,8 +43,8 @@ import type {
 } from '@/api/generated/client'
 
 const statusBadgeClass: Record<AdmissionStatus, string> = {
-  pending: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  invited: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+  pending: 'bg-warning/10 text-warning',
+  invited: 'bg-success/10 text-success-foreground',
   rejected: 'bg-destructive/10 text-destructive',
 }
 const fieldClass = 'w-full rounded-md border border-input bg-background px-3 py-2'
@@ -66,7 +74,7 @@ function AdmissionInstructions({
     <>
       <p
         className={
-          kind === 'alt' ? 'font-semibold text-red-600 dark:text-red-400' : 'text-muted-foreground'
+          kind === 'alt' ? 'font-semibold text-destructive' : 'text-muted-foreground'
         }
       >
         {t(kind === 'alt' ? 'admissions.altHint' : 'admissions.seatHint')
@@ -76,7 +84,7 @@ function AdmissionInstructions({
               {index > 0 &&
                 (seatDirectory ? (
                   <a
-                    className="text-blue-600 underline dark:text-blue-400"
+                    className="text-primary underline"
                     href={seatDirectory}
                     target="_blank"
                     rel="noreferrer"
@@ -94,7 +102,7 @@ function AdmissionInstructions({
       {recruitGuide && (
         <p>
           <a
-            className="text-blue-600 underline dark:text-blue-400"
+            className="text-primary underline"
             href={recruitGuide}
             target="_blank"
             rel="noreferrer"
@@ -275,29 +283,31 @@ function AdmissionForm({
           </p>
         </div>
       )}
-      <label className="block space-y-2">
-        <span>{t('admissions.target')}</span>
-        <select
-          className={fieldClass}
-          disabled={busy || !hasTargets}
-          value={target?.corporation_id ?? ''}
-          onChange={(event) => {
-            setTarget(Number(event.target.value))
+      <div className="block space-y-2">
+        <span id="admissions-target-label">{t('admissions.target')}</span>
+        <Select
+          aria-labelledby="admissions-target-label"
+          className="w-full"
+          isDisabled={busy || !hasTargets}
+          placeholder={hasTargets ? t('admissions.chooseTarget') : ''}
+          selectedKey={String(target?.corporation_id ?? '')}
+          onSelectionChange={(key) => {
+            setTarget(Number(key))
             setCharacters([])
           }}
         >
-          {!target && (
-            <option value="" disabled>
-              {hasTargets ? t('admissions.chooseTarget') : ''}
-            </option>
-          )}
-          {context.targets.map((item) => (
-            <option key={item.corporation_id} value={item.corporation_id}>
-              {item.name || String(item.corporation_id)}
-            </option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger className={fieldClass}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {context.targets.map((item) => (
+              <SelectItem key={item.corporation_id} id={String(item.corporation_id)}>
+                {item.name || String(item.corporation_id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <fieldset className="min-w-0 space-y-2">
         <legend className="mb-2 font-medium">{t('admissions.characters')}</legend>
         <div className="grid max-w-[960px] grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-2">
@@ -305,30 +315,41 @@ function AdmissionForm({
             const disabled = busy || !target || char.corporation_id === target.corporation_id
             const selected = characters.includes(char.character_id)
             return (
-              <label
+              <div
                 key={char.character_id}
                 title={char.character_name}
-                className={`flex min-h-11 min-w-0 items-center gap-2 rounded-full border px-2.5 py-[7px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-500 ${
+                className={`flex min-h-11 min-w-0 items-center gap-2 rounded-full border px-2.5 py-[7px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${
                   disabled
                     ? 'cursor-not-allowed border-border bg-muted text-muted-foreground'
                     : selected
-                      ? 'cursor-pointer border-blue-500 bg-blue-100 ring-1 ring-inset ring-blue-500 dark:border-blue-400 dark:bg-blue-950 dark:ring-blue-400'
-                      : 'cursor-pointer border-blue-200 bg-blue-50 hover:border-blue-500 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:hover:bg-blue-950'
+                      ? 'cursor-pointer border-primary bg-primary/10 ring-1 ring-inset ring-primary'
+                      : 'cursor-pointer border-primary/30 bg-primary/5 hover:border-primary hover:bg-primary/10'
                 }`}
+                onClick={() => {
+                  if (disabled) return
+                  setCharacters((previous) =>
+                    previous.includes(char.character_id)
+                      ? previous.filter((id) => id !== char.character_id)
+                      : [...previous, char.character_id]
+                  )
+                }}
               >
-                <input
-                  className="size-4 shrink-0 cursor-[inherit] accent-blue-500"
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={selected}
-                  onChange={(event) =>
-                    setCharacters((previous) =>
-                      event.target.checked
-                        ? [...previous, char.character_id]
-                        : previous.filter((id) => id !== char.character_id)
-                    )
-                  }
-                />
+                {/* RAC Checkbox 自带 label，阻止冒泡避免与整块点击重复切换。 */}
+                <span onClick={(event) => event.stopPropagation()}>
+                  <Checkbox
+                    aria-label={char.character_name}
+                    className="size-4 shrink-0 cursor-[inherit]"
+                    isDisabled={disabled}
+                    isSelected={selected}
+                    onChange={(checked) =>
+                      setCharacters((previous) =>
+                        checked === true
+                          ? [...previous, char.character_id]
+                          : previous.filter((id) => id !== char.character_id)
+                      )
+                    }
+                  />
+                </span>
                 <img
                   className={`size-7 shrink-0 rounded-full object-cover ${disabled ? 'opacity-50 grayscale' : ''}`}
                   src={buildEveCharacterPortraitUrl(char.character_id, 64)}
@@ -340,7 +361,7 @@ function AdmissionForm({
                 <span className="truncate text-[13px] font-medium leading-5">
                   {char.character_name}
                 </span>
-              </label>
+              </div>
             )
           })}
         </div>
@@ -365,7 +386,7 @@ function AdmissionForm({
             {evidenceKinds.map((kind) => (
               <label className="block space-y-2 rounded-md border p-4" key={kind}>
                 <span className="font-medium">
-                  <span className="text-red-600 dark:text-red-400" aria-hidden="true">
+                  <span className="text-destructive" aria-hidden="true">
                     *
                   </span>{' '}
                   {t(`admissions.${kind}`)} ({t('admissions.required')})
@@ -619,57 +640,72 @@ export function AdmissionsPage() {
           )}
           {mode === 'review' && (
             <div className="flex flex-wrap gap-3">
-              <select
+              <Select
                 aria-label={t('admissions.kind')}
-                className="rounded-md border bg-background p-2"
-                value={kind}
-                onChange={(event) => {
-                  setKind(event.target.value)
+                className="w-44"
+                selectedKey={kind}
+                onSelectionChange={(key) => {
+                  setKind(String(key))
                   setPage(1)
                 }}
               >
-                <option value="">{t('admissions.all')}</option>
-                {['new_member', 'alt'].map((value) => (
-                  <option key={value} value={value}>
-                    {t(`admissions.${value}`)}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={t('admissions.status')}
-                className="rounded-md border bg-background p-2"
-                value={status}
-                onChange={(event) => {
-                  setStatus(event.target.value)
-                  setPage(1)
-                }}
-              >
-                {['pending', 'processed', 'invited', 'rejected', ''].map((value) => (
-                  <option key={value} value={value}>
-                    {t(`admissions.${value || 'all'}`)}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={t('admissions.target')}
-                className="rounded-md border bg-background p-2"
-                value={target}
-                onChange={(event) => {
-                  setTarget(event.target.value)
-                  setPage(1)
-                }}
-              >
-                <option value="">{t('admissions.all')}</option>
-                {context?.targets
-                  .filter((item) =>
-                    context.reviewable_corporation_ids.includes(item.corporation_id)
-                  )
-                  .map((item) => (
-                    <option key={item.corporation_id} value={item.corporation_id}>
-                      {item.name || String(item.corporation_id)}
-                    </option>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="">{t('admissions.all')}</SelectItem>
+                  {['new_member', 'alt'].map((value) => (
+                    <SelectItem key={value} id={value}>
+                      {t(`admissions.${value}`)}
+                    </SelectItem>
                   ))}
-              </select>
+                </SelectContent>
+              </Select>
+              <Select
+                aria-label={t('admissions.status')}
+                className="w-44"
+                selectedKey={status}
+                onSelectionChange={(key) => {
+                  setStatus(String(key))
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {['pending', 'processed', 'invited', 'rejected', ''].map((value) => (
+                    <SelectItem key={value} id={value}>
+                      {t(`admissions.${value || 'all'}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                aria-label={t('admissions.target')}
+                className="w-52"
+                selectedKey={target}
+                onSelectionChange={(key) => {
+                  setTarget(String(key))
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem id="">{t('admissions.all')}</SelectItem>
+                  {context?.targets
+                    .filter((item) =>
+                      context.reviewable_corporation_ids.includes(item.corporation_id)
+                    )
+                    .map((item) => (
+                      <SelectItem key={item.corporation_id} id={String(item.corporation_id)}>
+                        {item.name || String(item.corporation_id)}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
           <div className="overflow-x-auto rounded-md border">

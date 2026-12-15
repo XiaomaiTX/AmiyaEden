@@ -14,6 +14,7 @@ import {
   TableCell,
 } from '@/components/ui/table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { listAuditEvents } from '@/api/generated/client'
@@ -366,15 +367,15 @@ export function SystemAuditPage() {
                       <TableCell className="px-3 py-2">{row.actor_user_id || '-'}</TableCell>
                       <TableCell className="px-3 py-2">{row.target_user_id || '-'}</TableCell>
                       <TableCell className="px-3 py-2">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                        <Badge
+                          className={
                             row.result === 'success'
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                              : 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                          }`}
+                              ? 'bg-success/10 text-success-foreground'
+                              : 'bg-destructive/10 text-destructive'
+                          }
                         >
                           {t(`auditAdmin.results.${row.result}`)}
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="px-3 py-2">{row.request_id || '-'}</TableCell>
                       <TableCell className="px-3 py-2">
@@ -446,7 +447,7 @@ export function SystemAuditPage() {
             {t('auditAdmin.export.unavailableDescription')}
           </p>
           {!canExport ? (
-            <p className="mt-2 text-sm text-amber-700">
+            <p className="mt-2 text-sm text-warning">
               {t('auditAdmin.export.capabilityRequiredDescription')}
             </p>
           ) : null}

@@ -26,6 +26,7 @@ import {
   updateManagedTaskSchedule,
 } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCorpCapability } from '@/hooks/use-corp-capability'
@@ -86,9 +87,9 @@ function taskDescription(
 function categoryTone(category: ManagedTaskDefinition['category']) {
   switch (category) {
     case 'esi':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'operation':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -96,8 +97,8 @@ function categoryTone(category: ManagedTaskDefinition['category']) {
 
 function typeTone(type: ManagedTaskDefinition['type']) {
   return type === 'recurring'
-    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-    : 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+    ? 'bg-success/10 text-success-foreground'
+    : 'bg-muted text-muted-foreground'
 }
 
 type TaskLastStatus = NonNullable<ManagedTaskDefinition['last_execution']>['status']
@@ -105,11 +106,11 @@ type TaskLastStatus = NonNullable<ManagedTaskDefinition['last_execution']>['stat
 function statusTone(status?: TaskLastStatus) {
   switch (status) {
     case 'running':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'success':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'failed':
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      return 'bg-destructive/10 text-destructive'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -118,22 +119,20 @@ function statusTone(status?: TaskLastStatus) {
 function taskStatusTone(status: EsiRefreshStatus['status']) {
   switch (status) {
     case 'pending':
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+      return 'bg-muted text-muted-foreground'
     case 'running':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'success':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'failed':
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      return 'bg-destructive/10 text-destructive'
     default:
       return 'bg-muted text-muted-foreground'
   }
 }
 
 function triggerTone(trigger: ManagedTaskExecution['trigger']) {
-  return trigger === 'cron'
-    ? 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
-    : 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+  return trigger === 'cron' ? 'bg-muted text-muted-foreground' : 'bg-warning/10 text-warning'
 }
 
 function formatDuration(durationMs?: number) {
@@ -156,13 +155,13 @@ function formatDuration(durationMs?: number) {
 function priorityTone(priority: number) {
   switch (priority) {
     case 1:
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      return 'bg-destructive/10 text-destructive'
     case 10:
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 50:
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+      return 'bg-muted text-muted-foreground'
   }
 }
 
@@ -360,29 +359,21 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
                     {taskDescription(t, task)}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${categoryTone(
-                        task.category
-                      )}`}
-                    >
+                    <Badge className={categoryTone(task.category)}>
                       {t(`taskManager.category.${task.category}`)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${typeTone(
-                        task.type
-                      )}`}
-                    >
+                    <Badge className={typeTone(task.type)}>
                       {t(`taskManager.type.${task.type}`)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
                     <div className="flex items-center gap-2">
                       {task.type === 'triggered' ? (
-                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-500/10 dark:text-slate-300">
+                        <Badge className="bg-muted text-muted-foreground">
                           {runTaskOptions(t, task)}
-                        </span>
+                        </Badge>
                       ) : (
                         <span className="font-mono text-xs">{runTaskOptions(t, task)}</span>
                       )}
@@ -402,15 +393,11 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
                     {formatDateTime(task.last_execution?.started_at)}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusTone(
-                        task.last_execution?.status
-                      )}`}
-                    >
+                    <Badge className={statusTone(task.last_execution?.status)}>
                       {task.last_execution?.status
                         ? t(`taskManager.status.${task.last_execution.status}`)
                         : '-'}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">
                     {task.runnable && canRun ? (
@@ -799,22 +786,14 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
                     <TableCell className="px-3 py-2">{row.character_name || '-'}</TableCell>
                     <TableCell className="px-3 py-2">{row.character_id}</TableCell>
                     <TableCell className="px-3 py-2">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${priorityTone(
-                          row.priority
-                        )}`}
-                      >
+                      <Badge className={priorityTone(row.priority)}>
                         {priorityLabel(t, row.priority)}
-                      </span>
+                      </Badge>
                     </TableCell>
                     <TableCell className="px-3 py-2">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${taskStatusTone(
-                          row.status
-                        )}`}
-                      >
+                      <Badge className={taskStatusTone(row.status)}>
                         {t(`taskManager.esi.status.${row.status}`)}
-                      </span>
+                      </Badge>
                     </TableCell>
                     <TableCell className="px-3 py-2">{formatDateTime(row.last_run)}</TableCell>
                     <TableCell className="px-3 py-2">{formatDateTime(row.next_run)}</TableCell>
@@ -1027,24 +1006,16 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
                     {taskDisplayName(t, { name: row.task_name })}
                   </TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${triggerTone(
-                        row.trigger
-                      )}`}
-                    >
+                    <Badge className={triggerTone(row.trigger)}>
                       {t(`taskManager.trigger.${row.trigger}`)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{row.triggered_by_name || '-'}</TableCell>
                   <TableCell className="px-3 py-2">{row.triggered_by ?? '-'}</TableCell>
                   <TableCell className="px-3 py-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${taskStatusTone(
-                        row.status
-                      )}`}
-                    >
+                    <Badge className={taskStatusTone(row.status)}>
                       {t(`taskManager.status.${row.status}`)}
-                    </span>
+                    </Badge>
                   </TableCell>
                   <TableCell className="px-3 py-2">{formatDateTime(row.started_at)}</TableCell>
                   <TableCell className="px-3 py-2">{formatDuration(row.duration_ms)}</TableCell>

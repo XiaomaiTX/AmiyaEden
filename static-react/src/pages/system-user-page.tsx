@@ -31,6 +31,7 @@ import {
   setSystemUserRoles,
   updateSystemUser,
 } from '@/api/generated/client'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { buildEveCharacterPortraitUrl } from '@/lib/eve-image'
@@ -90,20 +91,20 @@ function getRoleLabel(t: ReturnType<typeof useI18n>['t'], role: string) {
 function getRoleTone(role: string) {
   switch (role) {
     case 'super_admin':
-      return 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+      return 'bg-destructive/10 text-destructive'
     case 'admin':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'bg-warning/10 text-warning'
     case 'srp':
     case 'shop_order_manage':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'bg-success/10 text-success-foreground'
     case 'senior_fc':
     case 'fc':
-      return 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'
+      return 'bg-info/10 text-info'
     case 'captain':
-      return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+      return 'bg-primary/10 text-primary'
     case 'mentor':
     case 'welfare':
-      return 'bg-teal-100 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300'
+      return 'bg-success/10 text-success-foreground'
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -111,8 +112,8 @@ function getRoleTone(role: string) {
 
 function getStatusTone(status: number) {
   return status === 1
-    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-    : 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+    ? 'bg-success/10 text-success-foreground'
+    : 'bg-destructive/10 text-destructive'
 }
 
 function normalizeRoles(roles: string[]) {
@@ -479,17 +480,17 @@ export function SystemUserPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+              <Badge
+                className={`px-3 py-1 ${
                   restrictionEnabled
-                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                    : 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+                    ? 'bg-destructive/10 text-destructive'
+                    : 'bg-muted text-muted-foreground'
                 }`}
               >
                 {restrictionEnabled
                   ? t('userAdmin.characterEsiRestriction.enabled')
                   : t('userAdmin.characterEsiRestriction.disabled')}
-              </span>
+              </Badge>
               <Button type="button" variant="outline" onClick={() => void toggleRestriction()}>
                 {restrictionSaving || restrictionLoading
                   ? t('userAdmin.characterEsiRestriction.loading')
@@ -554,12 +555,9 @@ export function SystemUserPage() {
                       <TableCell className="px-3 py-2">
                         <div className="flex flex-wrap gap-1">
                           {getDisplayRoles(user).map((role) => (
-                            <span
-                              key={role}
-                              className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getRoleTone(role)}`}
-                            >
+                            <Badge key={role} className={getRoleTone(role)}>
                               {getRoleLabel(t, role)}
-                            </span>
+                            </Badge>
                           ))}
                         </div>
                       </TableCell>
@@ -580,15 +578,11 @@ export function SystemUserPage() {
                         </div>
                       </TableCell>
                       <TableCell className="px-3 py-2">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getStatusTone(
-                            user.status
-                          )}`}
-                        >
+                        <Badge className={getStatusTone(user.status)}>
                           {user.status === 1
                             ? t('userAdmin.status.active')
                             : t('userAdmin.status.disabled')}
-                        </span>
+                        </Badge>
                       </TableCell>
                       <TableCell className="px-3 py-2">
                         <div>{formatTime(user.last_login_at)}</div>
@@ -689,17 +683,17 @@ export function SystemUserPage() {
                                           {character.character_id}
                                         </TableCell>
                                         <TableCell className="px-3 py-2">
-                                          <span
-                                            className={`inline-flex rounded-full px-2 py-0.5 font-medium ${
+                                          <Badge
+                                            className={
                                               character.token_invalid
-                                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                                            }`}
+                                                ? 'bg-destructive/10 text-destructive'
+                                                : 'bg-success/10 text-success-foreground'
+                                            }
                                           >
                                             {character.token_invalid
                                               ? t('userAdmin.characters.tokenExpired')
                                               : t('userAdmin.characters.tokenValid')}
-                                          </span>
+                                          </Badge>
                                         </TableCell>
                                         <TableCell className="px-3 py-2">
                                           {seatProfileHref(character.character_id) ? (

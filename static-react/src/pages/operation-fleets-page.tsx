@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listMyEveCharacters } from '@/api/generated/client'
@@ -36,7 +37,7 @@ import type {
   FleetCreateInputImportance as FleetImportance,
 } from '@/api/generated/client'
 import type { FleetConfigRecord as FleetConfigItem } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopBadge, ShopDialog } from './shop-page-utils'
+import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
 
 type FleetFormState = {
   title: string
@@ -83,14 +84,14 @@ function createImportance(value: string): FleetImportance {
   return value === 'cta' || value === 'strat_op' ? value : 'other'
 }
 
-function importanceBadgeClass(value: string) {
+function importanceBadgeVariant(value: string) {
   switch (value) {
     case 'cta':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+      return 'warning'
     case 'strat_op':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      return 'success'
     default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300'
+      return 'muted'
   }
 }
 
@@ -364,9 +365,9 @@ export function OperationFleetsPage() {
         accessorKey: 'importance',
         header: t('fleet.fields.importance'),
         cell: ({ row }) => (
-          <ShopBadge className={importanceBadgeClass(row.original.importance)}>
+          <Badge variant={importanceBadgeVariant(row.original.importance)}>
             {importanceLabel(row.original.importance)}
-          </ShopBadge>
+          </Badge>
         ),
       },
       {

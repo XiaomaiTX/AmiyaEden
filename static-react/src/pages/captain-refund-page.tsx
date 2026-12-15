@@ -21,6 +21,13 @@ import type {
 import { useI18n } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { DataTable } from '@/components/ui/data-table'
 import { formatTime } from '@/lib/format'
@@ -189,37 +196,49 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
           <p>{t('refund.hint')}</p>
           <label className="block">
             {t('refund.captain')}
-            <select
-              className="ml-3 rounded border p-2"
-              value={captain}
-              onChange={(event) => {
-                setCaptain(event.target.value)
+            <Select
+              className="ml-3 w-56"
+              aria-label={t('refund.captain')}
+              selectedKey={captain || null}
+              onSelectionChange={(key) => {
+                setCaptain(String(key))
                 invalidate()
               }}
             >
-              {options?.characters.map((character) => (
-                <option key={character.character_id} value={character.character_id}>
-                  {character.character_name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {options?.characters.map((character) => (
+                  <SelectItem key={character.character_id} id={String(character.character_id)}>
+                    {character.character_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
           <label className="block">
             {t('refund.system')}
-            <select
-              className="ml-3 rounded border p-2"
-              value={system}
-              onChange={(event) => {
-                setSystem(event.target.value)
+            <Select
+              className="ml-3 w-56"
+              aria-label={t('refund.system')}
+              selectedKey={system || null}
+              onSelectionChange={(key) => {
+                setSystem(String(key))
                 invalidate()
               }}
             >
-              {options?.settings.allowed_system_ids.map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {options?.settings.allowed_system_ids.map((id) => (
+                  <SelectItem key={id} id={String(id)}>
+                    {id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
           {options?.settings.allowed_system_ids.length === 0 && (
             <p role="status">{t('refund.noSystems')}</p>
