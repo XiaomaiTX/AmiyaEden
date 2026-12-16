@@ -1,3 +1,5 @@
+import { DataTable } from '@/components/ui/data-table'
+import { useBusinessPage } from '@/hooks/use-business-page'
 import {
   Select,
   SelectContent,
@@ -5,14 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
 import { useCallback, useEffect, useState } from 'react'
 import {
   acceptMentorApplication,
@@ -34,41 +28,47 @@ export function NewbroMentorPage() {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<MentorMyStatus | null>(null)
   const [applications, setApplications] = useState<MentorMenteeItem[]>([])
-  const [mentees, setMentees] = useState<MentorMenteeItem[]>([])
   const [rewardStages, setRewardStages] = useState<MentorRewardStage[]>([])
   const [statusFilter, setStatusFilter] = useState<
     'active' | 'pending' | 'rejected' | 'revoked' | 'graduated' | 'all'
   >('active')
   const [actioningRelationshipId, setActioningRelationshipId] = useState<number | null>(null)
+  const [menteesPage, setMenteesPage] = useState(1)
+  const menteesRequest = useCallback(
+    () =>
+      unwrapContract(
+        listMentorMentees({ current: menteesPage, size: 20, status: statusFilter }),
+        'fetch mentees failed'
+      ),
+    [menteesPage, statusFilter]
+  )
+  const menteesList = useBusinessPage(menteesRequest)
+  const mentees = menteesList.data?.list ?? []
   const [refreshSeed, setRefreshSeed] = useState(0)
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [mentorStatus, applicationList, menteeList, stageList] = await Promise.all([
+      const [mentorStatus, applicationList, stageList] = await Promise.all([
         unwrapContract(getMyMentorStatus(), 'fetch mentor status failed'),
         unwrapContract(listMentorApplications(), 'fetch mentor applications failed'),
-        unwrapContract(
-          listMentorMentees({ current: 1, size: 20, status: statusFilter }),
-          'fetch mentor mentees failed'
-        ),
         unwrapContract(getMentorDashboardRewardStages(), 'fetch mentor reward stages failed'),
       ])
       setStatus(mentorStatus)
       setApplications(applicationList ?? [])
-      setMentees(menteeList.list ?? [])
+
       setRewardStages(stageList ?? [])
     } catch (caughtError) {
       setStatus(null)
       setApplications([])
-      setMentees([])
+
       setRewardStages([])
       setError(getErrorMessage(caughtError, t('newbroMentor.messages.loadFailed')))
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, t])
+  }, [t])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -91,6 +91,7 @@ export function NewbroMentorPage() {
           'reject mentor application failed'
         )
       }
+      menteesList.retry()
       setRefreshSeed((current) => current + 1)
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('newbroMentor.messages.actionFailed')))
@@ -107,7 +108,14 @@ export function NewbroMentorPage() {
             <h1 className="text-xl font-semibold">{t('newbroMentor.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('newbroMentor.subtitle')}</p>
           </div>
-          <Button type="button" variant="outline" onClick={() => setRefreshSeed((v) => v + 1)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              menteesList.retry()
+              setRefreshSeed((v) => v + 1)
+            }}
+          >
             {t('common.refresh')}
           </Button>
         </div>
@@ -222,7 +230,7 @@ export function NewbroMentorPage() {
               onSelectionChange={(key) =>
                 ((value) => {
                   setStatusFilter(value as typeof statusFilter)
-                  setRefreshSeed((current) => current + 1)
+                  setMenteesPage(1)
                 })(String(key))
               }
             >
@@ -239,42 +247,56 @@ export function NewbroMentorPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="mt-4 overflow-x-auto">
-            <Table className="min-w-full text-sm">
-              <TableHeader>
-                <TableRow className="border-b bg-muted/40 text-left">
-                  <TableHead className="px-3 py-2">{t('newbroMentor.columns.mentee')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('newbroMentor.columns.status')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('newbroMentor.columns.sp')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {mentees.map((mentee) => (
-                  <TableRow key={mentee.relationship_id} className="border-b">
-                    <TableCell className="px-3 py-2">
-                      <div className="font-medium">{mentee.mentee_character_name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {mentee.mentee_nickname || '-'}
-                      </div>
-                    </TableCell>
-                    <TableCell className="px-3 py-2">
-                      {t(`newbroMentor.status.${mentee.status}`)}
-                    </TableCell>
-                    <TableCell className="px-3 py-2">
-                      {formatNumber(mentee.mentee_total_sp)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!loading && mentees.length === 0 ? (
-                  <TableRow>
-                    <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={3}>
-                      {t('newbroMentor.noMentees')}
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            ariaLabel={t('newbroMentor.menteesSection')}
+            data={mentees}
+            getRowId={(row) => String(row.relationship_id)}
+            loading={menteesList.loading}
+            loadingText={t('newbroMentor.loading')}
+            emptyText={t('newbroMentor.noMentees')}
+            error={menteesList.failed ? t('newbroMentor.messages.loadFailed') : null}
+            onRetry={menteesList.retry}
+            pagination={
+              menteesList.data
+                ? {
+                    page: menteesPage,
+                    pageSize: 20,
+                    total: menteesList.data.total,
+                    onPageChange: setMenteesPage,
+                  }
+                : undefined
+            }
+            columns={[
+              {
+                id: 'mentee',
+                header: t('newbroMentor.columns.mentee'),
+                cell: ({ row: { original: mentee } }) => (
+                  <>
+                    <div className="font-medium">{mentee.mentee_character_name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {mentee.mentee_nickname || '-'}
+                    </div>
+                  </>
+                ),
+              },
+              {
+                id: 'status',
+                header: t('newbroMentor.columns.status'),
+                cell: ({ row: { original: mentee } }) => (
+                  <> {t(`newbroMentor.status.${mentee.status}`)} </>
+                ),
+              },
+              {
+                id: 'sp',
+                header: t('newbroMentor.columns.sp'),
+                cell: ({ row: { original: mentee } }) => (
+                  <div className="text-right tabular-nums">
+                    {formatNumber(mentee.mentee_total_sp)}
+                  </div>
+                ),
+              },
+            ]}
+          />
         </div>
 
         <div className="rounded-lg border bg-card p-5">

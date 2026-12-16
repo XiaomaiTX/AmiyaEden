@@ -16,10 +16,16 @@
     >
       <div class="flex-c flex-1 min-w-0 leading-15" style="display: flex">
         <!-- 系统信息  -->
-        <div class="flex-c c-p" @click="toHome" v-if="isTopMenu">
+        <button
+          type="button"
+          :aria-label="siteTitle"
+          class="flex-c c-p"
+          @click="toHome"
+          v-if="isTopMenu"
+        >
           <ArtLogo class="pl-4.5" />
           <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg">{{ siteTitle }}</p>
-        </div>
+        </button>
 
         <ArtLogo
           class="!hidden pl-3.5 overflow-hidden align-[-0.15em] fill-current"
@@ -29,6 +35,7 @@
         <!-- 菜单按钮 -->
         <ArtIconButton
           v-if="isLeftMenu && shouldShowMenuButton"
+          :label="$t('common.menu')"
           icon="ri:menu-2-fill"
           class="ml-3 max-sm:ml-[7px]"
           @click="visibleMenu"
@@ -37,6 +44,7 @@
         <!-- 刷新按钮 -->
         <ArtIconButton
           v-if="shouldShowRefreshButton"
+          :label="$t('common.refresh')"
           icon="ri:refresh-line"
           class="!ml-3 refresh-btn max-sm:!hidden"
           :style="{ marginLeft: !isLeftMenu ? '10px' : '0' }"
@@ -62,7 +70,11 @@
           popper-class="langDropDownStyle"
           v-if="shouldShowLanguage"
         >
-          <ArtIconButton icon="ri:translate-2" class="language-btn text-[19px]" />
+          <ArtIconButton
+            :label="$t('common.language')"
+            icon="ri:translate-2"
+            class="language-btn text-[19px]"
+          />
           <template #dropdown>
             <ElDropdownMenu>
               <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
@@ -81,6 +93,7 @@
         <!-- 主题切换按钮 -->
         <ArtIconButton
           v-if="shouldShowThemeToggle"
+          :label="$t('common.theme')"
           @click="themeAnimation"
           :icon="isDark ? 'ri:sun-fill' : 'ri:moon-line'"
         />

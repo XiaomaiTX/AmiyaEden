@@ -299,7 +299,7 @@ test('queues a join decision only after confirmation, with no operator text', as
     if (url.pathname === `${root}/join-requests/${join.id}/decision`) return receipt()
   })
   const user = userEvent.setup()
-  const groups = await screen.findByRole('grid', { name: 'Data table' })
+  const groups = await screen.findByRole('grid', { name: 'Groups' })
   await user.click(await within(groups).findByRole('button', { name: 'Join requests' }))
   await user.click(await screen.findByRole('button', { name: 'Approve' }))
   const confirm = await screen.findByRole('dialog', { name: 'Approve' })

@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -29,7 +30,8 @@ import type {
   SkillPlanRecord as SkillPlanListItem,
   SkillPlanScope,
 } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime, getErrorMessage } from './shop-page-utils'
 
 interface SkillPlanManagementPageProps {
   titleKey: string
@@ -245,7 +247,15 @@ export function SkillPlanManagementPage({
 
   const remove = async () => {
     if (!selectedPlan) return
-    if (!window.confirm(t('skillPlan.deleteConfirm', { title: selectedPlan.title }))) return
+    if (
+      !(await confirmAction({
+        title: t('skillPlan.delete'),
+        message: t('skillPlan.deleteConfirm', { title: selectedPlan.title }),
+        confirmText: t('skillPlan.delete'),
+        cancelText: t('common.cancel'),
+      }))
+    )
+      return
 
     setSaving(true)
     setError(null)
@@ -355,9 +365,7 @@ export function SkillPlanManagementPage({
                     {plan.description || t('skillPlan.descriptionEmpty')}
                   </div>
                 </div>
-                <Badge variant="muted">
-                  {scopeLabel(t, plan.plan_scope)}
-                </Badge>
+                <Badge variant="muted">{scopeLabel(t, plan.plan_scope)}</Badge>
               </div>
               {canManage ? (
                 <div className="flex gap-1">
@@ -510,7 +518,7 @@ export function SkillPlanManagementPage({
         )}
       </div>
 
-      <ShopDialog
+      <FormDialog
         open={dialogOpen}
         title={form.id > 0 ? t('skillPlan.edit') : t('skillPlan.create')}
         widthClass="w-full sm:max-w-2xl"
@@ -609,7 +617,7 @@ export function SkillPlanManagementPage({
             />
           </label>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

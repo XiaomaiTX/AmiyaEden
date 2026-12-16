@@ -89,6 +89,9 @@
         <ElFormItem :label="$t('fleet.fields.fleetConfig')">
           <ElSelect
             v-model="formData.fleet_config_id"
+            filterable
+            :loading="configsLoading"
+            :disabled="configsFailed || configsLoading"
             :placeholder="$t('fleet.fields.fleetConfigPlaceholder')"
             style="width: 100%"
             clearable
@@ -96,6 +99,13 @@
           >
             <ElOption v-for="fc in fleetConfigs" :key="fc.id" :label="fc.name" :value="fc.id" />
           </ElSelect>
+          <ElAlert
+            v-if="configsFailed"
+            :closable="false"
+            type="error"
+            :title="$t('httpMsg.requestFailed')"
+            ><ElButton @click="loadFleetConfigs">{{ $t('common.retry') }}</ElButton></ElAlert
+          >
         </ElFormItem>
         <ElFormItem :label="$t('fleet.fields.autoSrpMode')">
           <ElSelect
@@ -151,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+  import { loadOptionPages } from '@/hooks/loadOptionPages'
   import type { FleetConfigRecord, FleetListItem, ListFleetsParams } from '@/api/generated/client'
   import { useTable } from '@/hooks/core/useTable'
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
@@ -325,6 +336,7 @@
               ...(canManageThisFleet(row)
                 ? [
                     h(ArtButtonTable, {
+                      target: row.title,
                       label: t('fleet.pap.issue'),
                       elType: 'success',
                       loading: papActionFleetId.value === row.id,
@@ -332,12 +344,24 @@
                     })
                   ]
                 : []),
-              h(ArtButtonTable, { type: 'view', onClick: () => goDetail(row) }),
+              h(ArtButtonTable, { target: row.title, type: 'view', onClick: () => goDetail(row) }),
               ...(canManageThisFleet(row)
-                ? [h(ArtButtonTable, { type: 'edit', onClick: () => openEditDialog(row) })]
+                ? [
+                    h(ArtButtonTable, {
+                      target: row.title,
+                      type: 'edit',
+                      onClick: () => openEditDialog(row)
+                    })
+                  ]
                 : []),
               ...(canDeleteFleet.value
-                ? [h(ArtButtonTable, { type: 'delete', onClick: () => handleDelete(row) })]
+                ? [
+                    h(ArtButtonTable, {
+                      target: row.title,
+                      type: 'delete',
+                      onClick: () => handleDelete(row)
+                    })
+                  ]
                 : [])
             ])
         }
@@ -548,7 +572,8 @@
   // ─── 删除 ───
   async function handleDelete(row: FleetListItem) {
     await ElMessageBox.confirm(t('fleet.deleteConfirm', { name: row.title }), t('fleet.delete'), {
-      confirmButtonText: t('common.confirm'),
+      confirmButtonText: t('fleet.delete'),
+      confirmButtonClass: 'el-button--danger',
       cancelButtonText: t('common.cancel'),
       type: 'warning'
     })
@@ -598,12 +623,19 @@
   // ─── 舰队配置列表 ───
   const fleetConfigs = ref<FleetConfigRecord[]>([])
 
+  const configsFailed = ref(false)
+  const configsLoading = ref(false)
   async function loadFleetConfigs() {
+    configsFailed.value = false
+    configsLoading.value = true
     try {
-      const res = await unwrapContract(listFleetConfigs({ current: 1, size: 100 }))
-      fleetConfigs.value = res?.list ?? []
+      fleetConfigs.value = await loadOptionPages((current) =>
+        unwrapContract(listFleetConfigs({ current, size: 100 }))
+      )
     } catch {
-      fleetConfigs.value = []
+      configsFailed.value = true
+    } finally {
+      configsLoading.value = false
     }
   }
 

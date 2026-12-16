@@ -1,6 +1,11 @@
 <!-- 表格按钮 -->
 <template>
-  <div
+  <button
+    type="button"
+    :title="actionName"
+    :aria-label="actionName"
+    :disabled="disabled || loading"
+    :aria-busy="loading"
     :class="[
       'inline-flex items-center justify-center min-w-8 h-8 px-2.5 text-sm rounded-md align-middle',
       disabled ? 'opacity-50 cursor-not-allowed' : 'c-p',
@@ -13,10 +18,11 @@
     <ArtSvgIcon v-if="loading" icon="ri:loader-4-line" class="animate-spin" />
     <ArtSvgIcon v-else-if="iconContent" :icon="iconContent" />
     <span v-if="label">{{ label }}</span>
-  </div>
+  </button>
 </template>
 
 <script setup lang="ts">
+  import { useI18n } from 'vue-i18n'
   defineOptions({ name: 'ArtButtonTable' })
 
   interface Props {
@@ -34,6 +40,8 @@
     elType?: 'primary' | 'success' | 'warning' | 'danger' | 'info'
     /** 文本内容 */
     label?: string
+    target?: string | number
+    action?: string
     /** 加载状态 */
     loading?: boolean
     /** 禁用状态 */
@@ -42,6 +50,12 @@
 
   const props = withDefaults(defineProps<Props>(), {})
 
+  const { t } = useI18n()
+  const actionName = computed(() =>
+    [props.action || props.label || t(`common.${props.type || 'more'}`), props.target]
+      .join(' ')
+      .trim()
+  )
   const emit = defineEmits<{
     (e: 'click'): void
   }>()

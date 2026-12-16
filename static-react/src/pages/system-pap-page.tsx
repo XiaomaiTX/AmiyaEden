@@ -1,19 +1,6 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { confirmAction } from '@/feedback/service'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,7 +18,8 @@ import type {
   FleetAlliancePAPSummary,
   PAPImportInfo as AlliancePAPImportInfo,
 } from '@/api/generated/client'
-import { ShopDialog, formatDateTime } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime } from './shop-page-utils'
 
 const currentMonth = new Date().toISOString().slice(0, 7)
 
@@ -48,7 +36,7 @@ export function SystemPAPPage() {
   const [rows, setRows] = useState<NonNullable<FleetAlliancePAPSummary>[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [fetching, setFetching] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [importSaving, setImportSaving] = useState(false)
@@ -59,8 +47,6 @@ export function SystemPAPPage() {
     const [yearStr, monthStr] = month.split('-')
     return [Number(yearStr), Number(monthStr)] as const
   }, [month])
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -119,7 +105,14 @@ export function SystemPAPPage() {
   }
 
   const handleSettle = async () => {
-    if (!window.confirm(t('alliancePap.messages.settleConfirm', { month }))) {
+    if (
+      !(await confirmAction({
+        title: t('alliancePap.actions.settle'),
+        message: t('adminActions.papScope', { month }),
+        confirmText: t('alliancePap.actions.settle'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -210,137 +203,107 @@ export function SystemPAPPage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('alliancePap.messages.loading')}</p>
-      ) : null}
-
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">{t('alliancePap.table.title')}</div>
-        <div className="overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">#</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('alliancePap.columns.mainCharacter')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('alliancePap.columns.monthlyPap')}</TableHead>
-                <TableHead className="px-3 py-2">{t('alliancePap.columns.yearlyPap')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('alliancePap.columns.corpMonthlyRank')}
-                </TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('alliancePap.columns.allianceMonthlyRank')}
-                </TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('alliancePap.columns.corpYearlyRank')}
-                </TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('alliancePap.columns.allianceYearlyRank')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('alliancePap.columns.calculatedAt')}</TableHead>
-                <TableHead className="px-3 py-2">{t('alliancePap.columns.status')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={row.id} className="border-b align-top">
-                  <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                  <TableCell className="px-3 py-2 font-medium">{row.main_character}</TableCell>
-                  <TableCell className="px-3 py-2">{row.total_pap}</TableCell>
-                  <TableCell className="px-3 py-2">{row.yearly_total_pap}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <span className="font-medium text-success">
-                      #{row.monthly_rank}
-                    </span>
-                    <span className="text-xs text-muted-foreground"> / {row.total_in_corp}</span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <span className="font-medium text-warning">
-                      #{row.global_monthly_rank}
-                    </span>
-                    <span className="text-xs text-muted-foreground"> / {row.total_global}</span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <span className="font-medium text-primary">
-                      #{row.yearly_rank}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <span className="font-medium text-info">
-                      #{row.global_yearly_rank}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(row.calculated_at)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge
-                      className={
-                        row.is_archived
-                          ? 'bg-muted text-muted-foreground'
-                          : 'bg-success/10 text-success-foreground'
-                      }
-                    >
-                      {row.is_archived
-                        ? t('alliancePap.status.archived')
-                        : t('alliancePap.status.current')}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={page >= pageCount}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
-
-      <ShopDialog
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('alliancePap.table.title')}
+        data={rows}
+        getRowId={(row) => String(row.id)}
+        loading={loading}
+        error={error}
+        loadingText={t('alliancePap.messages.loading')}
+        emptyText={t('common.empty')}
+        onRetry={loadData}
+        columns={[
+          { id: 'index', header: '#', cell: ({ row }) => (page - 1) * pageSize + row.index + 1 },
+          {
+            id: 'mainCharacter',
+            header: t('alliancePap.columns.mainCharacter'),
+            cell: ({ row: { original: row } }) => (
+              <div className="font-medium">{row.main_character}</div>
+            ),
+          },
+          {
+            id: 'monthlyPap',
+            header: t('alliancePap.columns.monthlyPap'),
+            cell: ({ row: { original: row } }) => row.total_pap,
+          },
+          {
+            id: 'yearlyPap',
+            header: t('alliancePap.columns.yearlyPap'),
+            cell: ({ row: { original: row } }) => row.yearly_total_pap,
+          },
+          {
+            id: 'corpMonthlyRank',
+            header: t('alliancePap.columns.corpMonthlyRank'),
+            cell: ({ row: { original: row } }) => (
+              <>
+                <span className="font-medium text-success">#{row.monthly_rank}</span>
+                <span className="text-xs text-muted-foreground"> / {row.total_in_corp}</span>
+              </>
+            ),
+          },
+          {
+            id: 'allianceMonthlyRank',
+            header: t('alliancePap.columns.allianceMonthlyRank'),
+            cell: ({ row: { original: row } }) => (
+              <>
+                <span className="font-medium text-warning">#{row.global_monthly_rank}</span>
+                <span className="text-xs text-muted-foreground"> / {row.total_global}</span>
+              </>
+            ),
+          },
+          {
+            id: 'corpYearlyRank',
+            header: t('alliancePap.columns.corpYearlyRank'),
+            cell: ({ row: { original: row } }) => (
+              <span className="font-medium text-primary">#{row.yearly_rank}</span>
+            ),
+          },
+          {
+            id: 'allianceYearlyRank',
+            header: t('alliancePap.columns.allianceYearlyRank'),
+            cell: ({ row: { original: row } }) => (
+              <span className="font-medium text-info">#{row.global_yearly_rank}</span>
+            ),
+          },
+          {
+            id: 'calculatedAt',
+            header: t('alliancePap.columns.calculatedAt'),
+            cell: ({ row: { original: row } }) => formatDateTime(row.calculated_at),
+          },
+          {
+            id: 'status',
+            header: t('alliancePap.columns.status'),
+            cell: ({ row: { original: row } }) => (
+              <Badge
+                className={
+                  row.is_archived
+                    ? 'bg-muted text-muted-foreground'
+                    : 'bg-success/10 text-success-foreground'
+                }
+              >
+                {row.is_archived
+                  ? t('alliancePap.status.archived')
+                  : t('alliancePap.status.current')}
+              </Badge>
+            ),
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
+      />
+      <FormDialog
         open={importOpen}
         title={t('alliancePap.import.title')}
         onClose={() => setImportOpen(false)}
@@ -371,7 +334,7 @@ export function SystemPAPPage() {
             placeholder={t('alliancePap.import.placeholder')}
           />
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

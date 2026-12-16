@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { Textarea } from '@/components/ui/textarea'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -81,7 +82,9 @@ export function SystemBasicConfigPage() {
       setBasicConfig(basic)
       setLabels({ wallet_label: basic.wallet_label ?? '', hall_label: basic.hall_label ?? '' })
       setAllowCorporationsLoadFailed(allowCorps === null)
-      setAllowCorporationsInput(allowCorps ? renderAllowCorporations(basic.corp_id, allowCorps) : '')
+      setAllowCorporationsInput(
+        allowCorps ? renderAllowCorporations(basic.corp_id, allowCorps) : ''
+      )
       setSdeForm(sde)
       setMumbleForm({
         ...mumble,
@@ -117,9 +120,14 @@ export function SystemBasicConfigPage() {
       const corps = normalizeCorporations(basicConfig.corp_id, allowCorporationsInput)
       if (
         allowCorporationsLoadFailed &&
-        !window.confirm(
-          t('systemBasicConfig.allowCorporations.replaceConfirm', { ids: corps.join(', ') })
-        )
+        !(await confirmAction({
+          title: t('adminActions.replace'),
+          message: t('systemBasicConfig.allowCorporations.replaceConfirm', {
+            ids: corps.join(', '),
+          }),
+          confirmText: t('adminActions.replace'),
+          cancelText: t('common.cancel'),
+        }))
       ) {
         return
       }

@@ -204,7 +204,7 @@ html.dark .el-card {
   }
 }
 
-.el-dropdown-selfdefine:focus {
+.el-dropdown-selfdefine:focus:not(:focus-visible) {
   outline: none !important;
 }
 
@@ -350,8 +350,26 @@ html.dark .el-card {
 }
 
 // 去除 el-dropdown 鼠标放上去出现的边框
-.el-tooltip__trigger:focus-visible {
-  outline: unset;
+.el-tooltip__trigger:focus:not(:focus-visible) {
+  outline: none;
+}
+:is(button, a, .el-tooltip__trigger, .el-dropdown-selfdefine):focus-visible {
+  outline: 2px solid var(--el-color-primary) !important;
+  outline-offset: -2px;
+}
+.el-dialog:not(.is-fullscreen),
+.el-message-box {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.el-dialog__footer,
+.el-message-box__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
 }
 
 // ipad 表单右侧按钮优化
@@ -515,5 +533,21 @@ html.dark .el-card {
   .el-input-number__decrease,
   .el-input-number__increase {
     height: calc((var(--el-component-size) / 2)) !important;
+  }
+}
+
+:is(.basic-config-page, .pap-exchange-page, .webhook-page) .el-form {
+  container-type: inline-size;
+  @container (max-width: 540px) {
+    .el-input-number,
+    .el-select,
+    .el-input,
+    .field-block {
+      width: 100% !important;
+      max-width: 100%;
+    }
+    .field-row {
+      flex-wrap: wrap;
+    }
   }
 }

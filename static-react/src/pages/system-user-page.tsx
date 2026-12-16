@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import {
   Select,
   SelectContent,
@@ -40,7 +41,8 @@ import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
 import { useSiteLink } from '@/stores/site-config-store'
 import type { SystemRoleDefinition, SystemUserListItem } from '@/api/generated/client'
-import { getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { getErrorMessage } from './shop-page-utils'
 
 type SearchDraft = {
   keyword: string
@@ -318,7 +320,16 @@ export function SystemUserPage() {
       return
     }
 
-    if (!window.confirm(t('userAdmin.deleteConfirm', { name: user.nickname || user.id }))) {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.deleteUser'),
+        message: t('userAdmin.deleteConfirm', {
+          name: user.nickname ? `${user.nickname} (#${user.id})` : user.id,
+        }),
+        confirmText: t('adminActions.deleteUser'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -332,7 +343,16 @@ export function SystemUserPage() {
   }
 
   const impersonateUser = async (user: SystemUserListItem) => {
-    if (!window.confirm(t('userAdmin.impersonateConfirm', { name: user.nickname || user.id }))) {
+    if (
+      !(await confirmAction({
+        title: t('userAdmin.impersonate'),
+        message: t('userAdmin.impersonateConfirm', {
+          name: user.nickname ? `${user.nickname} (#${user.id})` : user.id,
+        }),
+        confirmText: t('userAdmin.impersonate'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -425,7 +445,7 @@ export function SystemUserPage() {
                   )
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -445,7 +465,7 @@ export function SystemUserPage() {
                   )
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -790,7 +810,7 @@ export function SystemUserPage() {
         </label>
       </div>
 
-      <ShopDialog
+      <FormDialog
         open={dialogOpen}
         title={t('userAdmin.manageDialog.title')}
         onClose={() => {
@@ -887,7 +907,7 @@ export function SystemUserPage() {
                       )
                     }
                   >
-                    <SelectTrigger className="h-10">
+                    <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -935,7 +955,7 @@ export function SystemUserPage() {
             ) : null}
           </div>
         ) : null}
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

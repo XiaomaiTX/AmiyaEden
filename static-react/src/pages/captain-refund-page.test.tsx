@@ -105,6 +105,7 @@ describe('captain refund UI', () => {
     fireEvent.change(screen.getByLabelText('refund.end'), {
       target: { value: '2026-11-10T11:00:00' },
     })
+    expect(screen.getByLabelText('refund.start')).toHaveAccessibleDescription(/common.localTime/)
     fireEvent.click(screen.getByRole('button', { name: 'refund.preview' }))
     const submit = await screen.findByRole('button', { name: 'refund.submit' })
     await waitFor(() => expect(submit).toBeEnabled())

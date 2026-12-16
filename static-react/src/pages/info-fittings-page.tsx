@@ -1,3 +1,4 @@
+import { useInfoLanguage } from '@/hooks/use-business-page'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -17,6 +18,7 @@ import type { InfoFitting, InfoFittings } from '@/api/generated/client'
 
 export function InfoFittingsPage() {
   const { t } = useI18n()
+  const language = useInfoLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<InfoFittings | null>(null)
@@ -32,11 +34,12 @@ export function InfoFittingsPage() {
       setLoading(true)
       setError(null)
       try {
-        const response = await unwrapContract(
-          getFittings({ language: 'en' }),
-          'fetch fittings failed'
-        )
-        if (!cancelled) setData(response)
+        const response = await unwrapContract(getFittings({ language }), 'fetch fittings failed')
+        if (!cancelled) {
+          setData(response)
+          setSelectedFitting(null)
+          setSelectedGroup('')
+        }
       } catch {
         if (!cancelled) {
           setError(t('infoFittings.loadFailed'))
@@ -50,7 +53,7 @@ export function InfoFittingsPage() {
     return () => {
       cancelled = true
     }
-  }, [t])
+  }, [language, t])
 
   const raceOptions = useMemo(() => {
     const map = new Map<string, string>()
@@ -94,6 +97,7 @@ export function InfoFittingsPage() {
       <h1 className="text-xl font-semibold">{t('infoFittings.title')}</h1>
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-4">
         <Select
+          aria-label={t('infoFittings.allRaces')}
           selectedKey={String(selectedRace ?? '')}
           onSelectionChange={(key) => ((value) => setSelectedRace(value))(String(key))}
         >
@@ -110,6 +114,7 @@ export function InfoFittingsPage() {
           </SelectContent>
         </Select>
         <Select
+          aria-label={t('infoFittings.allGroups')}
           selectedKey={String(selectedGroup ?? '')}
           onSelectionChange={(key) => ((value) => setSelectedGroup(value))(String(key))}
         >

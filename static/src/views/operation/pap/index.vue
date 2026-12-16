@@ -1,11 +1,11 @@
 <!-- 军团 PAP 记录页面（本系统 PAP + 联盟 PAP） -->
 <template>
   <div class="pap-page">
-    <ElTabs v-model="activeTab" class="pap-tabs" type="border-card">
+    <ElTabs v-model="activeTab" class="pap-tabs">
       <ElTabPane :label="$t('fleet.pap.myTitle')" name="corporation">
         <ElCard class="pap-card" shadow="never">
           <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <h2 class="text-lg font-medium">{{ $t('fleet.pap.myTitle') }}</h2>
               </div>
@@ -30,7 +30,7 @@
 
           <!-- PAP 表格 -->
           <div class="pap-table-wrap">
-            <ElTable v-loading="loading" :data="pagedPapLogs" stripe border style="width: 100%">
+            <ElTable v-loading="loading" :data="pagedPapLogs" stripe style="width: 100%">
               <ElTableColumn
                 type="index"
                 :index="(i) => (papPage - 1) * papPageSize + i + 1"
@@ -108,7 +108,7 @@
       <ElTabPane :label="$t('fleet.pap.allianceCard')" name="alliance">
         <ElCard class="pap-card" shadow="never">
           <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
               <div class="flex items-center gap-3">
                 <h2 class="text-lg font-medium">{{ $t('fleet.pap.allianceCard') }}</h2>
                 <ElDatePicker

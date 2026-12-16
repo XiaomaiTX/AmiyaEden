@@ -164,14 +164,17 @@
           ><template #default="{ row }"
             ><div v-if="row.id" class="row-actions"
               ><ArtButtonTable
+                :target="row.id"
                 v-if="canInviteFromList(row)"
                 :label="t('admissions.invited')"
                 el-type="success"
                 :disabled="row.blacklisted || row.blacklist_screening === 'unavailable'"
                 @click="process('invited', row)" /><ArtButtonTable
+                :target="row.id"
                 :label="t('admissions.detail')"
                 el-type="primary"
                 @click="router.push(`/admissions/applications/${row.id}`)" /><ArtButtonTable
+                :target="row.id"
                 v-if="mode === 'history' && row.status !== 'invited'"
                 :label="t('admissions.editApplication')"
                 el-type="warning"

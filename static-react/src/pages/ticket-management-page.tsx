@@ -140,7 +140,6 @@ export function TicketManagementPage() {
                 {t('ticketManagement.filters.keyword')}
               </span>
               <Input
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder={t('ticketManagement.filters.keywordPlaceholder')}
@@ -160,7 +159,7 @@ export function TicketManagementPage() {
                   })(String(key))
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

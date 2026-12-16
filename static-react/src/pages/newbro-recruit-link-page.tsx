@@ -1,3 +1,5 @@
+import { BusinessPager } from './info-business-pager'
+import { useBusinessPage } from '@/hooks/use-business-page'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getRecruitSettings,
@@ -12,11 +14,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { formatDateTime, formatNumber, getErrorMessage } from '@/pages/newbro-page-utils'
 import { useSessionStore } from '@/stores'
-import type {
-  NewbroAdminRecruitLink,
-  NewbroRecruitLink,
-  NewbroRecruitSettings,
-} from '@/api/generated/client'
+import type { NewbroRecruitLink, NewbroRecruitSettings } from '@/api/generated/client'
 
 export function NewbroRecruitLinkPage() {
   const { t } = useI18n()
@@ -26,39 +24,29 @@ export function NewbroRecruitLinkPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [myLinks, setMyLinks] = useState<NewbroRecruitLink[]>([])
-  const [adminLinks, setAdminLinks] = useState<NewbroAdminRecruitLink[]>([])
-  const [adminTotal, setAdminTotal] = useState(0)
+
   const [generating, setGenerating] = useState(false)
-  const [adminLoading, setAdminLoading] = useState(false)
+
   const [settingsLoading, setSettingsLoading] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settings, setSettings] = useState<NewbroRecruitSettings | null>(null)
+  const [adminLinksPage, setAdminLinksPage] = useState(1)
+  const adminLinksRequest = useCallback(
+    () =>
+      unwrapContract(
+        listAdminRecruitLinks({ current: adminLinksPage, size: 20 }),
+        'fetch adminLinks failed'
+      ),
+    [adminLinksPage]
+  )
+  const adminLinksList = useBusinessPage(isAdmin ? adminLinksRequest : null)
+  const adminLinks = adminLinksList.data?.list ?? []
   const [refreshSeed, setRefreshSeed] = useState(0)
 
   const loadMyLinks = useCallback(async () => {
     const links = await unwrapContract(getMyLinks(), 'fetch my recruit links failed')
     setMyLinks(links ?? [])
   }, [])
-
-  const loadAdminLinks = useCallback(async () => {
-    if (!isAdmin) {
-      setAdminLinks([])
-      setAdminTotal(0)
-      return
-    }
-
-    setAdminLoading(true)
-    try {
-      const response = await unwrapContract(
-        listAdminRecruitLinks({ current: 1, size: 20 }),
-        'fetch admin recruit links failed'
-      )
-      setAdminLinks(response.list ?? [])
-      setAdminTotal(response.total ?? 0)
-    } finally {
-      setAdminLoading(false)
-    }
-  }, [isAdmin])
 
   const loadSettings = useCallback(async () => {
     if (!isAdmin) {
@@ -80,13 +68,13 @@ export function NewbroRecruitLinkPage() {
     setLoading(true)
     setError(null)
     try {
-      await Promise.all([loadMyLinks(), loadAdminLinks(), loadSettings()])
+      await Promise.all([loadMyLinks(), loadSettings()])
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('newbroRecruitLink.messages.loadFailed')))
     } finally {
       setLoading(false)
     }
-  }, [loadAdminLinks, loadMyLinks, loadSettings, t])
+  }, [loadMyLinks, loadSettings, t])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -99,6 +87,7 @@ export function NewbroRecruitLinkPage() {
     setGenerating(true)
     try {
       await unwrapContract(generateLink(), 'generate recruit link failed')
+      adminLinksList.retry()
       await loadMyLinks()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('newbroRecruitLink.messages.generateFailed')))
@@ -134,7 +123,14 @@ export function NewbroRecruitLinkPage() {
             <h1 className="text-xl font-semibold">{t('newbroRecruitLink.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('newbroRecruitLink.subtitle')}</p>
           </div>
-          <Button type="button" variant="outline" onClick={() => setRefreshSeed((v) => v + 1)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              adminLinksList.retry()
+              setRefreshSeed((v) => v + 1)
+            }}
+          >
             {t('common.refresh')}
           </Button>
         </div>
@@ -192,7 +188,9 @@ export function NewbroRecruitLinkPage() {
                 <h2 className="text-base font-semibold">
                   {t('newbroRecruitLink.adminLinksTitle')}
                 </h2>
-                <span className="text-sm text-muted-foreground">{adminTotal}</span>
+                <span className="text-sm text-muted-foreground">
+                  {adminLinksList.data?.total ?? 0}
+                </span>
               </div>
 
               <div className="mt-4 space-y-3">
@@ -210,11 +208,26 @@ export function NewbroRecruitLinkPage() {
                   </div>
                 ))}
 
-                {!adminLoading && adminLinks.length === 0 ? (
+                {adminLinksList.data && adminLinks.length === 0 ? (
                   <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                     {t('newbroRecruitLink.noAdminLinks')}
                   </p>
                 ) : null}
+                {adminLinksList.loading && <p>{t('newbroRecruitLink.loading')}</p>}
+                {adminLinksList.failed && (
+                  <p role="alert">
+                    {t('newbroRecruitLink.messages.loadFailed')}
+                    <Button onPress={adminLinksList.retry}>{t('businessList.retry')}</Button>
+                  </p>
+                )}
+                <BusinessPager
+                  label={t('newbroRecruitLink.adminLinksTitle')}
+                  page={adminLinksPage}
+                  size={20}
+                  total={adminLinksList.data?.total ?? 0}
+                  disabled={adminLinksList.loading}
+                  onPage={setAdminLinksPage}
+                />
               </div>
             </div>
           ) : null}

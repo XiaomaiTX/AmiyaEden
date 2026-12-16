@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback'
 import { useEffect, useState } from 'react'
 import {
   deleteMumbleCredential,
@@ -10,8 +11,6 @@ import { unwrapContract } from '@/api/response'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-
-const requestFailed = 'Mumble 凭据请求失败'
 
 interface MumbleCredentialCardProps {
   canonicalName: string
@@ -33,7 +32,10 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
     let active = true
     void (async () => {
       try {
-        const nextStatus = await unwrapContract(getMumbleCredential(), requestFailed)
+        const nextStatus = await unwrapContract(
+          getMumbleCredential(),
+          t('mumble.credential.loadFailed')
+        )
         if (active) setStatus(nextStatus)
       } catch (error) {
         if (active) {
@@ -49,14 +51,22 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
     }
   }, [canonicalName, t])
 
+  const confirmChange = (action: 'rotate' | 'revoke') =>
+    confirmAction({
+      title: t(`mumble.credential.${action}`),
+      message: `${canonicalName} — ${t(`mumble.credential.${action}Confirm`)}`,
+      confirmText: t(`mumble.credential.${action}`),
+      cancelText: t('common.cancel'),
+    })
+
   const issueCredential = async (rotate: boolean) => {
-    if (rotate && !window.confirm(t('mumble.credential.rotateConfirm'))) return
+    if (rotate && !(await confirmChange('rotate'))) return
     setBusy(true)
     setNotice(null)
     try {
       const result = await unwrapContract(
         rotate ? renewMumbleCredential() : issueMumbleCredential(),
-        requestFailed
+        t('mumble.credential.operationFailed')
       )
       setStatus(result.credential)
       setPassword(result.password)
@@ -72,11 +82,11 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
   }
 
   const revoke = async () => {
-    if (!window.confirm(t('mumble.credential.revokeConfirm'))) return
+    if (!(await confirmChange('revoke'))) return
     setBusy(true)
     setNotice(null)
     try {
-      await unwrapContract(deleteMumbleCredential(), requestFailed)
+      await unwrapContract(deleteMumbleCredential(), t('mumble.credential.operationFailed'))
       setStatus((current) => current && { ...current, enabled: false })
       setPassword('')
       setNotice({ kind: 'success', text: t('mumble.credential.revoked') })
@@ -118,10 +128,7 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
       </div>
 
       {notice ? (
-        <Alert
-          variant={notice.kind === 'success' ? 'success' : 'destructive'}
-          className="mt-4"
-        >
+        <Alert variant={notice.kind === 'success' ? 'success' : 'destructive'} className="mt-4">
           {notice.text}
         </Alert>
       ) : null}
@@ -163,8 +170,7 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
           ) : (
             <div className="mt-1 flex flex-col gap-2">
               {nodes.map((node) => {
-                const endpoint =
-                  node.port > 0 ? `${node.address}:${node.port}` : node.address
+                const endpoint = node.port > 0 ? `${node.address}:${node.port}` : node.address
                 return (
                   <div key={endpoint} className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
@@ -176,11 +182,7 @@ export function MumbleCredentialCard({ canonicalName }: MumbleCredentialCardProp
                         <p className="mt-0.5 text-xs text-muted-foreground">{node.description}</p>
                       ) : null}
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => void copyValue(endpoint)}
-                    >
+                    <Button type="button" variant="ghost" onClick={() => void copyValue(endpoint)}>
                       {t('common.copy')}
                     </Button>
                   </div>

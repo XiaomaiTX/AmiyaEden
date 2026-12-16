@@ -1,4 +1,5 @@
-﻿import type { PropsWithChildren } from 'react'
+﻿import { Button } from '@/components/ui/button'
+import type { PropsWithChildren } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import type { RouteAccessMeta } from '@/app/route-access'
 import { evaluateRouteAccess } from '@/app/route-access'
@@ -70,7 +71,7 @@ export function RouteAccessGate({ meta, children }: RouteAccessGateProps) {
       return (
         <div role="alert">
           {t('admissions.errors.internal')}{' '}
-          <button onClick={() => void admissions.reload()}>{t('admissions.retry')}</button>
+          <Button variant="outline" onPress={() => void admissions.reload()}>{t('admissions.retry')}</Button>
         </div>
       )
     if (!canAccessAdmission(admissions.context, meta.admission))

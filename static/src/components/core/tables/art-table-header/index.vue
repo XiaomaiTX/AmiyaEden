@@ -5,16 +5,24 @@
       <slot name="left"></slot>
     </div>
 
-    <div class="flex-c md:justify-end max-md:mt-3 max-sm:!hidden">
-      <div
+    <div class="flex-c md:justify-end max-md:mt-3 flex-wrap gap-y-2">
+      <button
+        type="button"
+        :aria-label="t('common.search')"
+        :title="t('common.search')"
+        :aria-pressed="showSearchBar"
         v-if="showSearchBar != null"
         class="button"
         @click="search"
         :class="showSearchBar ? 'active !bg-theme hover:!bg-theme/80' : ''"
       >
         <ArtSvgIcon icon="ri:search-line" :class="showSearchBar ? 'text-white' : 'text-g-700'" />
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        :aria-label="t('common.refresh')"
+        :title="t('common.refresh')"
+        :disabled="loading"
         v-if="shouldShow('refresh')"
         class="button"
         @click="refresh"
@@ -24,99 +32,164 @@
           icon="ri:refresh-line"
           :class="loading && isManualRefresh ? 'animate-spin text-g-600' : ''"
         />
-      </div>
+      </button>
 
-      <ElDropdown v-if="shouldShow('size')" @command="handleTableSizeChange">
-        <div class="button">
-          <ArtSvgIcon icon="ri:arrow-up-down-fill" />
-        </div>
-        <template #dropdown>
-          <ElDropdownMenu>
-            <div
+      <ElButton v-if="hasSettings" class="sm:!hidden" @click="mobileSettings = true">{{
+        t('common.settings')
+      }}</ElButton>
+      <ElDialog v-model="mobileSettings" append-to-body :title="t('common.settings')" width="360px">
+        <div class="flex flex-col">
+          <ElSelect
+            v-if="shouldShow('size')"
+            :aria-label="t('common.size')"
+            :model-value="tableSize"
+            @change="handleTableSizeChange"
+          >
+            <ElOption
               v-for="item in tableSizeOptions"
               :key="item.value"
-              class="table-size-btn-item [&_.el-dropdown-menu__item]:!mb-[3px] last:[&_.el-dropdown-menu__item]:!mb-0"
+              :value="item.value"
+              :label="item.label"
+            />
+          </ElSelect>
+          <template v-if="shouldShow('columns')">
+            <strong>{{ t('common.columns') }}</strong>
+            <ElCheckbox
+              v-for="item in columns"
+              :key="item.prop || item.type"
+              :model-value="getColumnVisibility(item)"
+              :disabled="item.disabled"
+              @update:model-value="(val) => updateColumnVisibility(item, val)"
+              >{{
+                item.label || (item.type === 'selection' ? t('table.selection') : item.prop)
+              }}</ElCheckbox
             >
-              <ElDropdownItem
-                :key="item.value"
-                :command="item.value"
-                :class="tableSize === item.value ? '!bg-g-300/55' : ''"
-              >
-                {{ item.label }}
-              </ElDropdownItem>
-            </div>
-          </ElDropdownMenu>
-        </template>
-      </ElDropdown>
-
-      <div v-if="shouldShow('fullscreen')" class="button" @click="toggleFullScreen">
-        <ArtSvgIcon :icon="isFullScreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-line'" />
-      </div>
-
-      <!-- 列设置 -->
-      <ElPopover v-if="shouldShow('columns')" placement="bottom" trigger="click">
-        <template #reference>
-          <div class="button">
-            <ArtSvgIcon icon="ri:align-right" />
-          </div>
-        </template>
-        <div>
-          <ElScrollbar max-height="380px">
-            <VueDraggable
-              v-model="columns"
-              :disabled="false"
-              filter=".fixed-column"
-              :prevent-on-filter="false"
-              @move="checkColumnMove"
-            >
+          </template>
+          <template v-if="shouldShow('settings')">
+            <ElCheckbox v-if="showZebra" v-model="isZebra">{{ t('table.zebra') }}</ElCheckbox>
+            <ElCheckbox v-if="showBorder" v-model="isBorder">{{ t('table.border') }}</ElCheckbox>
+            <ElCheckbox v-if="showHeaderBackground" v-model="isHeaderBackground">{{
+              t('table.headerBackground')
+            }}</ElCheckbox>
+          </template>
+        </div>
+      </ElDialog>
+      <div class="hidden sm:flex items-center">
+        <ElDropdown v-if="shouldShow('size')" @command="handleTableSizeChange">
+          <button
+            type="button"
+            :aria-label="t('common.size')"
+            :title="t('common.size')"
+            class="button"
+          >
+            <ArtSvgIcon icon="ri:arrow-up-down-fill" />
+          </button>
+          <template #dropdown>
+            <ElDropdownMenu>
               <div
-                v-for="item in columns"
-                :key="item.prop || item.type"
-                class="column-option flex-c"
-                :class="{ 'fixed-column': item.fixed }"
+                v-for="item in tableSizeOptions"
+                :key="item.value"
+                class="table-size-btn-item [&_.el-dropdown-menu__item]:!mb-[3px] last:[&_.el-dropdown-menu__item]:!mb-0"
+              >
+                <ElDropdownItem
+                  :key="item.value"
+                  :command="item.value"
+                  :class="tableSize === item.value ? '!bg-g-300/55' : ''"
+                >
+                  {{ item.label }}
+                </ElDropdownItem>
+              </div>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+
+        <button
+          type="button"
+          :aria-label="t('common.fullscreen')"
+          :title="t('common.fullscreen')"
+          :aria-pressed="isFullScreen"
+          v-if="shouldShow('fullscreen')"
+          class="button"
+          @click="toggleFullScreen"
+        >
+          <ArtSvgIcon :icon="isFullScreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-line'" />
+        </button>
+
+        <!-- 列设置 -->
+        <ElPopover v-if="shouldShow('columns')" placement="bottom" trigger="click">
+          <template #reference>
+            <button
+              type="button"
+              :aria-label="t('common.columns')"
+              :title="t('common.columns')"
+              class="button"
+            >
+              <ArtSvgIcon icon="ri:align-right" />
+            </button>
+          </template>
+          <div>
+            <ElScrollbar max-height="380px">
+              <VueDraggable
+                v-model="columns"
+                :disabled="false"
+                filter=".fixed-column"
+                :prevent-on-filter="false"
+                @move="checkColumnMove"
               >
                 <div
-                  class="drag-icon mr-2 h-4.5 flex-cc text-g-500"
-                  :class="item.fixed ? 'cursor-default text-g-300' : 'cursor-move'"
+                  v-for="item in columns"
+                  :key="item.prop || item.type"
+                  class="column-option flex-c"
+                  :class="{ 'fixed-column': item.fixed }"
                 >
-                  <ArtSvgIcon
-                    :icon="item.fixed ? 'ri:unpin-line' : 'ri:drag-move-2-fill'"
-                    class="text-base"
-                  />
+                  <div
+                    class="drag-icon mr-2 h-4.5 flex-cc text-g-500"
+                    :class="item.fixed ? 'cursor-default text-g-300' : 'cursor-move'"
+                  >
+                    <ArtSvgIcon
+                      :icon="item.fixed ? 'ri:unpin-line' : 'ri:drag-move-2-fill'"
+                      class="text-base"
+                    />
+                  </div>
+                  <ElCheckbox
+                    :model-value="getColumnVisibility(item)"
+                    @update:model-value="(val) => updateColumnVisibility(item, val)"
+                    :disabled="item.disabled"
+                    class="flex-1 min-w-0 [&_.el-checkbox__label]:overflow-hidden [&_.el-checkbox__label]:text-ellipsis [&_.el-checkbox__label]:whitespace-nowrap"
+                    >{{
+                      item.label || (item.type === 'selection' ? t('table.selection') : '')
+                    }}</ElCheckbox
+                  >
                 </div>
-                <ElCheckbox
-                  :model-value="getColumnVisibility(item)"
-                  @update:model-value="(val) => updateColumnVisibility(item, val)"
-                  :disabled="item.disabled"
-                  class="flex-1 min-w-0 [&_.el-checkbox__label]:overflow-hidden [&_.el-checkbox__label]:text-ellipsis [&_.el-checkbox__label]:whitespace-nowrap"
-                  >{{
-                    item.label || (item.type === 'selection' ? t('table.selection') : '')
-                  }}</ElCheckbox
-                >
-              </div>
-            </VueDraggable>
-          </ElScrollbar>
-        </div>
-      </ElPopover>
-      <!-- 其他设置 -->
-      <ElPopover v-if="shouldShow('settings')" placement="bottom" trigger="click">
-        <template #reference>
-          <div class="button">
-            <ArtSvgIcon icon="ri:settings-line" />
+              </VueDraggable>
+            </ElScrollbar>
           </div>
-        </template>
-        <div>
-          <ElCheckbox v-if="showZebra" v-model="isZebra" :value="true">{{
-            t('table.zebra')
-          }}</ElCheckbox>
-          <ElCheckbox v-if="showBorder" v-model="isBorder" :value="true">{{
-            t('table.border')
-          }}</ElCheckbox>
-          <ElCheckbox v-if="showHeaderBackground" v-model="isHeaderBackground" :value="true">{{
-            t('table.headerBackground')
-          }}</ElCheckbox>
-        </div>
-      </ElPopover>
+        </ElPopover>
+        <!-- 其他设置 -->
+        <ElPopover v-if="shouldShow('settings')" placement="bottom" trigger="click">
+          <template #reference>
+            <button
+              type="button"
+              :aria-label="t('common.settings')"
+              :title="t('common.settings')"
+              class="button"
+            >
+              <ArtSvgIcon icon="ri:settings-line" />
+            </button>
+          </template>
+          <div>
+            <ElCheckbox v-if="showZebra" v-model="isZebra" :value="true">{{
+              t('table.zebra')
+            }}</ElCheckbox>
+            <ElCheckbox v-if="showBorder" v-model="isBorder" :value="true">{{
+              t('table.border')
+            }}</ElCheckbox>
+            <ElCheckbox v-if="showHeaderBackground" v-model="isHeaderBackground" :value="true">{{
+              t('table.headerBackground')
+            }}</ElCheckbox>
+          </div>
+        </ElPopover>
+      </div>
       <slot name="right"></slot>
     </div>
   </div>
@@ -167,6 +240,8 @@
     default: () => []
   })
 
+  const mobileSettings = ref(false)
+  const hasSettings = computed(() => ['columns', 'settings', 'size'].some(shouldShow))
   const emit = defineEmits<{
     (e: 'refresh'): void
     (e: 'search'): void
@@ -292,7 +367,7 @@
    * 需要保存引用以便在组件卸载时正确移除监听器
    */
   const handleEscapeKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isFullScreen.value) {
+    if (e.key === 'Escape' && isFullScreen.value && !mobileSettings.value) {
       toggleFullScreen()
     }
   }

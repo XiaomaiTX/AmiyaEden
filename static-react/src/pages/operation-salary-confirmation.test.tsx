@@ -1,3 +1,4 @@
+import * as feedback from '@/feedback/service'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { I18nProvider } from '@/i18n'
 import { usePreferenceStore } from '@/stores'
@@ -82,11 +83,15 @@ test.each([false, true])(
         { code: 200 }
       >['data'])
     )
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(consent)
+    const confirm = vi.spyOn(feedback, 'confirmAction').mockResolvedValue(consent)
     open(<WelfareApprovalPage />)
     fireEvent.click(await screen.findByRole('button', { name: '通过' }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('18.00 余额工资'))
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringMatching(/Pilot.*Welfare[\s\S]*18.00 余额工资/),
+        })
+      )
     )
     if (consent)
       await waitFor(() =>
@@ -153,11 +158,17 @@ test.each([false, true])(
     vi.mocked(batchPayoutSrpAsFuxiCoin).mockResolvedValue(
       success({} as Extract<BatchPayoutSrpAsFuxiCoinResult, { code: 200 }>['data'])
     )
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(consent)
+    const confirm = vi.spyOn(feedback, 'confirmAction').mockResolvedValue(consent)
     open(<SrpManagePage />)
-    fireEvent.click(await screen.findByRole('button', { name: '批量发放' }))
+    fireEvent.click(await screen.findByRole('button', { name: /全部待发放补损/ }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('2.50 余额工资。'))
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /不受当前筛选影响[\s\S]*共 3 笔[\s\S]*100,000,000.00 ISK[\s\S]*伏羲币[\s\S]*2.50 余额工资。/
+          ),
+        })
+      )
     )
     if (consent) {
       await waitFor(() => expect(batchPayoutSrpAsFuxiCoin).toHaveBeenCalledExactlyOnceWith({}))

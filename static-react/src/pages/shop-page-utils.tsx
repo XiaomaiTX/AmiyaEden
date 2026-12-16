@@ -1,14 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
-import type { ReactNode } from 'react'
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
-
 export function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
@@ -88,49 +77,4 @@ export function refTypeVariant(value: string) {
     default:
       return 'muted'
   }
-}
-
-export function ShopDialog({
-  open,
-  title,
-  description,
-  children,
-  footer,
-  onClose,
-  closeLabel,
-  widthClass = 'w-full sm:max-w-lg',
-  scrollable = true,
-}: {
-  open: boolean
-  title: string
-  description?: string
-  children: ReactNode
-  footer?: ReactNode
-  onClose: () => void
-  closeLabel: string
-  widthClass?: string
-  scrollable?: boolean
-}) {
-  return (
-    <Dialog
-      aria-label={closeLabel}
-      isOpen={open}
-      onOpenChange={(nextOpen) => !nextOpen && onClose()}
-      className={cn('w-full', widthClass)}
-    >
-      <div
-        className={cn(
-          scrollable && 'max-h-[calc(100vh-2rem)] overflow-y-auto',
-          'w-full'
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
-        </DialogHeader>
-        <div className="space-y-4">{children}</div>
-        {footer ? <DialogFooter>{footer}</DialogFooter> : null}
-      </div>
-    </Dialog>
-  )
 }

@@ -1,3 +1,6 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { confirmAction } from '@/feedback/service'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -34,7 +37,8 @@ import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
 import type { EsiRefreshTask, EsiRefreshStatus } from '@/api/generated/client'
 import type { ManagedTaskExecution, ManagedTaskDefinition } from '@/api/generated/client'
-import { getErrorMessage, ShopDialog, formatDateTime } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { getErrorMessage, formatDateTime } from './shop-page-utils'
 
 type TaskTab = 'tasks' | 'esi-statuses' | 'history'
 type ScheduleMode = 'cron' | 'every'
@@ -205,28 +209,26 @@ export function SystemTaskManagerPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 rounded-lg border bg-card p-2">
-        {(
-          [
-            ['tasks', t('taskManager.tabs.tasks')],
-            ['esi-statuses', t('taskManager.tabs.esiStatuses')],
-            ['history', t('taskManager.tabs.history')],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            type="button"
-            variant={activeTab === key ? 'default' : 'outline'}
-            onClick={() => setActiveTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {activeTab === 'tasks' ? <TasksPanel t={t} roles={roles} /> : null}
-      {activeTab === 'esi-statuses' ? <EsiStatusesPanel t={t} /> : null}
-      {activeTab === 'history' ? <HistoryPanel t={t} /> : null}
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('taskManager.title')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="tasks">{t('taskManager.tabs.tasks')}</TabsTrigger>
+          <TabsTrigger id="esi-statuses">{t('taskManager.tabs.esiStatuses')}</TabsTrigger>
+          <TabsTrigger id="history">{t('taskManager.tabs.history')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
+          {activeTab === 'tasks' ? <TasksPanel t={t} roles={roles} /> : null}
+          {activeTab === 'esi-statuses' ? <EsiStatusesPanel t={t} /> : null}
+          {activeTab === 'history' ? <HistoryPanel t={t} /> : null}
+        </TabsContent>
+      </Tabs>
     </section>
   )
 }
@@ -309,7 +311,14 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
   }
 
   const handleRunTask = async (task: ManagedTaskDefinition) => {
-    if (!window.confirm(t('taskManager.confirm.runTask', { name: taskDisplayName(t, task) }))) {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.runTask'),
+        message: t('taskManager.confirm.runTask', { name: taskDisplayName(t, task) }),
+        confirmText: t('adminActions.runTask'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -408,7 +417,9 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
                         isDisabled={runningTaskNames.includes(task.name)}
                         onClick={() => void handleRunTask(task)}
                       >
-                        {t('taskManager.actions.run')}
+                        {runningTaskNames.includes(task.name)
+                          ? t('adminActions.running')
+                          : t('taskManager.actions.run')}
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">
@@ -423,7 +434,7 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
         </div>
       </div>
 
-      <ShopDialog
+      <FormDialog
         open={scheduleDialogOpen}
         title={t('taskManager.actions.editSchedule')}
         onClose={() => setScheduleDialogOpen(false)}
@@ -507,7 +518,7 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
                       })))(String(key))
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -532,7 +543,7 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
             </label>
           )}
         </div>
-      </ShopDialog>
+      </FormDialog>
     </>
   )
 }
@@ -611,9 +622,12 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
 
   const handleRunTaskByName = async (task: EsiRefreshTask) => {
     if (
-      !window.confirm(
-        t('taskManager.esi.confirm.runTaskByName', { name: taskDisplayName(t, task) })
-      )
+      !(await confirmAction({
+        title: t('adminActions.runForAll'),
+        message: t('taskManager.esi.confirm.runTaskByName', { name: taskDisplayName(t, task) }),
+        confirmText: t('adminActions.runForAll'),
+        cancelText: t('common.cancel'),
+      }))
     ) {
       return
     }
@@ -634,7 +648,14 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
   }
 
   const handleRunAll = async () => {
-    if (!window.confirm(t('taskManager.confirm.runAllEsi'))) {
+    if (
+      !(await confirmAction({
+        title: t('taskManager.actions.runAllEsi'),
+        message: t('taskManager.confirm.runAllEsi'),
+        confirmText: t('taskManager.actions.runAllEsi'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -684,6 +705,7 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
           >
             {t('taskManager.actions.runAllEsi')}
           </Button>
+          {fanOutPending ? <span role="status">{t('adminActions.running')}</span> : null}
           {tasks.map((task) => (
             <Button
               key={task.name}
@@ -709,9 +731,12 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
           />
           <Select
             selectedKey={String(taskName ?? '')}
-            onSelectionChange={(key) => ((value) => setTaskName(value))(String(key))}
+            onSelectionChange={(key) => {
+              setTaskName(String(key))
+              setPage(1)
+            }}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -725,9 +750,12 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
           </Select>
           <Select
             selectedKey={String(status ?? '')}
-            onSelectionChange={(key) => ((value) => setStatus(value))(String(key))}
+            onSelectionChange={(key) => {
+              setStatus(String(key))
+              setPage(1)
+            }}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -878,7 +906,7 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
   const [taskName, setTaskName] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [total, setTotal] = useState(0)
 
   const loadTasks = useCallback(async () => {
@@ -932,8 +960,6 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
     return () => window.clearTimeout(timer)
   }, [loadHistory])
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
-
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4">
@@ -941,9 +967,12 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
           <span className="text-sm font-medium">{t('taskManager.tabs.history')}</span>
           <Select
             selectedKey={String(taskName ?? '')}
-            onSelectionChange={(key) => ((value) => setTaskName(value))(String(key))}
+            onSelectionChange={(key) => {
+              setTaskName(String(key))
+              setPage(1)
+            }}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -957,9 +986,12 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
           </Select>
           <Select
             selectedKey={String(status ?? '')}
-            onSelectionChange={(key) => ((value) => setStatus(value))(String(key))}
+            onSelectionChange={(key) => {
+              setStatus(String(key))
+              setPage(1)
+            }}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -972,110 +1004,99 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">
-          {t('taskManager.tabs.history')}
-        </div>
-        <div className="overflow-x-auto">
-          {error ? <p className="px-4 py-3 text-sm text-destructive">{error}</p> : null}
-          {loadingTasks || loadingHistory ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">{t('taskManager.loading')}</p>
-          ) : null}
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">#</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.name')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.trigger')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.triggeredBy')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('taskManager.columns.triggeredById')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.status')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.startedAt')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.duration')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.error')}</TableHead>
-                <TableHead className="px-3 py-2">{t('taskManager.columns.summary')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={row.id} className="border-b align-top">
-                  <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    {taskDisplayName(t, { name: row.task_name })}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge className={triggerTone(row.trigger)}>
-                      {t(`taskManager.trigger.${row.trigger}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{row.triggered_by_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">{row.triggered_by ?? '-'}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge className={taskStatusTone(row.status)}>
-                      {t(`taskManager.status.${row.status}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(row.started_at)}</TableCell>
-                  <TableCell className="px-3 py-2">{formatDuration(row.duration_ms)}</TableCell>
-                  <TableCell className="px-3 py-2 text-xs text-destructive">
-                    {row.error || '-'}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{row.summary || '-'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={rows.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('taskManager.tabs.history')}
+        data={rows}
+        getRowId={(row) => String(row.id)}
+        loading={loadingHistory || loadingTasks}
+        error={error}
+        loadingText={t('taskManager.loading')}
+        emptyText={t('common.empty')}
+        onRetry={loadHistory}
+        onClearFilters={
+          taskName || status
+            ? () => {
+                setTaskName('')
+                setStatus('')
                 setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+              }
+            : undefined
+        }
+        columns={[
+          { id: 'index', header: '#', cell: ({ row }) => (page - 1) * pageSize + row.index + 1 },
+          {
+            id: 'name',
+            header: t('taskManager.columns.name'),
+            cell: ({ row: { original: row } }) => (
+              <>{taskDisplayName(t, { name: row.task_name })}</>
+            ),
+          },
+          {
+            id: 'trigger',
+            header: t('taskManager.columns.trigger'),
+            cell: ({ row: { original: row } }) => (
+              <Badge className={triggerTone(row.trigger)}>
+                {t(`taskManager.trigger.${row.trigger}`)}
+              </Badge>
+            ),
+          },
+          {
+            id: 'triggeredBy',
+            header: t('taskManager.columns.triggeredBy'),
+            cell: ({ row: { original: row } }) => row.triggered_by_name || '-',
+          },
+          {
+            id: 'triggeredById',
+            header: t('taskManager.columns.triggeredById'),
+            cell: ({ row: { original: row } }) => row.triggered_by ?? '-',
+          },
+          {
+            id: 'status',
+            header: t('taskManager.columns.status'),
+            cell: ({ row: { original: row } }) => (
+              <Badge className={taskStatusTone(row.status)}>
+                {t(`taskManager.status.${row.status}`)}
+              </Badge>
+            ),
+          },
+          {
+            id: 'startedAt',
+            header: t('taskManager.columns.startedAt'),
+            cell: ({ row: { original: row } }) => formatDateTime(row.started_at),
+          },
+          {
+            id: 'duration',
+            header: t('taskManager.columns.duration'),
+            cell: ({ row: { original: row } }) => formatDuration(row.duration_ms),
+          },
+          {
+            id: 'error',
+            header: t('taskManager.columns.error'),
+            cell: ({ row: { original: row } }) => (
+              <div className="text-xs text-destructive">{row.error || '-'}</div>
+            ),
+          },
+          {
+            id: 'summary',
+            header: t('taskManager.columns.summary'),
+            cell: ({ row: { original: row } }) => row.summary || '-',
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
+      />
     </div>
   )
 }

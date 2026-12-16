@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -20,7 +21,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
 import type { FleetInvite, FleetMemberWithPap as MemberWithPap } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime, getErrorMessage } from './shop-page-utils'
 import { FleetQQPingPanel } from './operation-fleet-qq-ping-panel'
 
 function importanceBadgeVariant(value: string) {
@@ -42,6 +44,8 @@ export function OperationFleetDetailPage() {
   const roles = useSessionStore((state) => state.roles)
   const [fleet, setFleet] = useState<FleetRecord | null>(null)
   const [loading, setLoading] = useState(true)
+  const [memberError, setMemberError] = useState<string | null>(null)
+  const [invitesFailed, setInvitesFailed] = useState(false)
   const [membersLoading, setMembersLoading] = useState(true)
   const [invitesLoading, setInvitesLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -81,6 +85,7 @@ export function OperationFleetDetailPage() {
   }, [fleetId, t])
 
   const loadMembers = useCallback(async () => {
+    setMemberError(null)
     setMembersLoading(true)
     try {
       const response = await unwrapContract(
@@ -95,7 +100,7 @@ export function OperationFleetDetailPage() {
       setMemberPage(response.page ?? memberPage)
       setMemberPageSize(response.pageSize ?? memberPageSize)
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('fleet.detail.loadFailed')))
+      setMemberError(getErrorMessage(caughtError, t('fleet.detail.loadFailed')))
       setMembers([])
       setMemberTotal(0)
     } finally {
@@ -104,6 +109,7 @@ export function OperationFleetDetailPage() {
   }, [fleetId, memberPage, memberPageSize, t])
 
   const loadInvites = useCallback(async () => {
+    setInvitesFailed(false)
     setInvitesLoading(true)
     try {
       setInvites(
@@ -112,6 +118,7 @@ export function OperationFleetDetailPage() {
         )
       )
     } catch {
+      setInvitesFailed(true)
       setInvites([])
     } finally {
       setInvitesLoading(false)
@@ -141,7 +148,14 @@ export function OperationFleetDetailPage() {
   }, [fleetId, loadMembers, t])
 
   const handleIssuePap = useCallback(async () => {
-    if (!window.confirm(t('fleet.detail.issuePapConfirm'))) {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.issuePap'),
+        message: `${fleet?.title ?? fleetId} (#${fleetId}) · ${t('fleet.detail.issuePapConfirm')}`,
+        confirmText: t('adminActions.issuePap'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -154,7 +168,7 @@ export function OperationFleetDetailPage() {
     } finally {
       setPapLoading(false)
     }
-  }, [fleetId, loadMembers, t])
+  }, [fleet?.title, fleetId, loadMembers, t])
 
   const handlePing = useCallback(async () => {
     setPingLoading(true)
@@ -181,7 +195,14 @@ export function OperationFleetDetailPage() {
 
   const handleDeactivateInvite = useCallback(
     async (invite: FleetInvite) => {
-      if (!window.confirm(t('fleet.detail.inviteDeactivateConfirm'))) {
+      if (
+        !(await confirmAction({
+          title: t('fleet.invite.deactivate'),
+          message: `${invite.id} · ${t('fleet.detail.inviteDeactivateConfirm')}`,
+          confirmText: t('fleet.invite.deactivate'),
+          cancelText: t('common.cancel'),
+        }))
+      ) {
         return
       }
 
@@ -361,9 +382,7 @@ export function OperationFleetDetailPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">{t('fleet.fields.fc')}</div>
-                <div className="mt-1 font-medium">
-                  {fleet.fc_character_name}
-                </div>
+                <div className="mt-1 font-medium">{fleet.fc_character_name}</div>
               </div>
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">{t('fleet.fields.importance')}</div>
@@ -448,11 +467,13 @@ export function OperationFleetDetailPage() {
       </div>
 
       <DataTable
+        ariaLabel={t('fleet.detail.memberTitle')}
+        onRetry={loadMembers}
         columns={memberColumns}
         data={members}
         getRowId={(member) => String(member.id)}
         loading={membersLoading}
-        error={error}
+        error={memberError}
         loadingText={t('common.loading')}
         emptyText={t('fleet.detail.memberEmpty')}
         pagination={{
@@ -476,6 +497,9 @@ export function OperationFleetDetailPage() {
       ) : null}
 
       <DataTable
+        ariaLabel={t('fleet.invite.title')}
+        onRetry={loadInvites}
+        error={invitesFailed ? t('fleet.detail.loadFailed') : null}
         columns={inviteColumns}
         data={invites}
         getRowId={(invite) => String(invite.id)}
@@ -484,7 +508,7 @@ export function OperationFleetDetailPage() {
         emptyText={t('fleet.invite.empty')}
       />
 
-      <ShopDialog
+      <FormDialog
         open={manualOpen}
         title={t('fleet.members.manualAdd')}
         onClose={() => setManualOpen(false)}
@@ -518,7 +542,7 @@ export function OperationFleetDetailPage() {
           />
           <p className="text-muted-foreground">{t('fleet.members.manualAddHint')}</p>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

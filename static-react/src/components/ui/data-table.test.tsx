@@ -95,6 +95,26 @@ describe('DataTable', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: /Page size/ })).toHaveTextContent('200')
+    expect(screen.queryByRole('button', { name: /Page size/ })).not.toBeInTheDocument()
+    expect(screen.getByText('共 0 条')).toBeInTheDocument()
+  })
+
+  test('distinguishes retry from clearing an empty filter', () => {
+    const props = {
+      columns,
+      data: [],
+      loadingText: 'Loading',
+      emptyText: 'Empty',
+      onRetry: vi.fn(),
+      onClearFilters: vi.fn(),
+      ariaLabel: 'Journal',
+    }
+    const { rerender } = render(<DataTable {...props} error="Failed" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed')
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(props.onRetry).toHaveBeenCalledOnce()
+    rerender(<DataTable {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }))
+    expect(props.onClearFilters).toHaveBeenCalledOnce()
   })
 })

@@ -76,7 +76,7 @@ test('renders all three kinds and the never-refreshed state', async () => {
   expect(screen.getByText('Scam\nSecond line', { normalizer: (value) => value })).toHaveClass(
     'whitespace-pre-line'
   )
-  const table = screen.getByRole('grid', { name: 'Data table' })
+  const table = screen.getByRole('grid', { name: '黑名单' })
   expect(within(table).getByText('人物')).toBeInTheDocument()
   expect(within(table).getByText('QQ')).toBeInTheDocument()
   expect(within(table).getByText('Discord')).toBeInTheDocument()

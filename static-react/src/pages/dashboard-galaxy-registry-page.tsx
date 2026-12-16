@@ -45,7 +45,12 @@ import type {
   GalaxyRegistrySystems as GalaxyRegistrySystemsResponse,
 } from '@/api/generated/client'
 
-type AdminDraft = GalaxyRegistryAdminSystem & { localId: string; isNew: boolean; dirty: boolean }
+type AdminDraft = Omit<GalaxyRegistryAdminSystem, 'min_bounty_amount'> & {
+  min_bounty_amount: string
+  localId: string
+  isNew: boolean
+  dirty: boolean
+}
 type EntryDialog = { id: number; expectedEnd: string; actualStartAt: string | null }
 type EntryFilters = Pick<
   GalaxyRegistryEntryListParams,
@@ -138,7 +143,13 @@ export function DashboardGalaxyRegistryPage() {
     setAdminSystems((current) =>
       current.some((row) => row.dirty)
         ? current
-        : configured.map((row) => ({ ...row, localId: String(row.id), isNew: false, dirty: false }))
+        : configured.map((row) => ({
+            ...row,
+            min_bounty_amount: String(row.min_bounty_amount),
+            localId: String(row.id),
+            isNew: false,
+            dirty: false,
+          }))
     )
     setAnalytics(nextAnalytics)
   }, [adminFilters, analyticsRange])
@@ -193,7 +204,7 @@ export function DashboardGalaxyRegistryPage() {
               ...item,
               id: 0,
               note: '',
-              min_bounty_amount: 0,
+              min_bounty_amount: '0',
               is_enabled: true,
               created_at: '',
               updated_at: '',
@@ -211,29 +222,37 @@ export function DashboardGalaxyRegistryPage() {
       }
       if (
         !(await confirmAction({
-          title: t('feedback.confirmTitle'),
-          message: t('feedback.confirmMessage'),
-          confirmText: t('common.confirm'),
+          title: t('common.delete'),
+          message: t('galaxyRegistry.deleteSystem', { name: row.solar_system_name }),
+          confirmText: t('common.delete'),
           cancelText: t('common.cancel'),
         }))
       )
         return
       await act(async () => {
         await unwrapContract(deleteAdminSystem(row.id), '')
-        setAdminSystems([])
+        setAdminSystems((rows) => rows.filter((item) => item.localId !== row.localId))
       }, 'all')
     },
     [act, t]
   )
   const saveDrafts = async () =>
     act(async () => {
+      const invalid = adminSystems.find(
+        (row) =>
+          row.min_bounty_amount === '' ||
+          !Number.isFinite(Number(row.min_bounty_amount)) ||
+          Number(row.min_bounty_amount) < 0
+      )
+      if (invalid)
+        throw new Error(t('galaxyRegistry.invalidBounty', { name: invalid.solar_system_name }))
       for (const row of adminSystems) {
         if (row.isNew)
           await unwrapContract(
             createAdminSystem({
               solar_system_id: row.solar_system_id,
               note: row.note,
-              min_bounty_amount: row.min_bounty_amount,
+              min_bounty_amount: Number(row.min_bounty_amount),
               is_enabled: row.is_enabled,
             }),
             ''
@@ -242,7 +261,7 @@ export function DashboardGalaxyRegistryPage() {
           await unwrapContract(
             updateAdminSystem(row.id, {
               note: row.note,
-              min_bounty_amount: row.min_bounty_amount,
+              min_bounty_amount: Number(row.min_bounty_amount),
               is_enabled: row.is_enabled,
             }),
             ''
@@ -451,10 +470,13 @@ export function DashboardGalaxyRegistryPage() {
           <Input
             type="number"
             min="0"
+            step="any"
+            required
+            aria-label={`${t('galaxyRegistry.fields.minBounty')} · ${row.original.solar_system_name}`}
             value={row.original.min_bounty_amount}
             onChange={(event) =>
               updateDraft(row.original.localId, {
-                min_bounty_amount: Math.max(0, Number(event.target.value) || 0),
+                min_bounty_amount: event.target.value,
               })
             }
           />
@@ -495,6 +517,7 @@ export function DashboardGalaxyRegistryPage() {
   const tableProps = {
     loading,
     error,
+    onRetry: () => void loadActiveTab(),
     loadingText: t('common.loading'),
     emptyText: t('common.empty'),
   }
@@ -575,6 +598,11 @@ export function DashboardGalaxyRegistryPage() {
     </div>
   )
 
+  const endTime = entryDialog?.expectedEnd ? new Date(entryDialog.expectedEnd) : null
+  const offset = new Intl.DateTimeFormat('en-US', { timeZoneName: 'longOffset' })
+    .formatToParts(endTime ?? new Date())
+    .find((part) => part.type === 'timeZoneName')
+    ?.value.replace('GMT', 'UTC')
   return (
     <section className="space-y-5">
       <header>
@@ -605,6 +633,7 @@ export function DashboardGalaxyRegistryPage() {
           <DataTable
             columns={systemColumns}
             data={systems?.items ?? []}
+            ariaLabel={t('galaxyRegistry.tabs.current')}
             getRowId={(row) => String(row.system_config_id)}
             {...tableProps}
           />
@@ -614,6 +643,12 @@ export function DashboardGalaxyRegistryPage() {
           <DataTable
             columns={entryColumns}
             data={myPage.list}
+            ariaLabel={t('galaxyRegistry.tabs.captain')}
+            onClearFilters={
+              myFilters.status || myFilters.validation_status || myFilters.keyword
+                ? () => setMyFilters(defaultFilters)
+                : undefined
+            }
             getRowId={(row) => String(row.id)}
             {...tableProps}
             pagination={pagination(myFilters, myPage, setMyFilters)}
@@ -670,6 +705,7 @@ export function DashboardGalaxyRegistryPage() {
           <DataTable
             columns={adminSystemColumns}
             data={adminSystems}
+            ariaLabel={t('galaxyRegistry.tabs.admin')}
             getRowId={(row) => row.localId}
             {...tableProps}
           />
@@ -710,6 +746,12 @@ export function DashboardGalaxyRegistryPage() {
           <DataTable
             columns={entryColumns}
             data={adminPage.list}
+            ariaLabel={t('galaxyRegistry.adminEntries')}
+            onClearFilters={
+              adminFilters.status || adminFilters.validation_status || adminFilters.keyword
+                ? () => setAdminFilters(defaultFilters)
+                : undefined
+            }
             getRowId={(row) => String(row.id)}
             {...tableProps}
             pagination={pagination(adminFilters, adminPage, setAdminFilters)}
@@ -721,7 +763,13 @@ export function DashboardGalaxyRegistryPage() {
           <DialogHeader>
             <DialogTitle>{t('galaxyRegistry.expectedEnd')}</DialogTitle>
           </DialogHeader>
+          <label htmlFor="galaxy-expected-end">
+            {t('galaxyRegistry.expectedEnd')} · {t('common.localTime')} (
+            {offset === 'UTC' ? 'UTC+00:00' : offset})
+          </label>
           <Input
+            id="galaxy-expected-end"
+            aria-describedby="galaxy-utc"
             type="datetime-local"
             value={entryDialog?.expectedEnd ?? ''}
             onChange={(event) =>
@@ -730,6 +778,10 @@ export function DashboardGalaxyRegistryPage() {
               )
             }
           />
+          <p id="galaxy-utc" className="text-sm text-muted-foreground">
+            {endTime &&
+              `${t('common.eveTime')}: ${endTime.toISOString().slice(0, 16).replace('T', ' ')}`}
+          </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEntryDialog(null)}>
               {t('common.cancel')}

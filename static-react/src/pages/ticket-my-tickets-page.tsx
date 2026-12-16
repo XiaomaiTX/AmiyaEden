@@ -133,7 +133,7 @@ export function TicketMyTicketsPage() {
                 selectedKey={String(statusFilter ?? '')}
                 onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -4,7 +4,11 @@
       <template #header>
         <span class="font-semibold">{{ $t('info.esiCheckOverview') }}</span>
       </template>
+      <ElAlert v-if="failed" type="error" :closable="false" :title="$t('httpMsg.requestFailed')"
+        ><ElButton @click="loadData">{{ $t('common.retry') }}</ElButton></ElAlert
+      >
       <OverviewMatrix
+        v-else
         :scopes="scopes"
         :characters="characters"
         :loading="loading"
@@ -12,7 +16,7 @@
       />
     </ElCard>
 
-    <ElCard class="art-card mt-4" shadow="never">
+    <ElCard v-if="!failed && characters.length" class="art-card mt-4" shadow="never">
       <template #header>
         <span class="font-semibold">{{ $t('info.esiCheckDetail') }}</span>
       </template>
@@ -38,6 +42,7 @@
 
   const scopes = ref<EveSsoScope[]>([])
   const characters = ref<Api.Auth.EveCharacter[]>([])
+  const failed = ref(false)
   const loading = ref(true)
   const selectedCharacterId = ref<number>()
 
@@ -47,6 +52,7 @@
 
   const loadData = async () => {
     loading.value = true
+    failed.value = false
     try {
       const [scopesRes, charactersRes] = await Promise.all([
         unwrapContract(listEveSsoScopes()),
@@ -58,8 +64,7 @@
         selectedCharacterId.value = characters.value[0].character_id
       }
     } catch {
-      scopes.value = []
-      characters.value = []
+      failed.value = true
     } finally {
       loading.value = false
     }

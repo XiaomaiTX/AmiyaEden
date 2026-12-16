@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { BusinessPager } from './info-business-pager'
+import { useBusinessPage } from '@/hooks/use-business-page'
+import { useCallback, useState } from 'react'
 import {
   adminListMentorRelationships,
   adminListMentorRewardDistributions,
@@ -10,58 +12,45 @@ import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { formatDateTime, formatNumber, getErrorMessage } from '@/pages/newbro-page-utils'
-import type {
-  MentorRelationshipView,
-  MentorDistribution,
-  MentorRewardStage,
-} from '@/api/generated/client'
-
 export function NewbroMentorManagePage() {
   const { t } = useI18n()
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [relationships, setRelationships] = useState<MentorRelationshipView[]>([])
-  const [rewards, setRewards] = useState<MentorDistribution[]>([])
-  const [stages, setStages] = useState<MentorRewardStage[]>([])
   const [revokeId, setRevokeId] = useState<number | null>(null)
   const [processingRewards, setProcessingRewards] = useState(false)
-  const [refreshSeed, setRefreshSeed] = useState(0)
-
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [relationshipData, rewardData, stageList] = await Promise.all([
-        unwrapContract(
-          adminListMentorRelationships({ current: 1, size: 20 }),
-          'fetch admin mentor relationships failed'
-        ),
-        unwrapContract(
-          adminListMentorRewardDistributions({ current: 1, size: 20 }),
-          'fetch admin mentor reward distributions failed'
-        ),
-        unwrapContract(adminGetMentorRewardStages(), 'fetch admin mentor reward stages failed'),
-      ])
-      setRelationships(relationshipData.list ?? [])
-      setRewards(rewardData.list ?? [])
-      setStages(stageList ?? [])
-    } catch (caughtError) {
-      setRelationships([])
-      setRewards([])
-      setStages([])
-      setError(getErrorMessage(caughtError, t('newbroMentorManage.messages.loadFailed')))
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadData()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [loadData, refreshSeed])
-
+  const stagesRequest = useCallback(
+    () => unwrapContract(adminGetMentorRewardStages(), 'fetch admin mentor reward stages failed'),
+    []
+  )
+  const stageList = useBusinessPage(stagesRequest)
+  const stages = stageList.data ?? []
+  const loading = stageList.loading
+  const [relationshipsPage, setRelationshipsPage] = useState(1)
+  const relationshipsRequest = useCallback(
+    () =>
+      unwrapContract(
+        adminListMentorRelationships({ current: relationshipsPage, size: 20 }),
+        'fetch relationships failed'
+      ),
+    [relationshipsPage]
+  )
+  const relationshipsList = useBusinessPage(relationshipsRequest)
+  const relationships = relationshipsList.data?.list ?? []
+  const [rewardsPage, setRewardsPage] = useState(1)
+  const rewardsRequest = useCallback(
+    () =>
+      unwrapContract(
+        adminListMentorRewardDistributions({ current: rewardsPage, size: 20 }),
+        'fetch rewards failed'
+      ),
+    [rewardsPage]
+  )
+  const rewardsList = useBusinessPage(rewardsRequest)
+  const rewards = rewardsList.data?.list ?? []
+  const refresh = () => {
+    relationshipsList.retry()
+    rewardsList.retry()
+    stageList.retry()
+  }
   const handleRevoke = async (relationshipId: number) => {
     setRevokeId(relationshipId)
     try {
@@ -69,7 +58,7 @@ export function NewbroMentorManagePage() {
         adminRevokeMentorRelationship({ relationship_id: relationshipId }),
         'revoke mentor relationship failed'
       )
-      setRefreshSeed((current) => current + 1)
+      refresh()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('newbroMentorManage.messages.revokeFailed')))
     } finally {
@@ -81,7 +70,7 @@ export function NewbroMentorManagePage() {
     setProcessingRewards(true)
     try {
       await unwrapContract(adminProcessMentorRewards(), 'run mentor reward processing failed')
-      setRefreshSeed((current) => current + 1)
+      refresh()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('newbroMentorManage.messages.processFailed')))
     } finally {
@@ -97,12 +86,13 @@ export function NewbroMentorManagePage() {
             <h1 className="text-xl font-semibold">{t('newbroMentorManage.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('newbroMentorManage.subtitle')}</p>
           </div>
-          <Button type="button" variant="outline" onClick={() => setRefreshSeed((v) => v + 1)}>
+          <Button type="button" variant="outline" onClick={refresh}>
             {t('common.refresh')}
           </Button>
         </div>
       </div>
 
+      {stageList.failed && <p role="alert">{t('newbroMentorManage.messages.loadFailed')}</p>}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
         <p className="text-sm text-muted-foreground">{t('newbroMentorManage.loading')}</p>
@@ -116,7 +106,7 @@ export function NewbroMentorManagePage() {
                 {t('newbroMentorManage.relationshipsSection')}
               </h2>
               <span className="text-sm text-muted-foreground">
-                {formatNumber(relationships.length)}
+                {formatNumber(relationshipsList.data?.total ?? 0)}
               </span>
             </div>
             <div className="mt-4 space-y-3">
@@ -146,18 +136,35 @@ export function NewbroMentorManagePage() {
                   </div>
                 </div>
               ))}
-              {!loading && relationships.length === 0 ? (
+              {relationshipsList.data && relationships.length === 0 ? (
                 <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                   {t('newbroMentorManage.noRelationships')}
                 </p>
               ) : null}
+              {relationshipsList.loading && <p>{t('newbroMentorManage.loading')}</p>}
+              {relationshipsList.failed && (
+                <p role="alert">
+                  {t('newbroMentorManage.messages.loadFailed')}
+                  <Button onPress={relationshipsList.retry}>{t('businessList.retry')}</Button>
+                </p>
+              )}
+              <BusinessPager
+                label={t('newbroMentorManage.relationshipsSection')}
+                page={relationshipsPage}
+                size={20}
+                total={relationshipsList.data?.total ?? 0}
+                disabled={relationshipsList.loading}
+                onPage={setRelationshipsPage}
+              />
             </div>
           </div>
 
           <div className="rounded-lg border bg-card p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">{t('newbroMentorManage.rewardsSection')}</h2>
-              <span className="text-sm text-muted-foreground">{formatNumber(rewards.length)}</span>
+              <span className="text-sm text-muted-foreground">
+                {formatNumber(rewardsList.data?.total ?? 0)}
+              </span>
             </div>
             <div className="mt-4 space-y-3">
               {rewards.map((item) => (
@@ -173,11 +180,26 @@ export function NewbroMentorManagePage() {
                   </div>
                 </div>
               ))}
-              {!loading && rewards.length === 0 ? (
+              {rewardsList.data && rewards.length === 0 ? (
                 <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                   {t('newbroMentorManage.noRewards')}
                 </p>
               ) : null}
+              {rewardsList.loading && <p>{t('newbroMentorManage.loading')}</p>}
+              {rewardsList.failed && (
+                <p role="alert">
+                  {t('newbroMentorManage.messages.loadFailed')}
+                  <Button onPress={rewardsList.retry}>{t('businessList.retry')}</Button>
+                </p>
+              )}
+              <BusinessPager
+                label={t('newbroMentorManage.rewardsSection')}
+                page={rewardsPage}
+                size={20}
+                total={rewardsList.data?.total ?? 0}
+                disabled={rewardsList.loading}
+                onPage={setRewardsPage}
+              />
             </div>
           </div>
         </div>

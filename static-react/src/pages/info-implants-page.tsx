@@ -1,3 +1,4 @@
+import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
   Select,
   SelectContent,
@@ -22,6 +23,7 @@ function formatDateTime(value: string | null | undefined) {
 
 export function InfoImplantsPage() {
   const { t } = useI18n()
+  const language = useInfoLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [characters, setCharacters] = useState<EveCharacter[]>([])
@@ -66,7 +68,7 @@ export function InfoImplantsPage() {
       setError(null)
       try {
         const data = await unwrapContract(
-          getCharacterImplants({ character_id: selectedCharacterId, language: 'en' }),
+          getCharacterImplants({ character_id: selectedCharacterId, language }),
           'fetch implants failed'
         )
         if (!cancelled) {
@@ -89,7 +91,7 @@ export function InfoImplantsPage() {
     return () => {
       cancelled = true
     }
-  }, [selectedCharacterId, t])
+  }, [selectedCharacterId, language, t])
 
   return (
     <section className="space-y-4">
@@ -100,6 +102,7 @@ export function InfoImplantsPage() {
           {t('infoImplants.selectCharacter')}
         </label>
         <Select
+          aria-label={t('infoImplants.selectCharacter')}
           selectedKey={String(selectedCharacterId ?? '')}
           onSelectionChange={(key) =>
             ((value) => setSelectedCharacterId(Number(value)))(String(key))

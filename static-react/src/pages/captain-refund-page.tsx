@@ -55,8 +55,10 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const [historyError, setHistoryError] = useState(false)
   const load = useCallback(async () => {
     setHistoryLoading(true)
+    setHistoryError(false)
     try {
       const data = await unwrapContract(
         (admin ? listAdminCaptainRefunds : listMyCaptainRefunds)({
@@ -67,23 +69,19 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
       )
       setRows(data.list)
       setTotal(data.total)
+    } catch {
+      setHistoryError(true)
+      setRows([])
+      setTotal(0)
     } finally {
       setHistoryLoading(false)
     }
   }, [admin, page])
 
   useEffect(() => {
-    let active = true
-    const timer = window.setTimeout(() => {
-      void load().catch(() => {
-        if (active) setError(t('refund.failed'))
-      })
-    }, 0)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [load, t])
+    const timer = window.setTimeout(() => void load(), 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   useEffect(() => {
     if (admin) return
@@ -253,30 +251,44 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
               }}
             />
           </label>
-          <label className="block">
-            {t('refund.start')}
-            <Input
-              type="datetime-local"
-              step="1"
-              value={start}
-              onChange={(event) => {
-                setStart(event.target.value)
-                invalidate()
-              }}
-            />
-          </label>
-          <label className="block">
-            {t('refund.end')}
-            <Input
-              type="datetime-local"
-              step="1"
-              value={end}
-              onChange={(event) => {
-                setEnd(event.target.value)
-                invalidate()
-              }}
-            />
-          </label>
+          <div>
+            <label className="block">
+              {t('refund.start')}
+              <Input
+                type="datetime-local"
+                aria-describedby="refund-start-local"
+                step="1"
+                value={start}
+                onChange={(event) => {
+                  setStart(event.target.value)
+                  invalidate()
+                }}
+              />
+            </label>
+            <p id="refund-start-local" className="text-sm text-muted-foreground">
+              {start &&
+                `${t('common.localTime')}: ${new Date(start + 'Z').toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'long' })}`}
+            </p>
+          </div>
+          <div>
+            <label className="block">
+              {t('refund.end')}
+              <Input
+                type="datetime-local"
+                aria-describedby="refund-end-local"
+                step="1"
+                value={end}
+                onChange={(event) => {
+                  setEnd(event.target.value)
+                  invalidate()
+                }}
+              />
+            </label>
+            <p id="refund-end-local" className="text-sm text-muted-foreground">
+              {end &&
+                `${t('common.localTime')}: ${new Date(end + 'Z').toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'long' })}`}
+            </p>
+          </div>
           <Button
             isDisabled={busy || !captain || !system || !start || !end}
             onClick={() =>
@@ -336,6 +348,9 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
           </Button>
         </div>
         <DataTable
+          ariaLabel={t('refund.history')}
+          error={historyError ? t('refund.failed') : null}
+          onRetry={() => void load()}
           columns={columns}
           data={rows}
           getRowId={(row) => String(row.id)}

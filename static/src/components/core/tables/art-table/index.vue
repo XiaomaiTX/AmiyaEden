@@ -75,7 +75,27 @@
         :current-page="pagination?.current"
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
-      />
+      >
+        <span v-if="pagination && width < 768" aria-live="polite"
+          >{{ pagination.current }} /
+          {{ Math.max(1, Math.ceil(pagination.total / pagination.size)) }}</span
+        >
+      </ElPagination>
+      <ElPopover v-if="width < 768" trigger="click" placement="top" width="auto">
+        <template #reference
+          ><ElButton size="small">{{ t('common.more') }}</ElButton></template
+        >
+        <ElPagination
+          v-bind="mergedPaginationOptions"
+          layout="sizes, jumper"
+          :total="pagination?.total"
+          :disabled="loading"
+          :page-size="pagination?.size"
+          :current-page="pagination?.current"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </ElPopover>
     </div>
   </div>
 </template>
@@ -89,7 +109,7 @@
   import { useTableStore } from '@/store/modules/table'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useTableHeight } from '@/hooks/core/useTableHeight'
-  import { useResizeObserver, useWindowSize } from '@vueuse/core'
+  import { useResizeObserver, useElementSize } from '@vueuse/core'
   import {
     resolveArtTablePresentation,
     type ArtTablePaginationOptions,
@@ -98,9 +118,9 @@
 
   defineOptions({ name: 'ArtTable' })
 
-  const { width } = useWindowSize()
   const elTableRef = ref<InstanceType<typeof ElTable> | null>(null)
   const artTableContainerRef = ref<HTMLElement>()
+  const { width } = useElementSize(artTableContainerRef)
   const paginationRef = ref<HTMLElement>()
   const tableHeaderRef = ref<HTMLElement>()
   const tableStore = useTableStore()
@@ -153,7 +173,7 @@
   const resolvedEmptyText = computed(() => props.emptyText ?? t('common.noData'))
 
   const LAYOUT = {
-    MOBILE: 'prev, pager, next, sizes, jumper, total',
+    MOBILE: 'prev, slot, next, total',
     IPAD: 'prev, pager, next, jumper, total',
     DESKTOP: 'total, prev, pager, next, sizes, jumper'
   }
@@ -190,7 +210,11 @@
   )
 
   // 合并分页配置
-  const mergedPaginationOptions = computed(() => presentation.value.paginationOptions)
+  const mergedPaginationOptions = computed(() =>
+    width.value < 768
+      ? { ...presentation.value.paginationOptions, layout: LAYOUT.MOBILE, size: 'small' as const }
+      : presentation.value.paginationOptions
+  )
 
   // 边框 (优先级：props > store)
   const border = computed(() => presentation.value.border ?? isBorder.value)

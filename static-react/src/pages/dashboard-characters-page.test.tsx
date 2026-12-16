@@ -62,6 +62,13 @@ describe('dashboard characters page', () => {
         }
       } else if (url === '/api/v1/newbro/recruit/direct-referral') {
         data = { show_card: true, needs_profile_qq: false }
+      } else if (url === '/api/v1/newbro/recruit/direct-referral/check') {
+        data = {
+          user_id: 2,
+          nickname: 'Referrer',
+          primary_character_name: 'A long pilot name',
+          primary_character_id: 1234567,
+        }
       } else {
         throw new Error(`Unexpected request: ${url}`)
       }
@@ -86,6 +93,13 @@ describe('dashboard characters page', () => {
       expect(screen.getByRole('heading', { name: '补录推荐人' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Mumble 语音凭据' })).not.toBeInTheDocument()
     })
+    fireEvent.change(screen.getByLabelText('推荐人 QQ'), { target: { value: '567890' } })
+    fireEvent.click(screen.getByRole('button', { name: '检查 QQ' }))
+    expect(await screen.findByText(/A long pilot name/)).not.toHaveClass('truncate')
+    expect(screen.getAllByText(/Referrer/)).toHaveLength(1)
+    expect(screen.getByText('人物 ID: 1234567')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('推荐人 QQ'), { target: { value: '567891' } })
+    expect(screen.queryByText('Referrer')).toBeNull()
   })
 
   test('refreshes the session profile lock after saving complete contact details', async () => {

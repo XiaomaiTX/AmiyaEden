@@ -98,7 +98,7 @@ describe('info tool bookmarks page', () => {
     await waitFor(() =>
       expect(updateToolBookmark).toHaveBeenCalledWith(
         1,
-        expect.objectContaining({ group_name: 'Resources' })
+        expect.objectContaining({ group_name: 'Resources', sort_order: 1 })
       )
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -194,12 +194,18 @@ describe('info tool bookmarks page', () => {
     await screen.findByRole('link', { name: 'EVE Tools' })
 
     await user.click(screen.getByRole('button', { name: '新增书签' }))
+    const order = screen.getByRole('spinbutton')
+    await user.clear(order)
+    expect(order).toHaveValue(null)
+    await user.type(order, '42')
     await user.type(screen.getByLabelText('分组'), 'Resources')
     await user.type(screen.getByLabelText('名称'), 'New Tool')
     await user.type(screen.getByLabelText('URL'), 'https://new.example.com')
     await user.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(adminCreate).toHaveBeenCalledOnce())
-    expect(adminCreate).toHaveBeenCalledWith(expect.objectContaining({ group_name: 'Resources' }))
+    expect(adminCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ group_name: 'Resources', sort_order: 42 })
+    )
 
     await user.click(screen.getByRole('button', { name: '编辑' }))
     expect(screen.getAllByRole('dialog')).toHaveLength(1)

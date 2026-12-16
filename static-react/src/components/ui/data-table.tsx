@@ -1,3 +1,4 @@
+import { useI18n } from '@/i18n'
 import {
   flexRender,
   getCoreRowModel,
@@ -29,11 +30,11 @@ export interface DataTablePagination {
   pageSize: number
   total: number
   onPageChange: (page: number) => void
-  onPageSizeChange: (pageSize: number) => void
+  onPageSizeChange?: (pageSize: number) => void
   pageSizeOptions?: number[]
-  previousLabel: string
-  nextLabel: string
-  pageSizeLabel: string
+  previousLabel?: string
+  nextLabel?: string
+  pageSizeLabel?: string
 }
 
 export const DEFAULT_LEDGER_PAGE_SIZE = 200
@@ -42,6 +43,9 @@ interface DataTableProps<TData> {
   columns: ColumnDef<TData, unknown>[]
   data: TData[]
   getRowId?: (row: TData) => string
+  ariaLabel?: string
+  onRetry?: () => void
+  onClearFilters?: () => void
   loading?: boolean
   error?: string | null
   loadingText: string
@@ -58,6 +62,9 @@ export function DataTable<TData>({
   columns,
   data,
   getRowId,
+  ariaLabel,
+  onRetry,
+  onClearFilters,
   loading = false,
   error,
   loadingText,
@@ -69,6 +76,7 @@ export function DataTable<TData>({
   onRowSelectionChange,
   variant = 'default',
 }: DataTableProps<TData>) {
+  const { t } = useI18n()
   // TanStack Table intentionally exposes mutable callback APIs; React Compiler skips this hook.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -95,39 +103,40 @@ export function DataTable<TData>({
   return (
     <div className={variant === 'ledger' ? 'space-y-3' : 'space-y-4'}>
       <div className="rounded-md border">
-        <Table aria-label="Data table">
+        <Table aria-label={ariaLabel ?? t('common.dataTable')}>
           <TableHeader className="bg-muted/50">
             {table.getHeaderGroups().flatMap((headerGroup) =>
               headerGroup.headers.map((header, index) => (
-                  <TableHead
-                    key={header.id}
-                    id={header.id}
-                    isRowHeader={index === 0}
-                    className="whitespace-nowrap px-3 py-2 text-left font-medium"
-                    style={{ width: header.getSize() }}
-                  >
-                    {header.isPlaceholder ? null : onSortingChange && header.column.getCanSort() ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="-ml-2 h-7 gap-1 px-2"
-                        onPress={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <span aria-hidden="true">
-                          {header.column.getIsSorted() === 'asc'
-                            ? '↑'
-                            : header.column.getIsSorted() === 'desc'
-                              ? '↓'
-                              : '↕'}
-                        </span>
-                      </Button>
-                    ) : (
-                      flexRender(header.column.columnDef.header, header.getContext())
-                    )}
-                  </TableHead>
-                )))}
+                <TableHead
+                  key={header.id}
+                  id={header.id}
+                  isRowHeader={index === 0}
+                  className="whitespace-nowrap px-3 py-2 text-left font-medium"
+                  style={{ width: header.getSize() }}
+                >
+                  {header.isPlaceholder ? null : onSortingChange && header.column.getCanSort() ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-2 h-7 gap-1 px-2"
+                      onPress={header.column.getToggleSortingHandler()}
+                    >
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      <span aria-hidden="true">
+                        {header.column.getIsSorted() === 'asc'
+                          ? '↑'
+                          : header.column.getIsSorted() === 'desc'
+                            ? '↓'
+                            : '↕'}
+                      </span>
+                    </Button>
+                  ) : (
+                    flexRender(header.column.columnDef.header, header.getContext())
+                  )}
+                </TableHead>
+              ))
+            )}
           </TableHeader>
           <TableBody>
             {loading || error || table.getRowModel().rows.length === 0 ? (
@@ -136,7 +145,30 @@ export function DataTable<TData>({
                   className="py-8 text-center text-muted-foreground"
                   colSpan={table.getVisibleLeafColumns().length}
                 >
-                  {loading ? loadingText : error || emptyText}
+                  {loading ? (
+                    <span role="status">{loadingText}</span>
+                  ) : error ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-center gap-2 text-destructive"
+                    >
+                      {error}
+                      {onRetry && (
+                        <Button variant="outline" onPress={onRetry}>
+                          {t('common.retry')}
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {emptyText}
+                      {onClearFilters && (
+                        <Button variant="outline" onPress={onClearFilters}>
+                          {t('common.clearFilters')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </TableCell>
               </TableRow>
             ) : (
@@ -156,25 +188,30 @@ export function DataTable<TData>({
 
       {pagination ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>{pagination.pageSizeLabel}</span>
-            <Select
-              selectedKey={String(pagination.pageSize ?? '')}
-              onSelectionChange={(key) => pagination.onPageSizeChange(Number(key))}
-              aria-label={pagination.pageSizeLabel}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {pageSizeOptions.map((size) => (
-                  <SelectItem key={size} id={String(size ?? '')}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{t('common.recordCount', { count: pagination.total })}</span>
+            {pagination.onPageSizeChange && pageSizeOptions.length > 1 && (
+              <>
+                <span>{pagination.pageSizeLabel ?? t('common.pageSize')}</span>
+                <Select
+                  selectedKey={String(pagination.pageSize ?? '')}
+                  onSelectionChange={(key) => pagination.onPageSizeChange?.(Number(key))}
+                  aria-label={pagination.pageSizeLabel ?? t('common.pageSize')}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pageSizeOptions.map((size) => (
+                      <SelectItem key={size} id={String(size ?? '')}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -183,7 +220,7 @@ export function DataTable<TData>({
               isDisabled={pagination.page <= 1 || loading}
               onClick={() => pagination.onPageChange(pagination.page - 1)}
             >
-              {pagination.previousLabel}
+              {pagination.previousLabel ?? t('common.previous')}
             </Button>
             <span className="text-sm text-muted-foreground">
               {pagination.page} / {pageCount}
@@ -195,7 +232,7 @@ export function DataTable<TData>({
               isDisabled={pagination.page >= pageCount || loading}
               onClick={() => pagination.onPageChange(pagination.page + 1)}
             >
-              {pagination.nextLabel}
+              {pagination.nextLabel ?? t('common.next')}
             </Button>
           </div>
         </div>

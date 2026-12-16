@@ -312,39 +312,6 @@ describe('shop pages', () => {
         })
       )
       .mockResolvedValueOnce(
-        jsonResponse({
-          list: [
-            {
-              id: 8,
-              order_no: 'ORD-002',
-              user_id: 1002,
-              main_character_name: 'Bamiya',
-              nickname: 'Bamiya',
-              qq: '',
-              discord_id: '',
-              product_id: 12,
-              product_name: 'Old Pack',
-              product_type: 'normal',
-              quantity: 1,
-              unit_price: 500,
-              total_price: 500,
-              status: 'delivered',
-              transaction_id: 99,
-              remark: 'done',
-              reviewed_by: 1,
-              reviewed_at: '2026-05-01T00:00:00Z',
-              reviewer_name: 'Operator',
-              review_remark: 'ok',
-              created_at: '2026-05-01T00:00:00Z',
-              updated_at: '2026-05-01T00:00:00Z',
-            },
-          ],
-          total: 1,
-          page: 1,
-          pageSize: 20,
-        })
-      )
-      .mockResolvedValueOnce(
         jsonResponse({ recruitment: 10, welfare_delivery: 10, shop_delivery: 6.5, srp_payout: 10 })
       )
       .mockResolvedValueOnce(
@@ -460,11 +427,13 @@ describe('shop pages', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '确认发放' }))
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(6)
+      expect(fetchMock).toHaveBeenCalledTimes(4)
     })
-
-    expect(String(fetchMock.mock.calls[2][0])).toContain('/api/v1/operation-salary-rates')
-    const deliverCall = fetchMock.mock.calls[3]
+    fireEvent.click(screen.getByRole('tab', { name: '订单历史' }))
+    expect(await screen.findByText('ORD-002')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/api/v1/operation-salary-rates')
+    const deliverCall = fetchMock.mock.calls[2]
     expect(String(deliverCall[0])).toContain('/api/v1/system/shop/order/deliver')
     expect(JSON.parse(String(deliverCall[1]?.body))).toEqual({
       order_id: 7,

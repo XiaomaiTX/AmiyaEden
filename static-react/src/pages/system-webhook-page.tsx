@@ -135,7 +135,7 @@ export function SystemWebhookPage() {
               selectedKey={String(config.type ?? '')}
               onSelectionChange={(key) => ((value) => setConfig((current) => ({ ...current, type: value })))(String(key))}
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -195,7 +195,7 @@ export function SystemWebhookPage() {
               selectedKey={String(testForm.type ?? '')}
               onSelectionChange={(key) => ((value) => setTestForm((current) => ({ ...current, type: value })))(String(key))}
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

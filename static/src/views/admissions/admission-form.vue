@@ -69,21 +69,31 @@
     </label>
     <template v-if="kind === 'new_member' && evidenceKinds.length">
       <div class="evidence-grid"
-        ><label v-for="item in evidenceKinds" :key="item" class="upload-field"
+        ><div v-for="item in evidenceKinds" :key="item" class="upload-field"
           ><span
             ><span class="required-marker" aria-hidden="true">*</span>
             {{ t(`admissions.${item}`) }} ({{ t('admissions.required') }})</span
           >
           <input
+            hidden
+            :id="`${fieldId}-${item}`"
             type="file"
             accept="image/jpeg,image/png"
             :aria-label="t(`admissions.${item}`)"
             aria-required="true"
             :disabled="busy"
-            @change="choose(item, $event)" /><EvidenceImage
-            v-if="files[item]"
-            :kind="item"
-            :blob="files[item]" /></label
+            @change="choose(item, $event)" />
+          <div class="flex flex-wrap gap-2">
+            <ElButton :disabled="busy" @click="pick(item)"
+              >{{ t(files[item] ? 'common.replaceFile' : 'common.chooseFile') }} ·
+              {{ t(`admissions.${item}`) }}</ElButton
+            >
+            <ElButton v-if="files[item]" :disabled="busy" @click="remove(item)">{{
+              t('common.removeFile')
+            }}</ElButton>
+          </div>
+          <span role="status" class="[overflow-wrap:anywhere]">{{ names[item] }}</span>
+          <EvidenceImage v-if="files[item]" :kind="item" :blob="files[item]" /></div
       ></div>
     </template>
     <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
@@ -107,7 +117,7 @@
   </form>
 </template>
 <script setup lang="ts">
-  import { ref, computed, h, watch } from 'vue'
+  import { ref, computed, h, watch, useId } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { ElMessageBox } from 'element-plus'
   import { saveAdmission } from '@/api/admissions'
@@ -143,6 +153,16 @@
     }
   })
   const selected = ref(props.application?.characters.map((char) => char.character_id) ?? [])
+  const fieldId = useId()
+  const names = ref<Partial<Record<EvidenceKind, string>>>({})
+  function pick(kind: EvidenceKind) {
+    document.getElementById(`${fieldId}-${kind}`)?.click()
+  }
+  function remove(kind: EvidenceKind) {
+    delete files.value[kind]
+    delete names.value[kind]
+    error.value = ''
+  }
   const files = ref<Partial<Record<EvidenceKind, Blob>>>({})
   const note = ref(props.application?.note ?? '')
   const busy = ref(false)
@@ -185,6 +205,7 @@
     error.value = ''
     try {
       files.value[kind] = await compressAdmissionImage(file)
+      names.value[kind] = file.name
     } catch (value) {
       error.value = errorKey(value)
     } finally {
@@ -361,5 +382,14 @@
     .evidence-grid {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  .character-option:focus-within {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+  .upload-field .el-button {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 </style>

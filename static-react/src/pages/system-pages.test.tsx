@@ -1,3 +1,4 @@
+import * as feedback from '@/feedback/service'
 import userEvent from '@testing-library/user-event'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -95,7 +96,7 @@ describe('system migration pages', () => {
 
   test('ordinary task uses its localized confirmation and runs only after confirmation', async () => {
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.spyOn(feedback, 'confirmAction').mockResolvedValue(false)
     const runTask = vi.fn(async () => jsonResponse(null))
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
@@ -145,9 +146,11 @@ describe('system migration pages', () => {
     expect(await screen.findByText('Character Refresh')).toBeInTheDocument()
     const button = await screen.findByRole('button', { name: /^执行$/ })
     await user.click(button)
-    expect(confirm).toHaveBeenCalledWith('确定要立即执行任务「esi-refresh-character」吗？')
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '确定要立即执行任务「esi-refresh-character」吗？' })
+    )
     expect(runTask).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
+    confirm.mockResolvedValue(true)
     await user.click(button)
     expect(runTask).toHaveBeenCalledTimes(1)
   })
@@ -155,7 +158,7 @@ describe('system migration pages', () => {
   test('ESI rows run directly, while both all-character actions require confirmation', async () => {
     useSessionStore.setState({ roles: ['admin'], corpCapabilities: ['system.task.read'] })
     const user = userEvent.setup()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.spyOn(feedback, 'confirmAction').mockResolvedValue(false)
     let resolveCharacter!: (response: Response) => void
     const characterRequest = new Promise<Response>((resolve) => {
       resolveCharacter = resolve
@@ -203,7 +206,7 @@ describe('system migration pages', () => {
 
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/system/task-manager'] })
     render(<RouterProvider router={router} />)
-    await user.click(await screen.findByRole('button', { name: 'ESI 状态' }))
+    await user.click(await screen.findByRole('tab', { name: 'ESI 状态' }))
 
     const runButtonFor = async (pilot: string) => {
       const row = (await screen.findByText(pilot)).closest<HTMLElement>('[role="row"], tr')
@@ -234,13 +237,16 @@ describe('system migration pages', () => {
     await user.click(all)
     expect(confirm).toHaveBeenNthCalledWith(
       1,
-      '确定要为所有人物在后台执行任务「refresh-pilot」吗？'
+      expect.objectContaining({ message: '确定要为所有人物在后台执行任务「refresh-pilot」吗？' })
     )
-    expect(confirm).toHaveBeenNthCalledWith(2, '确定要为所有人物在后台执行全部 ESI 刷新任务吗？')
+    expect(confirm).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ message: '确定要为所有人物在后台执行全部 ESI 刷新任务吗？' })
+    )
     expect(runByName).not.toHaveBeenCalled()
     expect(runAll).not.toHaveBeenCalled()
 
-    confirm.mockReturnValue(true)
+    confirm.mockResolvedValue(true)
     await user.click(byName)
     expect(runByName).toHaveBeenCalledExactlyOnceWith(
       JSON.stringify({ task_name: 'refresh-pilot' })
@@ -372,7 +378,7 @@ describe('system migration pages', () => {
       throw new Error(`Unexpected request: ${url}`)
     })
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirmSpy = vi.spyOn(feedback, 'confirmAction').mockResolvedValue(true)
     const assignSpy = vi.fn()
     vi.spyOn(window, 'location', 'get').mockReturnValue({
       ...window.location,

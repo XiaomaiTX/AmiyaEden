@@ -416,6 +416,8 @@ export function QQGroupPanel({
         </div>
       </div>
       <DataTable
+        ariaLabel={t('qqOfficial.groups')}
+        onRetry={read.reload}
         columns={columns}
         data={read.data?.list ?? []}
         getRowId={(row) => row.id}
@@ -554,6 +556,8 @@ export function QQTasksPanel({ openTask }: { openTask: OpenTask }) {
         </Button>
       </div>
       <DataTable
+        ariaLabel={t('qqOfficial.tasks')}
+        onRetry={read.reload}
         columns={columns}
         data={read.data?.list ?? []}
         getRowId={(row) => row.id}
@@ -649,6 +653,7 @@ export function QQTaskDetail({
           </dl>
           <h3 className="font-semibold">{t('qqOfficial.attempts')}</h3>
           <DataTable
+            ariaLabel={t('qqOfficial.attempts')}
             columns={attemptsColumns}
             data={task.attempts}
             loadingText={t('common.loading')}
@@ -827,6 +832,8 @@ export function QQRequestsPanel({
         <p className="text-muted-foreground">{t('qqOfficial.writesOff')}</p>
       )}
       <DataTable
+        ariaLabel={t('qqOfficial.requests')}
+        onRetry={read.reload}
         columns={columns}
         data={read.data?.list ?? []}
         getRowId={(row) => row.id}

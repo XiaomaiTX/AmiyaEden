@@ -1,3 +1,6 @@
+import { confirmAction } from '@/feedback'
+import { Textarea } from '@/components/ui/textarea'
+import { DataTable } from '@/components/ui/data-table'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getAdmissionEvidence, saveAdmission } from '@/api/admissions'
@@ -72,11 +75,7 @@ function AdmissionInstructions({
   if (kind === 'new_member' && !showSeatGuide) return null
   return (
     <>
-      <p
-        className={
-          kind === 'alt' ? 'font-semibold text-destructive' : 'text-muted-foreground'
-        }
-      >
+      <p className={kind === 'alt' ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
         {t(kind === 'alt' ? 'admissions.altHint' : 'admissions.seatHint')
           .split('{seat}')
           .map((text, index) => (
@@ -195,7 +194,10 @@ function AdmissionForm({
   const [characters, setCharacters] = useState<number[]>(
     application?.characters.map((char) => char.character_id) ?? []
   )
-  const [files, setFiles] = useState<Partial<Record<EvidenceKind, Blob>>>({})
+  const pickers = useRef<Partial<Record<EvidenceKind, HTMLInputElement | null>>>({})
+  const [files, setFiles] = useState<Partial<Record<EvidenceKind, { blob: Blob; name: string }>>>(
+    {}
+  )
   const [note, setNote] = useState(application?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -212,7 +214,7 @@ function AdmissionForm({
     setError('')
     try {
       const blob = await compressAdmissionImage(file)
-      setFiles((previous) => ({ ...previous, [kind]: blob }))
+      setFiles((previous) => ({ ...previous, [kind]: { blob, name: file.name } }))
     } catch (error) {
       setError(errorKey(error))
     } finally {
@@ -223,11 +225,15 @@ function AdmissionForm({
     if (busy || !target) return
     const targetName = target.name || String(target.corporation_id)
     // 首次提交与补正重提前确认申请人已在游戏内提交入团申请；修改待处理申请不再询问。
+    const actionText = t(resubmit ? 'admissions.resubmit' : 'admissions.submit')
     if (
       (!application || resubmit) &&
-      !window.confirm(
-        `${t('admissions.submitConfirmHint')}\n\n${t('admissions.submitConfirm', { corporation: targetName })}`
-      )
+      !(await confirmAction({
+        title: actionText,
+        confirmText: actionText,
+        cancelText: t('common.cancel'),
+        message: `${t('admissions.submitConfirmHint')}\n\n${t('admissions.submitConfirm', { corporation: targetName })}`,
+      }))
     )
       return
     setBusy(true)
@@ -236,7 +242,7 @@ function AdmissionForm({
       // 只提交当前要求内的材料，换目标后残留的旧上传不会外发。
       const payloadFiles: Partial<Record<EvidenceKind, Blob>> = {}
       for (const kind of evidenceKinds) {
-        const blob = files[kind]
+        const blob = files[kind]?.blob
         if (blob) payloadFiles[kind] = blob
       }
       const result = await saveAdmission(
@@ -369,8 +375,7 @@ function AdmissionForm({
       {kind === 'alt' && (
         <label className="block space-y-2">
           <span>{t('admissions.note')}</span>
-          <textarea
-            className={fieldClass}
+          <Textarea
             rows={5}
             maxLength={2000}
             placeholder={t('admissions.noteHint')}
@@ -384,17 +389,20 @@ function AdmissionForm({
         <>
           <div className="grid gap-4 lg:grid-cols-2">
             {evidenceKinds.map((kind) => (
-              <label className="block space-y-2 rounded-md border p-4" key={kind}>
-                <span className="font-medium">
+              <fieldset className="min-w-0 space-y-2 rounded-md border p-4" key={kind}>
+                <legend className="font-medium">
                   <span className="text-destructive" aria-hidden="true">
                     *
                   </span>{' '}
                   {t(`admissions.${kind}`)} ({t('admissions.required')})
-                </span>
+                </legend>
                 <input
                   aria-label={t(`admissions.${kind}`)}
                   aria-required="true"
-                  className="block w-full text-sm"
+                  hidden
+                  ref={(element) => {
+                    pickers.current[kind] = element
+                  }}
                   type="file"
                   accept="image/jpeg,image/png"
                   disabled={busy}
@@ -403,8 +411,35 @@ function AdmissionForm({
                     event.target.value = ''
                   }}
                 />
-                {files[kind] && <UploadPreview blob={files[kind]} kind={kind} />}
-              </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    isDisabled={busy}
+                    onPress={() => pickers.current[kind]?.click()}
+                    aria-label={`${t(files[kind] ? 'admissions.replaceImage' : 'admissions.chooseImage')} · ${t(`admissions.${kind}`)}`}
+                  >
+                    {t(files[kind] ? 'admissions.replaceImage' : 'admissions.chooseImage')}
+                  </Button>
+                  {files[kind] && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      isDisabled={busy}
+                      onPress={() => {
+                        setFiles((prev) => ({ ...prev, [kind]: undefined }))
+                        setError('')
+                      }}
+                    >
+                      {t('admissions.removeImage')}
+                    </Button>
+                  )}
+                </div>
+                <p role="status" className="[overflow-wrap:anywhere]">
+                  {files[kind] && t('admissions.imageSelected', { name: files[kind].name })}
+                </p>
+                {files[kind] && <UploadPreview blob={files[kind].blob} kind={kind} />}
+              </fieldset>
             ))}
           </div>
         </>
@@ -448,6 +483,7 @@ export function AdmissionsPage() {
   const [detail, setDetail] = useState<AdmissionDetail | null>(null)
   const [list, setList] = useState<AdmissionList | null>(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [status, setStatus] = useState('pending')
   const [target, setTarget] = useState('')
   const [kind, setKind] = useState('')
@@ -466,6 +502,7 @@ export function AdmissionsPage() {
       : location.pathname.endsWith('/alt')
         ? 'alt'
         : 'history'
+  const showList = !id && (mode === 'review' || mode === 'history')
   useEffect(() => {
     let cancelled = false
     const load = async () => {
@@ -487,10 +524,10 @@ export function AdmissionsPage() {
         } else {
           const params = {
             current: page,
-            size: 20,
+            size: pageSize,
             status: mode === 'review' ? status : '',
-            kind,
-            ...(target ? { target_corporation_id: target } : {}),
+            kind: mode === 'review' ? kind : '',
+            ...(mode === 'review' && target ? { target_corporation_id: target } : {}),
           }
           const value = await unwrapContract(
             mode === 'review' ? listAdmissionReviews(params) : listMyAdmissions(params),
@@ -508,7 +545,7 @@ export function AdmissionsPage() {
     return () => {
       cancelled = true
     }
-  }, [id, mode, page, status, target, revision, userID, kind])
+  }, [id, mode, page, pageSize, status, target, revision, userID, kind])
   const refresh = () => {
     void reload()
     setRevision((value) => value + 1)
@@ -550,15 +587,24 @@ export function AdmissionsPage() {
         action === 'invited' && application.kind === 'new_member'
           ? await operationSalaryMessage('recruitment', 1, t)
           : ''
+      const actionText = t(
+        action === 'invited' ? 'admissions.markInvited' : 'admissions.rejectApplication'
+      )
       if (
-        !window.confirm(
-          [
+        !(await confirmAction({
+          title: actionText,
+          confirmText: actionText,
+          cancelText: t('common.cancel'),
+          message: [
+            `#${application.id} · ${application.applicant_name} → ${admissionTargetName(context?.targets, application.target_corporation_id)}`,
+            application.characters.map((char) => char.character_name).join(', '),
             t(action === 'invited' ? 'admissions.confirmInvited' : 'admissions.confirmReject'),
+            action === 'reject' ? reason : '',
             salary,
           ]
             .filter(Boolean)
-            .join('\n\n')
-        )
+            .join('\n\n'),
+        }))
       )
         return
       const input = { expected_version: application.version, reason: detail ? reason : '' }
@@ -597,8 +643,8 @@ export function AdmissionsPage() {
           {t(isEditing ? 'admissions.backToDetails' : 'admissions.refresh')}
         </Button>
       </header>
-      {(contextLoading || loading) && <p role="status">{t('admissions.loading')}</p>}
-      {(error || contextError) && (
+      {(contextLoading || (loading && !showList)) && <p role="status">{t('admissions.loading')}</p>}
+      {((error && (!showList || list)) || contextError) && (
         <div role="alert" className="text-destructive">
           {t(error || 'admissions.errors.internal')}{' '}
           <Button variant="outline" onClick={refresh}>
@@ -617,27 +663,8 @@ export function AdmissionsPage() {
         ) : (
           <p>{t('admissions.denied')}</p>
         ))}
-      {!loading && !id && (mode === 'review' || mode === 'history') && (
+      {showList && (
         <>
-          {mode === 'review' && (
-            <div className="flex gap-3" role="tablist" aria-label={t('admissions.status')}>
-              {['pending', 'processed'].map((value) => (
-                <button
-                  key={value}
-                  role="tab"
-                  aria-selected={status === value}
-                  className={`rounded-md border px-3 py-2 ${status === value ? 'bg-primary text-primary-foreground' : 'bg-background'}`}
-                  type="button"
-                  onClick={() => {
-                    setStatus(value)
-                    setPage(1)
-                  }}
-                >
-                  {t(`admissions.${value}`)}
-                </button>
-              ))}
-            </div>
-          )}
           {mode === 'review' && (
             <div className="flex flex-wrap gap-3">
               <Select
@@ -708,128 +735,153 @@ export function AdmissionsPage() {
               </Select>
             </div>
           )}
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b bg-muted/40">
-                <tr>
-                  <th className="p-3">{t('admissions.applicant')}</th>
-                  <th className="w-36 p-3">{t('admissions.kind')}</th>
-                  <th className="p-3">{t('admissions.target')}</th>
-                  <th className="p-3">{t('admissions.characters')}</th>
-                  <th className="w-40 p-3">{t('admissions.status')}</th>
-                  <th className="w-44 p-3">{t('admissions.submitted')}</th>
-                  <th className="w-52 p-3">{t('common.operation')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list?.list.map((app) => (
-                  <tr key={app.id} className="border-b last:border-0">
-                    <td className="p-3">{app.applicant_name}</td>
-                    <td className="p-3">{t(`admissions.${app.kind}`)}</td>
-                    <td className="p-3">
-                      {admissionTargetName(context?.targets, app.target_corporation_id)}
-                    </td>
-                    <td className="p-3">
-                      {app.characters.map((char) => char.character_name).join(', ')}
-                      {app.note && (
-                        <p className="mt-2 whitespace-pre-wrap break-words">
-                          {t('admissions.note')}: {app.note}
-                        </p>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${statusBadgeClass[app.status]}`}
-                      >
-                        {t(`admissions.${app.status}`)}
+          <DataTable<AdmissionList['list'][number]>
+            ariaLabel={t(`admissions.${mode}`)}
+            loading={loading}
+            loadingText={t('admissions.loading')}
+            emptyText={t('admissions.empty')}
+            error={error && !list ? t(error) : null}
+            onRetry={refresh}
+            onClearFilters={
+              mode === 'review' && (status || kind || target)
+                ? () => {
+                    setStatus('')
+                    setKind('')
+                    setTarget('')
+                    setPage(1)
+                  }
+                : undefined
+            }
+            data={list?.list ?? []}
+            getRowId={(app) => String(app.id)}
+            columns={[
+              { accessorKey: 'applicant_name', header: t('admissions.applicant') },
+              {
+                accessorKey: 'kind',
+                header: t('admissions.kind'),
+                cell: ({ row: { original: app } }) => t(`admissions.${app.kind}`),
+              },
+              {
+                accessorKey: 'target_corporation_id',
+                header: t('admissions.target'),
+                cell: ({ row: { original: app } }) =>
+                  admissionTargetName(context?.targets, app.target_corporation_id),
+              },
+              {
+                id: 'characters',
+                header: t('admissions.characters'),
+                cell: ({ row: { original: app } }) => (
+                  <div className="min-w-36 max-w-80 whitespace-normal [overflow-wrap:anywhere]">
+                    {' '}
+                    {app.characters.map((char) => char.character_name).join(', ')}
+                    {app.note && (
+                      <p className="mt-2 whitespace-pre-wrap break-words">
+                        {t('admissions.note')}: {app.note}
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                accessorKey: 'status',
+                header: t('admissions.status'),
+                cell: ({ row: { original: app } }) => (
+                  <div className="min-w-32 max-w-64 whitespace-normal">
+                    {' '}
+                    <span
+                      className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${statusBadgeClass[app.status]}`}
+                    >
+                      {t(`admissions.${app.status}`)}
+                    </span>
+                    {app.blacklisted && (
+                      <span className="ml-2 inline-flex rounded-md bg-destructive px-2 py-0.5 text-xs font-medium text-white">
+                        {t('admissions.blacklist.tag')}
                       </span>
-                      {app.blacklisted && (
-                        <span className="ml-2 inline-flex rounded-md bg-destructive px-2 py-0.5 text-xs font-medium text-white">
-                          {t('admissions.blacklist.tag')}
-                        </span>
-                      )}
-                      {mode === 'review' && app.blacklist_screening === 'unavailable' && (
-                        <p className="mt-1 text-xs text-destructive">
-                          {t('admissions.blacklist.screeningUnavailable')}
+                    )}
+                    {mode === 'review' && app.blacklist_screening === 'unavailable' && (
+                      <p className="mt-1 text-xs text-destructive">
+                        {t('admissions.blacklist.screeningUnavailable')}
+                      </p>
+                    )}
+                    {app.closed_at && (
+                      <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                        <p>
+                          {t('admissions.operator')}: {app.handler_name}
                         </p>
-                      )}
-                      {app.closed_at && (
-                        <div className="mt-1 space-y-1 text-xs text-muted-foreground">
-                          <p>
-                            {t('admissions.operator')}: {app.handler_name}
+                        <time dateTime={app.closed_at}>
+                          {new Date(app.closed_at).toLocaleString()}
+                        </time>
+                        {app.rejection_reason && (
+                          <p
+                            className="line-clamp-2 text-destructive [overflow-wrap:anywhere]"
+                            title={app.rejection_reason}
+                          >
+                            {app.rejection_reason}
                           </p>
-                          <time dateTime={app.closed_at}>
-                            {new Date(app.closed_at).toLocaleString()}
-                          </time>
-                          {app.rejection_reason && (
-                            <p
-                              className="line-clamp-2 text-destructive [overflow-wrap:anywhere]"
-                              title={app.rejection_reason}
-                            >
-                              {app.rejection_reason}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      {new Date(app.submitted_at).toLocaleString()}
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap gap-2">
-                        {canInviteFromList(app) && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            isDisabled={
-                              busy || app.blacklisted || app.blacklist_screening === 'unavailable'
-                            }
-                            onClick={() => void process('invited', app)}
-                          >
-                            {t('admissions.invited')}
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate(`/admissions/applications/${app.id}`)}
-                        >
-                          {t('admissions.detail')}
-                        </Button>
-                        {mode === 'history' && app.status !== 'invited' && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/admissions/applications/${app.id}/edit`)}
-                          >
-                            {t('admissions.editApplication')}
-                          </Button>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!list?.list.length && <p className="p-6">{t('admissions.empty')}</p>}
-          </div>
-          <div className="flex items-center gap-4">
-            <Button variant="outline" isDisabled={page === 1} onClick={() => setPage(page - 1)}>
-              {t('admissions.previous')}
-            </Button>
-            <span>
-              {t('admissions.page')} {page} · {t('admissions.total')} {list?.total ?? 0}
-            </span>
-            <Button
-              variant="outline"
-              isDisabled={page * 20 >= (list?.total ?? 0)}
-              onClick={() => setPage(page + 1)}
-            >
-              {t('admissions.next')}
-            </Button>
-          </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                accessorKey: 'submitted_at',
+                header: t('admissions.submitted'),
+                cell: ({ row: { original: app } }) => new Date(app.submitted_at).toLocaleString(),
+              },
+              {
+                id: 'actions',
+                header: t('common.operation'),
+                cell: ({ row: { original: app } }) => (
+                  <div className="flex flex-wrap gap-2">
+                    {canInviteFromList(app) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        isDisabled={
+                          busy || app.blacklisted || app.blacklist_screening === 'unavailable'
+                        }
+                        onClick={() => void process('invited', app)}
+                      >
+                        {t('admissions.invited')}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(`/admissions/applications/${app.id}`)}
+                    >
+                      {t('admissions.detail')}
+                    </Button>
+                    {mode === 'history' && app.status !== 'invited' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/admissions/applications/${app.id}/edit`)}
+                      >
+                        {t('admissions.editApplication')}
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+            pagination={{
+              page,
+              pageSize,
+              total: list?.total ?? 0,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+              previousLabel: t('admissions.previous'),
+              nextLabel: t('admissions.next'),
+              pageSizeLabel: t('common.pageSize'),
+            }}
+          />
         </>
       )}
       {!loading && detail && isEditing && (
@@ -962,8 +1014,8 @@ export function AdmissionsPage() {
                   )}
                 <label className="block space-y-2">
                   <span>{t('admissions.reason')}</span>
-                  <textarea
-                    className={fieldClass}
+                  <Textarea
+                    disabled={busy}
                     value={reason}
                     maxLength={4000}
                     rows={3}

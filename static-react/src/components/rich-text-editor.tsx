@@ -1,4 +1,4 @@
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
@@ -21,6 +21,10 @@ import { useEffect, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Button } from '@/components/ui/button'
 
+import { FormDialog } from '@/components/ui/form-dialog'
+import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
+
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 export function RichTextEditor({
@@ -40,6 +44,11 @@ export function RichTextEditor({
 }) {
   const { t } = useI18n()
   const [notice, setNotice] = useState('')
+  const [target, setTarget] = useState<{ kind: 'link' | 'image'; from: number; to: number } | null>(
+    null
+  )
+  const [address, setAddress] = useState('')
+  const [invalid, setInvalid] = useState(false)
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, underline: false, link: false }),
@@ -54,6 +63,7 @@ export function RichTextEditor({
     if (editor && value !== editor.getHTML())
       editor.commands.setContent(value, { emitUpdate: false })
   }, [editor, value])
+  useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber })
   if (!editor) return null
   const countImages = () => {
     let count = 0
@@ -62,9 +72,24 @@ export function RichTextEditor({
     })
     return count
   }
-  const setLink = () => {
-    const url = window.prompt(t('richTextEditor.linkPrompt'))
-    if (url) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+  function openAddress(kind: 'link' | 'image') {
+    if (!editor) return
+    const { from, to } = editor.state.selection
+    setAddress(kind === 'link' ? String(editor.getAttributes('link').href ?? '') : '')
+    setInvalid(false)
+    setTarget({ kind, from, to })
+  }
+  const submitAddress = () => {
+    if (!target) return
+    const url = address.trim()
+    if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
+      setInvalid(true)
+      return
+    }
+    const chain = editor.chain().focus().setTextSelection({ from: target.from, to: target.to })
+    if (target.kind === 'image') chain.setImage({ src: url }).run()
+    else chain.extendMarkRange('link').setLink({ href: url }).run()
+    setTarget(null)
   }
   const setImage = () => {
     setNotice('')
@@ -105,8 +130,7 @@ export function RichTextEditor({
       input.click()
       return
     }
-    const src = window.prompt(t('richTextEditor.imagePrompt'))
-    if (src) editor.chain().focus().setImage({ src }).run()
+    openAddress('image')
   }
   const actions = [
     [Bold, () => editor.chain().focus().toggleBold().run(), 'bold'],
@@ -117,7 +141,7 @@ export function RichTextEditor({
     [ListOrdered, () => editor.chain().focus().toggleOrderedList().run(), 'orderedList'],
     [Quote, () => editor.chain().focus().toggleBlockquote().run(), 'quote'],
     [Code, () => editor.chain().focus().toggleCodeBlock().run(), 'codeBlock'],
-    [LinkIcon, setLink, 'link'],
+    [LinkIcon, () => openAddress('link'), 'link'],
     [ImagePlus, setImage, 'image'],
     [Undo2, () => editor.chain().focus().undo().run(), 'undo'],
     [Redo2, () => editor.chain().focus().redo().run(), 'redo'],
@@ -125,21 +149,95 @@ export function RichTextEditor({
   return (
     <div className="rounded-lg border bg-background">
       <div className="flex flex-wrap gap-1 border-b p-2">
-        {actions.map(([Icon, action, key]) => (
-          <Button
-            key={key}
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            onPress={action}
-            aria-label={
-              key === 'image' && imageUploadLabel ? imageUploadLabel : t(`richTextEditor.${key}`)
-            }
-          >
-            <Icon />
-          </Button>
-        ))}
+        {actions.map(([Icon, action, key]) => {
+          const label =
+            key === 'image' && imageUploadLabel ? imageUploadLabel : t(`richTextEditor.${key}`)
+          const mark = key === 'strikethrough' ? 'strike' : key === 'quote' ? 'blockquote' : key
+          const pressed = ['undo', 'redo', 'image'].includes(key)
+            ? undefined
+            : editor.isActive(mark)
+          const disabled =
+            (key === 'undo' && !editor.can().undo()) || (key === 'redo' && !editor.can().redo())
+          const button = (
+            <Button
+              type="button"
+              size="icon"
+              variant={pressed ? 'secondary' : 'ghost'}
+              aria-pressed={pressed}
+              isDisabled={disabled}
+              onPress={action}
+              aria-label={label}
+            >
+              <Icon />
+            </Button>
+          )
+          return (
+            <span
+              key={key}
+              className={['bulletList', 'link', 'undo'].includes(key) ? 'border-l pl-1' : undefined}
+            >
+              {disabled ? (
+                button
+              ) : (
+                <TooltipTrigger>
+                  {button}
+                  <Tooltip>{label}</Tooltip>
+                </TooltipTrigger>
+              )}
+            </span>
+          )
+        })}
       </div>
+      {target && (
+        <FormDialog
+          open
+          title={t(`richTextEditor.${target.kind}Prompt`)}
+          closeLabel={t('common.close')}
+          onClose={() => {
+            setTarget(null)
+            editor.commands.focus()
+          }}
+        >
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              submitAddress()
+            }}
+          >
+            <Input
+              autoFocus
+              inputMode="url"
+              aria-label={t(`richTextEditor.${target.kind}Prompt`)}
+              value={address}
+              aria-invalid={invalid}
+              onChange={(event) => {
+                setAddress(event.target.value)
+                setInvalid(false)
+              }}
+            />
+            {invalid && (
+              <p role="alert" className="text-destructive">
+                {t('common.invalidUrl')}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onPress={() => {
+                  setTarget(null)
+                  editor.commands.focus()
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit">{t(`richTextEditor.${target.kind}`)}</Button>
+            </div>
+          </form>
+        </FormDialog>
+      )}
       {notice && (
         <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">
           {notice}

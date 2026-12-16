@@ -119,9 +119,18 @@
                 fixed: 'right' as const,
                 formatter: (row: FleetConfigItem) =>
                   h('div', { class: 'flex gap-1' }, [
-                    h(ArtButtonTable, { type: 'edit', onClick: () => openEditDialog(row) }),
-                    h(ArtButtonTable, { type: 'delete', onClick: () => handleDelete(row) }),
                     h(ArtButtonTable, {
+                      target: row.name,
+                      type: 'edit',
+                      onClick: () => openEditDialog(row)
+                    }),
+                    h(ArtButtonTable, {
+                      target: row.name,
+                      type: 'delete',
+                      onClick: () => handleDelete(row)
+                    }),
+                    h(ArtButtonTable, {
+                      target: row.name,
                       type: 'view',
                       onClick: () => openEditDialog(row),
                       disabled: !canManage.value

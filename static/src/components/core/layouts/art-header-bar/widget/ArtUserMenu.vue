@@ -6,20 +6,27 @@
     :width="240"
     :hide-after="0"
     :offset="10"
-    trigger="hover"
+    trigger="click"
+    @show="focusMenu"
     :show-arrow="false"
     popper-class="user-menu-popover"
     popper-style="padding: 5px 16px;"
   >
     <template #reference>
-      <img
-        class="size-8.5 mr-5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5 max-sm:mr-[16px]"
-        :src="userAvatar || '@imgs/user/avatar.webp'"
-        alt="avatar"
-      />
+      <button
+        ref="trigger"
+        type="button"
+        :aria-label="$t('common.user')"
+        @keydown.esc.stop="closeUserMenu"
+      >
+        <img
+          class="size-8.5 mr-5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5 max-sm:mr-[16px]"
+          :src="userAvatar || '@imgs/user/avatar.webp'"
+          alt=""
+      /></button>
     </template>
     <template #default>
-      <div class="pt-3">
+      <div ref="panel" class="pt-3" @keydown.esc.stop="closeUserMenu">
         <div class="flex-c pb-1 px-0">
           <img
             class="w-10 h-10 mr-3 ml-0 overflow-hidden rounded-full float-left"
@@ -34,16 +41,16 @@
             </span>
           </div>
         </div>
-        <ul class="py-4 mt-3 border-t border-g-300/80">
-          <li class="btn-item" @click="goPage('/characters')">
+        <div class="py-4 mt-3 border-t border-g-300/80">
+          <RouterLink class="btn-item" to="/characters" @click="closeUserMenu">
             <ArtSvgIcon icon="ri:user-3-line" />
             <span>{{ $t('topBar.user.userCenter') }}</span>
-          </li>
+          </RouterLink>
           <div class="w-full h-px my-2 bg-g-300/80"></div>
-          <div class="log-out c-p" @click="loginOut">
+          <button type="button" class="log-out c-p w-full" @click="loginOut">
             {{ $t('topBar.user.logout') }}
-          </div>
-        </ul>
+          </button>
+        </div>
       </div>
     </template>
   </ElPopover>
@@ -51,7 +58,7 @@
 
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
-  import { useRouter } from 'vue-router'
+
   import { ElMessageBox } from 'element-plus'
   import { buildEveCharacterPortraitUrl } from '@/utils/eve-image'
   import { useUserStore } from '@/store/modules/user'
@@ -59,7 +66,6 @@
 
   defineOptions({ name: 'ArtUserMenu' })
 
-  const router = useRouter()
   const { t } = useI18n()
   const userStore = useUserStore()
 
@@ -70,13 +76,9 @@
   )
   const localizedRoleNames = computed(() => getRoleNames(userInfo.value.roles ?? []).join(', '))
 
-  /**
-   * 页面跳转
-   * @param {string} path - 目标路径
-   */
-  const goPage = (path: string): void => {
-    router.push(path)
-  }
+  const trigger = ref<HTMLButtonElement>()
+  const panel = ref<HTMLElement>()
+  const focusMenu = () => panel.value?.querySelector('a')?.focus()
 
   /**
    * 用户登出确认
@@ -98,9 +100,8 @@
    * 关闭用户菜单弹出层
    */
   const closeUserMenu = (): void => {
-    setTimeout(() => {
-      userMenuPopover.value.hide()
-    }, 100)
+    userMenuPopover.value.hide()
+    trigger.value?.focus()
   }
 </script>
 

@@ -1,3 +1,4 @@
+import * as feedback from '@/feedback/service'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { SrpApplication, SrpApplicationPage, SrpPayoutInput } from '@/api/generated/client'
 import { I18nProvider } from '@/i18n'
@@ -145,7 +146,7 @@ async function findSinglePayoutButton() {
   const pendingRow = queryApplicationRow(approved)
   const pendingAction = pendingRow && within(pendingRow).queryByRole('button', { name: 'Payout' })
   if (pendingAction) return pendingAction
-  fireEvent.click(screen.getByRole('button', { name: 'History' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'History' }))
   await screen.findByText(approved.character_name)
   return within(getApplicationRow(approved)).getByRole('button', { name: 'Payout' })
 }
@@ -165,7 +166,7 @@ test('SRP tabs send the proper query and only offer actions for their eligible r
   const ready = queryApplicationRow(approved)
   expect.soft(ready && within(ready).queryByRole('button', { name: 'Payout' })).toBeEnabled()
 
-  fireEvent.click(screen.getByRole('button', { name: 'History' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'History' }))
   await screen.findByText(paid.character_name)
   expect(screen.queryByText(submitted.character_name)).not.toBeInTheDocument()
   expect.soft(screen.queryByText(approved.character_name)).not.toBeInTheDocument()
@@ -192,7 +193,7 @@ test('a slow pending response cannot replace the newer SRP history', async () =>
   openPage()
   try {
     await waitFor(() => expect(lists).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
     await screen.findByText(paid.character_name)
   } finally {
     await act(async () => {
@@ -207,21 +208,26 @@ test('a slow pending response cannot replace the newer SRP history', async () =>
 
 test('single SRP payout only writes on confirmation and retries explicitly in coin mode', async () => {
   const { lists, payouts, unexpected } = mockSrpApi({ failFirstPayout: true })
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  const confirm = vi
+    .spyOn(feedback, 'confirmAction')
+    .mockResolvedValueOnce(false)
+    .mockResolvedValue(true)
   openPage()
   const payout = await findSinglePayoutButton()
   const readsBeforePayout = lists.length
   fireEvent.click(payout)
   await waitFor(() => expect(confirm).toHaveBeenCalledOnce())
-  await waitFor(() => expect(payout).toBeEnabled())
+  const currentPayout = () =>
+    within(getApplicationRow(approved)).getByRole('button', { name: 'Payout' })
+  await waitFor(() => expect(currentPayout()).toBeEnabled())
   expect(payouts).toEqual([])
 
-  fireEvent.click(payout)
+  fireEvent.click(currentPayout())
   expect(await screen.findByText(retryMessage)).toBeInTheDocument()
   expect(payouts).toHaveLength(1)
   expect(lists).toHaveLength(readsBeforePayout)
-  expect(payout).toBeEnabled()
-  fireEvent.click(payout)
+  expect(currentPayout()).toBeEnabled()
+  fireEvent.click(currentPayout())
   await waitFor(() => expect(lists).toHaveLength(readsBeforePayout + 1))
   expect(screen.queryByText(retryMessage)).not.toBeInTheDocument()
   expect(unexpected).toEqual([])

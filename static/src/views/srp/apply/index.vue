@@ -330,7 +330,11 @@
           width: 80,
           fixed: 'right',
           formatter: (row: SrpApplication) =>
-            h(ArtButtonTable, { type: 'view', onClick: () => openTableKmPreview(row) })
+            h(ArtButtonTable, {
+              target: row.killmail_id,
+              type: 'view',
+              onClick: () => openTableKmPreview(row)
+            })
         }
       ]
     }

@@ -84,7 +84,8 @@ source_of_truth:
 
 - 所有数据库时间戳列使用 PostgreSQL `timestamptz`，存储绝对时刻；ESI 钱包流水与登记时间窗的比较均按绝对时刻进行，不依赖时区
 - 服务进程启动时显式将 `time.Local` 固定为 `Asia/Shanghai`，与数据库 DSN 的 `TimeZone=Asia/Shanghai` 保持一致，不再隐式依赖容器 `TZ` 环境变量
-- 前端创建/修改登记时，将 ElDatePicker 的本地裸时间字符串（`YYYY-MM-DD HH:mm:ss`）转换为带偏移的 RFC3339（如 `2026-07-06T14:00:00+08:00`）后再提交，后端按绝对时刻解析，避免浏览器与服务器时区不一致导致 `expected_end_at` 静默偏移
+- React 登记框明确标注本地时间和所选日期的 UTC 偏移，并展示相应的 EVE UTC 时间供核对；提交仍转换为绝对时刻。队长补贴的输入则直接按 EVE UTC 解释，不沿用登记框的本地时间规则。
+- Vue 创建/修改登记时，将 ElDatePicker 的本地裸时间字符串（`YYYY-MM-DD HH:mm:ss`）转换为带偏移的 RFC3339（如 `2026-07-06T14:00:00+08:00`）后再提交，后端按绝对时刻解析，避免浏览器与服务器时区不一致导致 `expected_end_at` 静默偏移
 
 ## 主要代码文件
 

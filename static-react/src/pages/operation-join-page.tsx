@@ -105,7 +105,7 @@ export function OperationJoinPage() {
                 selectedKey={String(characterId ?? '')}
                 onSelectionChange={(key) => ((value) => setCharacterId(Number(value)))(String(key))}
               >
-                <SelectTrigger className="h-10 w-full" isDisabled={loading}>
+                <SelectTrigger className="w-full" isDisabled={loading}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

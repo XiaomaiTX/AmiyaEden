@@ -256,6 +256,18 @@ export function SystemBlacklistPage() {
       </form>
 
       <DataTable
+        ariaLabel={t('nav.system.blacklist')}
+        onRetry={() => setFilters((current) => ({ ...current }))}
+        onClearFilters={
+          filters.kind || filters.keyword
+            ? () => {
+                setFilters({})
+                setPage(1)
+                setKeywordDraft('')
+                setKindDraft('')
+              }
+            : undefined
+        }
         columns={columns}
         data={result?.list ?? []}
         getRowId={(entry) => `${entry.kind}:${entry.value}`}

@@ -79,11 +79,11 @@
                     controls-position="right"
                     style="width: 220px"
                   />
-                  <span class="text-xs text-gray-400">
+                  <span class="text-xs text-[var(--el-text-color-regular)]">
                     {{ t('welfareSettings.payByFuxiCoin') }}
                   </span>
                 </div>
-                <div class="text-xs text-gray-400">
+                <div class="text-xs text-[var(--el-text-color-regular)]">
                   {{ t('welfareSettings.autoApproveThresholdDetail') }}
                 </div>
               </div>
@@ -150,7 +150,7 @@
             <ElRadio value="per_user">{{ t('welfareSettings.distModePerUser') }}</ElRadio>
             <ElRadio value="per_character">{{ t('welfareSettings.distModePerCharacter') }}</ElRadio>
           </ElRadioGroup>
-          <div v-if="hasMaxCharAge" class="text-xs text-gray-400 mt-1">
+          <div v-if="hasMaxCharAge" class="text-xs text-[var(--el-text-color-regular)] mt-1">
             {{ t('welfareSettings.distModeLockedHint') }}
           </div>
         </ElFormItem>
@@ -164,7 +164,7 @@
             controls-position="right"
             style="width: 200px"
           />
-          <div class="text-xs text-gray-400 mt-1">
+          <div class="text-xs text-[var(--el-text-color-regular)] mt-1">
             {{ t('welfareSettings.maxCharAgeHint') }}
           </div>
         </ElFormItem>
@@ -178,7 +178,7 @@
             controls-position="right"
             style="width: 200px"
           />
-          <div class="text-xs text-gray-400 mt-1">
+          <div class="text-xs text-[var(--el-text-color-regular)] mt-1">
             {{ t('welfareSettings.minimumPapHint') }}
           </div>
         </ElFormItem>
@@ -192,7 +192,7 @@
             controls-position="right"
             style="width: 200px"
           />
-          <div class="text-xs text-gray-400 mt-1">
+          <div class="text-xs text-[var(--el-text-color-regular)] mt-1">
             {{ t('welfareSettings.minimumFuxiLegionYearsHint') }}
           </div>
         </ElFormItem>
@@ -206,7 +206,7 @@
             controls-position="right"
             style="width: 200px"
           />
-          <div class="text-xs text-gray-400 mt-1">
+          <div class="text-xs text-[var(--el-text-color-regular)] mt-1">
             {{ t('welfareSettings.payByFuxiCoinHint') }}
           </div>
         </ElFormItem>
@@ -240,7 +240,16 @@
           :label="t('welfareSettings.skillPlan')"
           prop="skill_plan_ids"
         >
+          <ElAlert
+            v-if="plansFailed"
+            :closable="false"
+            type="error"
+            :title="$t('httpMsg.requestFailed')"
+            ><ElButton @click="loadSkillPlans">{{ $t('common.retry') }}</ElButton></ElAlert
+          >
           <ElSelect
+            v-else
+            :disabled="skillPlansLoading"
             v-model="formData.skill_plan_ids"
             :placeholder="t('welfareSettings.skillPlanPlaceholder')"
             :loading="skillPlansLoading"
@@ -273,7 +282,9 @@
             controls-position="right"
             style="width: 200px"
           />
-          <div class="text-xs text-gray-400 mt-1">{{ t('welfareSettings.sortOrderHint') }}</div>
+          <div class="text-xs text-[var(--el-text-color-regular)] mt-1">{{
+            t('welfareSettings.sortOrderHint')
+          }}</div>
         </ElFormItem>
       </ElForm>
       <template #footer>
@@ -287,6 +298,7 @@
 </template>
 
 <script setup lang="ts">
+  import { loadOptionPages } from '@/hooks/loadOptionPages'
   import type {
     SkillPlanRecord,
     WelfareItem as ContractWelfareItem,
@@ -483,9 +495,18 @@
                 fixed: 'right' as const,
                 formatter: (row: WelfareItem) =>
                   h('div', { class: 'flex gap-1' }, [
-                    h(ArtButtonTable, { type: 'edit', onClick: () => openEditDialog(row) }),
-                    h(ArtButtonTable, { type: 'delete', onClick: () => handleDelete(row) }),
                     h(ArtButtonTable, {
+                      target: row.name,
+                      type: 'edit',
+                      onClick: () => openEditDialog(row)
+                    }),
+                    h(ArtButtonTable, {
+                      target: row.name,
+                      type: 'delete',
+                      onClick: () => handleDelete(row)
+                    }),
+                    h(ArtButtonTable, {
+                      target: row.name,
                       icon: 'ri:upload-2-line',
                       elType: 'warning',
                       label: t('welfareSettings.importBtn'),
@@ -561,18 +582,21 @@
 
   // ─── 技能计划列表 ───
   const skillPlans = ref<SkillPlanRecord[]>([])
+  const plansFailed = ref(false)
   const skillPlansLoading = ref(false)
 
   onMounted(() => loadSkillPlans())
 
   async function loadSkillPlans() {
-    if (skillPlans.value.length > 0) return
+    if (skillPlansLoading.value || skillPlans.value.length > 0) return
+    plansFailed.value = false
     skillPlansLoading.value = true
     try {
-      const res = await unwrapContract(listSkillPlans({ current: 1, size: 200 }))
-      skillPlans.value = res?.list ?? []
+      skillPlans.value = await loadOptionPages((current) =>
+        unwrapContract(listSkillPlans({ current, size: 200 }))
+      )
     } catch {
-      skillPlans.value = []
+      plansFailed.value = true
     } finally {
       skillPlansLoading.value = false
     }

@@ -170,7 +170,7 @@ export function TicketCreatePage() {
               >
                 <SelectTrigger
                   aria-label={t('ticketCreate.fields.category')}
-                  className="h-10 w-full"
+                  className="w-full"
                   isDisabled={loadingCategories || categories.length === 0}
                 >
                   <SelectValue />

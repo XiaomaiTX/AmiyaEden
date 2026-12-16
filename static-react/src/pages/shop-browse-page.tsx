@@ -1,3 +1,5 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -7,14 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   buyShopProduct,
@@ -32,15 +26,8 @@ import type {
   ShopProduct as Product,
   ShopWallet as Wallet,
 } from '@/api/generated/client'
-import {
-  formatCoin,
-  formatDateTime,
-  getErrorMessage,
-  getLimitPeriodLabel,
-  orderStatusVariant,
-  ShopDialog,
-  productStatusVariant,
-} from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatCoin, formatDateTime, getErrorMessage, getLimitPeriodLabel, orderStatusVariant, productStatusVariant } from './shop-page-utils'
 
 type ActiveTab = 'products' | 'orders'
 
@@ -68,7 +55,7 @@ export function ShopBrowsePage() {
   const [orders, setOrders] = useState<Order[]>([])
   const [orderLoading, setOrderLoading] = useState(false)
   const [orderPage, setOrderPage] = useState(1)
-  const [orderPageSize, setOrderPageSize] = useState(20)
+  const [orderPageSize, setOrderPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [orderTotal, setOrderTotal] = useState(0)
   const [orderStatus, setOrderStatus] = useState('')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
@@ -122,10 +109,11 @@ export function ShopBrowsePage() {
     [productPage, productPageSize, t]
   )
 
+  const [orderError, setOrderError] = useState<string | null>(null)
   const loadOrders = useCallback(
     async (nextPage = orderPage, nextPageSize = orderPageSize) => {
       setOrderLoading(true)
-      setError(null)
+      setOrderError(null)
       try {
         const response = await unwrapContract(
           listMyShopOrders({
@@ -140,7 +128,7 @@ export function ShopBrowsePage() {
         setOrderPage(response.page ?? nextPage)
         setOrderPageSize(response.pageSize ?? nextPageSize)
       } catch (caughtError) {
-        setError(getErrorMessage(caughtError, t('shopBrowse.loadOrdersFailed')))
+        setOrderError(getErrorMessage(caughtError, t('shopBrowse.loadOrdersFailed')))
         setOrders([])
         setOrderTotal(0)
       } finally {
@@ -213,7 +201,6 @@ export function ShopBrowsePage() {
   }
 
   const pageCount = Math.max(1, Math.ceil(productTotal / productPageSize) || 1)
-  const orderPageCount = Math.max(1, Math.ceil(orderTotal / orderPageSize) || 1)
 
   return (
     <section className="space-y-4">
@@ -222,22 +209,6 @@ export function ShopBrowsePage() {
           <div>
             <h1 className="text-xl font-semibold">{t('shopBrowse.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('shopBrowse.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant={activeTab === 'products' ? 'default' : 'outline'}
-              onClick={() => setActiveTab('products')}
-            >
-              {t('shop.products')}
-            </Button>
-            <Button
-              type="button"
-              variant={activeTab === 'orders' ? 'default' : 'outline'}
-              onClick={() => setActiveTab('orders')}
-            >
-              {t('shop.myOrders')}
-            </Button>
           </div>
         </div>
       </div>
@@ -266,318 +237,315 @@ export function ShopBrowsePage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {productLoading && activeTab === 'products' ? (
-        <p className="text-sm text-muted-foreground">{t('shopBrowse.loadingProducts')}</p>
-      ) : null}
-      {orderLoading && activeTab === 'orders' ? (
-        <p className="text-sm text-muted-foreground">{t('shopBrowse.loadingOrders')}</p>
-      ) : null}
-
-      {activeTab === 'products' ? (
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void loadProducts()}
-                isDisabled={productLoading}
-              >
-                {t('common.refresh')}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {t('shopBrowse.productCount', { count: productTotal })}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {products.map((item) => (
-              <article
-                key={item.id}
-                className="overflow-hidden rounded-lg border bg-card shadow-sm"
-              >
-                <div className="flex aspect-square items-center justify-center border-b bg-muted/30">
-                  {item.image ? (
-                    <img
-                      alt={item.name}
-                      className="h-full w-full object-contain p-4"
-                      src={item.image}
-                    />
-                  ) : (
-                    <div className="text-sm text-muted-foreground">{t('shop.products')}</div>
-                  )}
-                </div>
-                <div className="space-y-3 p-4">
-                  <div>
-                    <h3 className="font-semibold">{item.name}</h3>
-                    {item.description ? (
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                        {item.description}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant={productStatusVariant(item.status)}>
-                      {item.status === 1
-                        ? t('shopManage.statusOnSale')
-                        : t('shopManage.statusOffSale')}
-                    </Badge>
-                    {item.stock < 0 ? (
-                      <Badge variant="muted">
-                        {t('shop.unlimitedStock')}
-                      </Badge>
-                    ) : (
-                      <Badge variant="muted">
-                        {t('shop.stockRemaining', { n: item.stock })}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="space-y-1 text-sm">
-                    <div className="font-semibold text-warning">
-                      {formatCoin(item.price)} {t('shop.currency')}
-                    </div>
-                    {item.max_per_user > 0 ? (
-                      <div className="text-muted-foreground">
-                        {t('shop.limitPerUser', { n: item.max_per_user })}{' '}
-                        {item.limit_period !== 'forever'
-                          ? `(${getLimitPeriodLabel(t, item.limit_period)})`
-                          : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <Button
-                    type="button"
-                    className="w-full"
-                    isDisabled={item.stock === 0 || item.status !== 1 || !canCreateOrder}
-                    onClick={() => openBuyDialog(item)}
-                  >
-                    {item.stock === 0 ? t('shop.soldOut') : t('shop.buy')}
-                  </Button>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {!productLoading && products.length === 0 ? (
-            <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
-              {t('shop.noProducts')}
-            </p>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('shopBrowse.title')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="products">{t('shop.products')}</TabsTrigger>
+          <TabsTrigger id="orders">{t('shop.myOrders')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {productLoading && activeTab === 'products' ? (
+            <p className="text-sm text-muted-foreground">{t('shopBrowse.loadingProducts')}</p>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span>
-              {productPage}/{pageCount}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const next = Math.max(1, productPage - 1)
-                setProductPage(next)
-              }}
-              isDisabled={productPage <= 1}
-            >
-              {t('welfareMy.pagination.prev')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const next = productPage + 1
-                setProductPage(next)
-              }}
-              isDisabled={
-                products.length < productPageSize || productPage * productPageSize >= productTotal
-              }
-            >
-              {t('welfareMy.pagination.next')}
-            </Button>
-            <label className="flex items-center gap-2">
-              <span>{t('welfareMy.pageSize')}</span>
-              <Select
-                selectedKey={String(productPageSize ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    const nextSize = Number(value)
-                    setProductPageSize(nextSize)
-                    setProductPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[12, 24, 36, 48].map((size) => (
-                    <SelectItem key={size} id={String(size ?? '')}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
-        </div>
-      ) : null}
+          {activeTab === 'products' ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-card p-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void loadProducts()}
+                    isDisabled={productLoading}
+                  >
+                    {t('common.refresh')}
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    {t('shopBrowse.productCount', { count: productTotal })}
+                  </span>
+                </div>
+              </div>
 
-      {activeTab === 'orders' ? (
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="space-y-1">
-                <span className="text-sm text-muted-foreground">{t('shop.allStatuses')}</span>
-                <Select
-                  selectedKey={String(orderStatus ?? '')}
-                  onSelectionChange={(key) =>
-                    ((value) => {
-                      setOrderStatus(value)
-                      setOrderPage(1)
-                    })(String(key))
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {products.map((item) => (
+                  <article
+                    key={item.id}
+                    className="overflow-hidden rounded-lg border bg-card shadow-sm"
+                  >
+                    <div className="flex aspect-square items-center justify-center border-b bg-muted/30">
+                      {item.image ? (
+                        <img
+                          alt={item.name}
+                          className="h-full w-full object-contain p-4"
+                          src={item.image}
+                        />
+                      ) : (
+                        <div className="text-sm text-muted-foreground">{t('shop.products')}</div>
+                      )}
+                    </div>
+                    <div className="space-y-3 p-4">
+                      <div>
+                        <h3 className="font-semibold">{item.name}</h3>
+                        {item.description ? (
+                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant={productStatusVariant(item.status)}>
+                          {item.status === 1
+                            ? t('shopManage.statusOnSale')
+                            : t('shopManage.statusOffSale')}
+                        </Badge>
+                        {item.stock < 0 ? (
+                          <Badge variant="muted">{t('shop.unlimitedStock')}</Badge>
+                        ) : (
+                          <Badge variant="muted">
+                            {t('shop.stockRemaining', { n: item.stock })}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="space-y-1 text-sm">
+                        <div className="font-semibold text-warning">
+                          {formatCoin(item.price)} {t('shop.currency')}
+                        </div>
+                        {item.max_per_user > 0 ? (
+                          <div className="text-muted-foreground">
+                            {t('shop.limitPerUser', { n: item.max_per_user })}{' '}
+                            {item.limit_period !== 'forever'
+                              ? `(${getLimitPeriodLabel(t, item.limit_period)})`
+                              : null}
+                          </div>
+                        ) : null}
+                      </div>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        isDisabled={item.stock === 0 || item.status !== 1 || !canCreateOrder}
+                        onClick={() => openBuyDialog(item)}
+                      >
+                        {item.stock === 0 ? t('shop.soldOut') : t('shop.buy')}
+                      </Button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {!productLoading && products.length === 0 ? (
+                <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+                  {t('shop.noProducts')}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span>
+                  {productPage}/{pageCount}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const next = Math.max(1, productPage - 1)
+                    setProductPage(next)
+                  }}
+                  isDisabled={productPage <= 1}
+                >
+                  {t('welfareMy.pagination.prev')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const next = productPage + 1
+                    setProductPage(next)
+                  }}
+                  isDisabled={
+                    products.length < productPageSize ||
+                    productPage * productPageSize >= productTotal
                   }
                 >
-                  <SelectTrigger className="h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem id="">{t('shop.allStatuses')}</SelectItem>
-                    <SelectItem id="requested">{orderStatusLabel(t, 'requested')}</SelectItem>
-                    <SelectItem id="delivered">{orderStatusLabel(t, 'delivered')}</SelectItem>
-                    <SelectItem id="rejected">{orderStatusLabel(t, 'rejected')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void loadOrders()}
-                isDisabled={orderLoading}
-              >
-                {t('common.refresh')}
-              </Button>
+                  {t('welfareMy.pagination.next')}
+                </Button>
+                <label className="flex items-center gap-2">
+                  <span>{t('welfareMy.pageSize')}</span>
+                  <Select
+                    selectedKey={String(productPageSize ?? '')}
+                    onSelectionChange={(key) =>
+                      ((value) => {
+                        const nextSize = Number(value)
+                        setProductPageSize(nextSize)
+                        setProductPage(1)
+                      })(String(key))
+                    }
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[12, 24, 36, 48].map((size) => (
+                        <SelectItem key={size} id={String(size ?? '')}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+              </div>
             </div>
-          </div>
+          ) : null}
 
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <div className="border-b px-4 py-3 text-sm font-medium">
-              {t('shop.myOrders')} ({orderTotal})
-            </div>
-            <div className="overflow-x-auto">
-              <Table className="min-w-full text-sm">
-                <TableHeader>
-                  <TableRow className="border-b bg-muted/40 text-left">
-                    <TableHead className="px-3 py-2">{t('shop.orderNo')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.productName')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.quantity')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.unitPrice')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.totalPrice')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.status')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.reviewerName')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.submitterRemark')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.reviewRemark')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('shop.orderTime')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orders.map((order) => (
-                    <TableRow key={order.id} className="border-b">
-                      <TableCell className="px-3 py-2 font-medium">{order.order_no}</TableCell>
-                      <TableCell className="px-3 py-2">{order.product_name}</TableCell>
-                      <TableCell className="px-3 py-2">{order.quantity}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        {formatCoin(order.unit_price)} {t('shop.currency')}
-                      </TableCell>
-                      <TableCell className="px-3 py-2 font-medium text-destructive">
-                        {formatCoin(order.total_price)} {t('shop.currency')}
-                      </TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge variant={orderStatusVariant(order.status)}>
-                          {orderStatusLabel(t, order.status)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{order.reviewer_name || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">{order.remark || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">{order.review_remark || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        {formatDateTime(order.created_at)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {!orderLoading && orders.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        className="px-3 py-6 text-center text-muted-foreground"
-                        colSpan={10}
-                      >
-                        {t('shop.noOrders')}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
+          {activeTab === 'orders' ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-card p-4">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="space-y-1">
+                    <span className="text-sm text-muted-foreground">{t('shop.allStatuses')}</span>
+                    <Select
+                      selectedKey={String(orderStatus ?? '')}
+                      onSelectionChange={(key) =>
+                        ((value) => {
+                          setOrderStatus(value)
+                          setOrderPage(1)
+                        })(String(key))
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem id="">{t('shop.allStatuses')}</SelectItem>
+                        <SelectItem id="requested">{orderStatusLabel(t, 'requested')}</SelectItem>
+                        <SelectItem id="delivered">{orderStatusLabel(t, 'delivered')}</SelectItem>
+                        <SelectItem id="rejected">{orderStatusLabel(t, 'rejected')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void loadOrders()}
+                    isDisabled={orderLoading}
+                  >
+                    {t('common.refresh')}
+                  </Button>
+                </div>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span>
-              {orderPage}/{orderPageCount}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const next = Math.max(1, orderPage - 1)
-                setOrderPage(next)
-              }}
-              isDisabled={orderPage <= 1}
-            >
-              {t('welfareMy.pagination.prev')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const next = orderPage + 1
-                setOrderPage(next)
-              }}
-              isDisabled={orders.length < orderPageSize || orderPage * orderPageSize >= orderTotal}
-            >
-              {t('welfareMy.pagination.next')}
-            </Button>
-            <label className="flex items-center gap-2">
-              <span>{t('welfareMy.pageSize')}</span>
-              <Select
-                selectedKey={String(orderPageSize ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    const nextSize = Number(value)
-                    setOrderPageSize(nextSize)
-                    setOrderPage(1)
-                  })(String(key))
+              <DataTable
+                variant="ledger"
+                ariaLabel={t('shop.myOrders')}
+                data={orders}
+                getRowId={(row) => String(row.id)}
+                loading={orderLoading}
+                error={orderError}
+                loadingText={t('shopBrowse.loadingOrders')}
+                emptyText={t('shop.noOrders')}
+                onRetry={() => void loadOrders()}
+                onClearFilters={
+                  orderStatus
+                    ? () => {
+                        setOrderStatus('')
+                        setOrderPage(1)
+                      }
+                    : undefined
                 }
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[10, 20, 50].map((size) => (
-                    <SelectItem key={size} id={String(size ?? '')}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
-        </div>
-      ) : null}
+                columns={[
+                  {
+                    id: 'orderNo',
+                    header: t('shop.orderNo'),
+                    cell: ({ row: { original: order } }) => (
+                      <div className="font-medium">{order.order_no}</div>
+                    ),
+                  },
+                  {
+                    id: 'productName',
+                    header: t('shop.productName'),
+                    cell: ({ row: { original: order } }) => order.product_name,
+                  },
+                  {
+                    id: 'quantity',
+                    header: t('shop.quantity'),
+                    cell: ({ row: { original: order } }) => order.quantity,
+                  },
+                  {
+                    id: 'unitPrice',
+                    header: () => <div className="text-right">{t('shop.unitPrice')}</div>,
+                    cell: ({ row: { original: order } }) => (
+                      <div className="text-right tabular-nums">
+                        {formatCoin(order.unit_price)} {t('shop.currency')}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'totalPrice',
+                    header: () => <div className="text-right">{t('shop.totalPrice')}</div>,
+                    cell: ({ row: { original: order } }) => (
+                      <div className="font-medium text-destructive text-right tabular-nums">
+                        {formatCoin(order.total_price)} {t('shop.currency')}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'status',
+                    header: t('shop.status'),
+                    cell: ({ row: { original: order } }) => (
+                      <Badge variant={orderStatusVariant(order.status)}>
+                        {orderStatusLabel(t, order.status)}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'reviewerName',
+                    header: t('shop.reviewerName'),
+                    cell: ({ row: { original: order } }) => order.reviewer_name || '-',
+                  },
+                  {
+                    id: 'submitterRemark',
+                    header: t('shop.submitterRemark'),
+                    cell: ({ row: { original: order } }) => order.remark || '-',
+                  },
+                  {
+                    id: 'reviewRemark',
+                    header: t('shop.reviewRemark'),
+                    cell: ({ row: { original: order } }) => order.review_remark || '-',
+                  },
+                  {
+                    id: 'orderTime',
+                    header: t('shop.orderTime'),
+                    cell: ({ row: { original: order } }) => formatDateTime(order.created_at),
+                  },
+                ]}
+                pagination={{
+                  page: orderPage,
+                  pageSize: orderPageSize,
+                  total: orderTotal,
+                  onPageChange: setOrderPage,
+                  onPageSizeChange: (size) => {
+                    setOrderPageSize(size)
+                    setOrderPage(1)
+                  },
+                  previousLabel: t('welfareMy.pagination.prev'),
+                  nextLabel: t('welfareMy.pagination.next'),
+                  pageSizeLabel: t('welfareMy.pageSize'),
+                }}
+              />
+            </div>
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
-      <ShopDialog
+      <FormDialog
         open={selectedProduct !== null}
         title={t('shop.buyTitle')}
         onClose={closeBuyDialog}
@@ -645,7 +613,7 @@ export function ShopBrowsePage() {
             </label>
           </div>
         ) : null}
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

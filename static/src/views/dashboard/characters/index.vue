@@ -134,16 +134,19 @@
               </ElAvatar>
 
               <div class="min-w-0">
-                <div class="text-base font-medium truncate">
+                <div class="text-base font-medium [overflow-wrap:anywhere]">
                   {{ directReferrerCandidate.nickname }}
                 </div>
-                <div class="mt-1 text-sm text-g-500 truncate">
+                <div class="mt-1 text-sm text-g-500 [overflow-wrap:anywhere]">
                   {{ $t('characters.directReferral.mainCharacter') }}:
                   {{ directReferrerCandidate.primary_character_name }}
                 </div>
-                <div class="mt-1 text-sm text-g-500 truncate">
-                  {{ $t('characters.directReferral.nickname') }}:
-                  {{ directReferrerCandidate.nickname }}
+                <div
+                  v-if="directReferrerCandidate.primary_character_id"
+                  class="mt-1 text-sm text-g-500"
+                >
+                  {{ $t('userAdmin.characters.characterIdLabel') }}:
+                  {{ directReferrerCandidate.primary_character_id }}
                 </div>
               </div>
             </div>
