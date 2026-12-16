@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -37,7 +38,8 @@ import type {
   FleetCreateInputImportance as FleetImportance,
 } from '@/api/generated/client'
 import type { FleetConfigRecord as FleetConfigItem } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime, getErrorMessage } from './shop-page-utils'
 
 type FleetFormState = {
   title: string
@@ -99,6 +101,7 @@ export function OperationFleetsPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const roles = useSessionStore((state) => state.roles)
+  const [listError, setListError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [fleets, setFleets] = useState<FleetListItem[]>([])
@@ -108,6 +111,11 @@ export function OperationFleetsPage() {
   const [importance, setImportance] = useState('')
   const [refreshSeed, setRefreshSeed] = useState(0)
   const [characters, setCharacters] = useState<EveCharacter[]>([])
+  const [configPage, setConfigPage] = useState(0)
+  const [configTotal, setConfigTotal] = useState(0)
+  const [configsFailed, setConfigsFailed] = useState(false)
+  const [configsLoading, setConfigsLoading] = useState(true)
+  const [charactersFailed, setCharactersFailed] = useState(false)
   const [fleetConfigs, setFleetConfigs] = useState<FleetConfigItem[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -125,6 +133,7 @@ export function OperationFleetsPage() {
   const canDeleteFleet = roles.some((role) => ['super_admin', 'admin'].includes(role))
 
   const loadData = useCallback(async () => {
+    setListError(null)
     setLoading(true)
     setError(null)
     try {
@@ -141,7 +150,7 @@ export function OperationFleetsPage() {
       setPage(response.page ?? page)
       setPageSize(response.pageSize ?? pageSize)
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('fleet.manage.loadFailed')))
+      setListError(getErrorMessage(caughtError, t('fleet.manage.loadFailed')))
       setFleets([])
       setTotal(0)
     } finally {
@@ -150,6 +159,7 @@ export function OperationFleetsPage() {
   }, [importance, page, pageSize, t])
 
   const loadCharacters = useCallback(async () => {
+    setCharactersFailed(false)
     try {
       setCharacters(
         await unwrapContract(listMyEveCharacters(), 'fetch characters failed').then(
@@ -157,19 +167,27 @@ export function OperationFleetsPage() {
         )
       )
     } catch {
+      setCharactersFailed(true)
       setCharacters([])
     }
   }, [])
 
-  const loadFleetConfigs = useCallback(async () => {
+  const loadFleetConfigs = useCallback(async (current = 1) => {
+    setConfigsLoading(true)
+    setConfigsFailed(false)
     try {
       const response = await unwrapContract(
-        listFleetConfigs({ current: 1, size: 100 }),
+        listFleetConfigs({ current, size: 100 }),
         'fetch fleet config list failed'
       )
-      setFleetConfigs(response.list ?? [])
+      const items = response.list ?? []
+      setFleetConfigs((previous) => (current === 1 ? items : [...previous, ...items]))
+      setConfigPage(current)
+      setConfigTotal(items.length ? (response.total ?? 0) : 0)
     } catch {
-      setFleetConfigs([])
+      setConfigsFailed(true)
+    } finally {
+      setConfigsLoading(false)
     }
   }, [])
 
@@ -288,7 +306,14 @@ export function OperationFleetsPage() {
 
   const handleDelete = useCallback(
     async (fleet: FleetListItem) => {
-      if (!window.confirm(t('fleet.manage.deleteConfirm', { title: fleet.title }))) {
+      if (
+        !(await confirmAction({
+          title: t('adminActions.deleteFleet'),
+          message: t('fleet.manage.deleteConfirm', { title: fleet.title }),
+          confirmText: t('adminActions.deleteFleet'),
+          cancelText: t('common.cancel'),
+        }))
+      ) {
         return
       }
 
@@ -305,11 +330,14 @@ export function OperationFleetsPage() {
   const handleIssuePap = useCallback(
     async (fleet: FleetListItem) => {
       if (
-        !window.confirm(
-          t('fleet.manage.issuePapConfirm', {
+        !(await confirmAction({
+          title: t('adminActions.issuePap'),
+          message: t('fleet.manage.issuePapConfirm', {
             title: fleet.title,
-          })
-        )
+          }),
+          confirmText: t('adminActions.issuePap'),
+          cancelText: t('common.cancel'),
+        }))
       ) {
         return
       }
@@ -509,16 +537,23 @@ export function OperationFleetsPage() {
           {t('fleet.qqPing.createdQueued', { count: queuedCount })}
         </p>
       ) : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('fleet.manage.loading')}</p>
-      ) : null}
 
       <DataTable
+        ariaLabel={t('fleet.manage.title')}
+        onRetry={loadData}
+        onClearFilters={
+          importance
+            ? () => {
+                setImportance('')
+                setPage(1)
+              }
+            : undefined
+        }
         columns={columns}
         data={fleets}
         getRowId={(fleet) => String(fleet.id)}
         loading={loading}
-        error={error}
+        error={listError}
         loadingText={t('fleet.manage.loading')}
         emptyText={t('fleet.manage.empty')}
         pagination={{
@@ -537,7 +572,7 @@ export function OperationFleetsPage() {
         }}
       />
 
-      <ShopDialog
+      <FormDialog
         open={dialogOpen}
         title={editingFleet ? t('fleet.manage.edit') : t('fleet.manage.create')}
         onClose={() => {
@@ -690,6 +725,40 @@ export function OperationFleetsPage() {
               </SelectContent>
             </Select>
           </label>
+          {configsLoading ? (
+            <span role="status">{t('fleetConfig.loading')}</span>
+          ) : configsFailed ? (
+            <div role="alert" className="space-y-2 text-destructive">
+              <p>{t('fleetConfig.loadFailed')}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onPress={() => void loadFleetConfigs(configPage + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : fleetConfigs.length < configTotal ? (
+            <Button
+              type="button"
+              variant="outline"
+              onPress={() => void loadFleetConfigs(configPage + 1)}
+            >
+              {t('adminActions.moreConfigs')}
+            </Button>
+          ) : fleetConfigs.length === 0 ? (
+            <p>{t('fleetConfig.empty')}</p>
+          ) : null}
+          {charactersFailed ? (
+            <div role="alert">
+              <p>
+                {t('fleet.fields.fc')} · {t('httpMsg.requestFailed')}
+              </p>
+              <Button type="button" variant="outline" onPress={loadCharacters}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : null}
           <label className="space-y-2">
             <span className="text-sm text-muted-foreground">{t('fleet.fields.autoSrpMode')}</span>
             <Select
@@ -714,7 +783,9 @@ export function OperationFleetsPage() {
             </Select>
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-muted-foreground">{t('fleet.fields.startAt')}</span>
+            <span className="text-sm text-muted-foreground">
+              {t('fleet.fields.startAt')} · {t('common.localTime')}
+            </span>
             <Input
               type="datetime-local"
               value={form.start_at}
@@ -724,7 +795,9 @@ export function OperationFleetsPage() {
             />
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-muted-foreground">{t('fleet.fields.endAt')}</span>
+            <span className="text-sm text-muted-foreground">
+              {t('fleet.fields.endAt')} · {t('common.localTime')}
+            </span>
             <Input
               type="datetime-local"
               value={form.end_at}
@@ -768,7 +841,7 @@ export function OperationFleetsPage() {
             </>
           ) : null}
         </fieldset>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

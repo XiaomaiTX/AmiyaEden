@@ -241,7 +241,7 @@
           { class: 'user-characters-panel__header-cell' },
           t('userAdmin.characters.tokenHealth')
         ),
-        h('div', { class: 'user-characters-panel__header-cell' }, t('SeAT')),
+        h('div', { class: 'user-characters-panel__header-cell' }, t('common.seat')),
         h(
           'div',
           { class: 'user-characters-panel__header-cell' },
@@ -267,9 +267,11 @@
             ])
           ]),
           h('div', { class: 'user-characters-panel__cell' }, [
+            h('span', { class: 'mobile-field-label' }, t('userAdmin.characters.characterIdLabel')),
             h('span', { class: 'user-character-badge' }, String(character.character_id))
           ]),
           h('div', { class: 'user-characters-panel__cell user-characters-panel__cell--token' }, [
+            h('span', { class: 'mobile-field-label' }, t('userAdmin.characters.tokenHealth')),
             h(
               ElTag,
               { type: tokenHealth.type as any, size: 'small', effect: 'light' },
@@ -277,6 +279,7 @@
             )
           ]),
           h('div', { class: 'user-characters-panel__cell user-characters-panel__cell--seat' }, [
+            h('span', { class: 'mobile-field-label' }, t('common.seat')),
             seatUrl
               ? h(
                   'a',
@@ -287,11 +290,16 @@
                     rel: 'noreferrer noopener',
                     title: seatUrl
                   },
-                  seatUrl
+                  t('common.seat')
                 )
               : h('span', { class: 'user-character-seat-unavailable' }, t('common.notProvided'))
           ]),
           h('div', { class: 'user-characters-panel__cell user-characters-panel__cell--sp' }, [
+            h(
+              'span',
+              { class: 'mobile-field-label' },
+              t('userAdmin.characters.totalSkillPointsLabel')
+            ),
             h('span', { class: 'user-character-sp' }, formatSkillPoints(character.total_sp))
           ])
         ])
@@ -419,19 +427,22 @@
             h('div', { class: 'user-operations flex gap-2' }, [
               isSuperAdmin.value &&
                 h(ArtButtonTable, {
+                  target: row.nickname || row.id,
                   icon: 'ri:user-follow-line',
                   iconClass: 'bg-purple/12 text-purple',
-                  title: t('userAdmin.impersonate'),
+                  action: t('userAdmin.impersonate'),
                   onClick: () => impersonateUser(row)
                 }),
               canManageUser(row) &&
                 h(ArtButtonTable, {
+                  target: row.nickname || row.id,
                   type: 'edit',
-                  title: t('userAdmin.manageDialog.title'),
+                  action: t('userAdmin.manageDialog.title'),
                   onClick: () => showManageDialog(row)
                 }),
               canDeleteUser(row) &&
                 h(ArtButtonTable, {
+                  target: row.nickname || row.id,
                   type: 'delete',
                   onClick: () => deleteUser(row)
                 })
@@ -551,9 +562,10 @@
     }
     ElMessageBox.confirm(
       t('userAdmin.deleteConfirm', { name: row.nickname || row.id }),
-      t('common.tips'),
+      t('common.deleteUser'),
       {
-        confirmButtonText: t('common.confirm'),
+        confirmButtonText: t('common.deleteUser'),
+        confirmButtonClass: 'el-button--danger',
         cancelButtonText: t('common.cancel'),
         type: 'error'
       }
@@ -574,9 +586,9 @@
   const impersonateUser = (row: UserListItem): void => {
     ElMessageBox.confirm(
       t('userAdmin.impersonateConfirm', { name: row.nickname || row.id }),
-      t('common.tips'),
+      t('userAdmin.impersonate'),
       {
-        confirmButtonText: t('common.confirm'),
+        confirmButtonText: t('userAdmin.impersonate'),
         cancelButtonText: t('common.cancel'),
         type: 'warning'
       }
@@ -777,7 +789,15 @@
     }
   }
 
+  .mobile-field-label {
+    display: none;
+  }
   @media (max-width: 768px) {
+    .mobile-field-label {
+      display: inline-block;
+      margin-right: 12px;
+      color: var(--el-text-color-regular);
+    }
     .user-page {
       .user-characters-panel {
         margin-left: 8px;

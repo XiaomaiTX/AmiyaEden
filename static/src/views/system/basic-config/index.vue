@@ -7,7 +7,7 @@
       </template>
       <ElForm
         :model="displayLabelsForm"
-        label-width="160px"
+        label-position="top"
         style="max-width: 680px"
         v-loading="loadingDisplayLabels"
       >
@@ -59,7 +59,7 @@
       />
       <ElForm
         :model="allowCorpsForm"
-        label-width="120px"
+        label-position="top"
         style="max-width: 680px"
         v-loading="loadingAllowCorpsConfig"
       >
@@ -129,7 +129,7 @@
       </template>
       <ElForm
         :model="mumbleForm"
-        label-width="160px"
+        label-position="top"
         style="max-width: 760px"
         v-loading="loadingMumble"
       >
@@ -223,7 +223,7 @@
       </template>
       <ElForm
         :model="alliancePAPForm"
-        label-width="120px"
+        label-position="top"
         style="max-width: 680px"
         v-loading="loadingAlliancePAP"
       >
@@ -248,7 +248,7 @@
 
       <ElForm
         :model="sdeForm"
-        label-width="120px"
+        label-position="top"
         style="max-width: 680px"
         v-loading="loadingSDEConfig"
       >

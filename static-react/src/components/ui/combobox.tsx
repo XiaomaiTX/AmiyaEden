@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 "use client"
 
+import { useI18n } from '@/i18n'
 import * as React from "react"
 import {
   Button as ButtonPrimitive,
@@ -71,6 +72,7 @@ function ComboboxClear({
   ...props
 }: React.ComponentProps<typeof InputGroupButton>) {
   const state = React.useContext(ComboBoxStateContext)
+  const { t } = useI18n()
   if (state?.inputValue === "") {
     return null
   }
@@ -80,7 +82,7 @@ function ComboboxClear({
       data-slot="combobox-clear"
       variant="ghost"
       size="icon-xs"
-      aria-label="Clear"
+      aria-label={t("common.clear")}
       className={cn(className)}
       onPress={() => {
         state?.setValue(null)

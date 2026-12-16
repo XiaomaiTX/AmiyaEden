@@ -104,16 +104,19 @@
           formatter: (row: Wallet) =>
             h('div', { class: 'flex gap-1' }, [
               h(ArtButtonTable, {
+                target: row.character_name || row.user_id,
                 label: t('walletAdmin.actions.add'),
                 elType: 'success',
                 onClick: () => emit('adjust', row.user_id, 'add')
               }),
               h(ArtButtonTable, {
+                target: row.character_name || row.user_id,
                 label: t('walletAdmin.actions.deduct'),
                 elType: 'warning',
                 onClick: () => emit('adjust', row.user_id, 'deduct')
               }),
               h(ArtButtonTable, {
+                target: row.character_name || row.user_id,
                 label: t('walletAdmin.actions.transactions'),
                 elType: 'primary',
                 onClick: () => emit('viewTransactions', row.user_id)

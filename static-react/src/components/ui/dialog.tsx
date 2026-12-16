@@ -65,12 +65,16 @@ function Dialog({
   className,
   children,
   showCloseButton = true,
+  closeLabel,
+  "aria-label": ariaLabel,
   isDismissable = true,
   ...props
 }: Omit<ModalOverlayPrimitiveProps, "className" | "children"> &
   Pick<React.ComponentProps<typeof ModalPrimitive>, "isDismissable"> & {
     className?: string
     children: React.ReactNode
+    closeLabel?: string
+    "aria-label"?: string
     showCloseButton?: boolean
   }) {
   const { t } = useI18n()
@@ -79,12 +83,13 @@ function Dialog({
       <ModalPrimitive
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 sm:max-w-sm",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 sm:max-w-sm",
           className
         )}
       >
         <DialogPrimitive
           data-slot="dialog"
+          aria-label={ariaLabel}
           className="[display:inherit] [gap:inherit] outline-none"
         >
           {children}
@@ -93,11 +98,11 @@ function Dialog({
               variant="ghost"
               className="absolute top-2 right-2"
               size="icon-sm"
-              aria-label={t('common.close')}
+              aria-label={closeLabel ?? t('common.close')}
             >
               <XIcon
               />
-              <span className="sr-only">{t('common.close')}</span>
+
             </DialogClose>
           )}
         </DialogPrimitive>
@@ -110,7 +115,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-2 pr-8 wrap-anywhere", className)}
       {...props}
     />
   )

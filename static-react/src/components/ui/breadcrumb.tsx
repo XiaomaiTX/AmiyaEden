@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from '@/i18n'
 import * as React from "react"
 import {
   Breadcrumb as BreadcrumbPrimitive,
@@ -15,9 +16,10 @@ import { cn } from "@/lib/utils"
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
+  const { t } = useI18n()
   return (
     <nav
-      aria-label="breadcrumb"
+      aria-label={t("common.breadcrumb")}
       data-slot="breadcrumb"
       className={cn(className)}
       {...props}

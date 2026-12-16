@@ -172,8 +172,16 @@
           fixed: 'right',
           formatter: (row: ShipPrice) =>
             h('div', { class: 'flex items-center gap-1' }, [
-              h(ArtButtonTable, { type: 'edit', onClick: () => openEditDialog(row) }),
-              h(ArtButtonTable, { type: 'delete', onClick: () => handleDelete(row) })
+              h(ArtButtonTable, {
+                target: row.ship_name,
+                type: 'edit',
+                onClick: () => openEditDialog(row)
+              }),
+              h(ArtButtonTable, {
+                target: row.ship_name,
+                type: 'delete',
+                onClick: () => handleDelete(row)
+              })
             ])
         }
       ]

@@ -1,3 +1,5 @@
+import { confirmAction } from '@/feedback/service'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -38,7 +40,8 @@ import type {
   AutoRoleEsiTitleMapping,
   SystemRoleDefinition,
 } from '@/api/generated/client'
-import { ShopDialog, formatDateTime } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime } from './shop-page-utils'
 
 type AutoRoleTab = 'esi-role' | 'title'
 
@@ -207,8 +210,15 @@ export function SystemAutoRolePage() {
     }
   }
 
-  const deleteEsiRoleMapping = async (id: number) => {
-    if (!window.confirm(t('autoRolePage.deleteConfirm'))) {
+  const deleteEsiRoleMapping = async (id: number, name: string) => {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.deleteRole'),
+        message: `${name} (#${id})} · ${t('autoRolePage.deleteConfirm')}`,
+        confirmText: t('adminActions.deleteRole'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -221,8 +231,15 @@ export function SystemAutoRolePage() {
     }
   }
 
-  const deleteTitleMapping = async (id: number) => {
-    if (!window.confirm(t('autoRolePage.deleteConfirm'))) {
+  const deleteTitleMapping = async (id: number, name: string) => {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.deleteTitle'),
+        message: `${name} (#${id})} · ${t('autoRolePage.deleteConfirm')}`,
+        confirmText: t('adminActions.deleteTitle'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -255,7 +272,12 @@ export function SystemAutoRolePage() {
             <h1 className="text-xl font-semibold">{t('autoRolePage.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('autoRolePage.description')}</p>
           </div>
-          <Button type="button" onClick={() => void triggerSync()} isDisabled={syncing}>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => void triggerSync()}
+            isDisabled={syncing}
+          >
             {syncing ? t('autoRolePage.messages.syncing') : t('autoRolePage.triggerSync')}
           </Button>
         </div>
@@ -270,149 +292,168 @@ export function SystemAutoRolePage() {
         <p className="text-sm text-muted-foreground">{t('autoRolePage.messages.loading')}</p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2 rounded-lg border bg-card p-2">
-        {(
-          [
-            ['esi-role', t('autoRolePage.tabs.esiRole')],
-            ['title', t('autoRolePage.tabs.title')],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            type="button"
-            variant={activeTab === key ? 'default' : 'outline'}
-            onClick={() => setActiveTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('autoRolePage.title')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="esi-role">{t('autoRolePage.tabs.esiRole')}</TabsTrigger>
+          <TabsTrigger id="title">{t('autoRolePage.tabs.title')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
+          {activeTab === 'esi-role' ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {t('autoRolePage.descriptions.esiRole')}
+                </p>
+                <Button type="button" onClick={() => setEsiRoleDialogOpen(true)}>
+                  {t('autoRolePage.addMapping')}
+                </Button>
+              </div>
 
-      {activeTab === 'esi-role' ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t('autoRolePage.descriptions.esiRole')}
-            </p>
-            <Button type="button" onClick={() => setEsiRoleDialogOpen(true)}>
-              {t('autoRolePage.addMapping')}
-            </Button>
-          </div>
-
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <div className="overflow-x-auto">
-              <Table className="min-w-full text-sm">
-                <TableHeader>
-                  <TableRow className="border-b bg-muted/40 text-left">
-                    <TableHead className="px-3 py-2">#</TableHead>
-                    <TableHead className="px-3 py-2">{t('autoRolePage.columns.esiRole')}</TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('autoRolePage.columns.mappedRole')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {esiRoleMappings.map((row, index) => (
-                    <TableRow key={row.id} className="border-b align-top">
-                      <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge className="bg-warning/10 text-warning">{row.esi_role}</Badge>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge className={getRoleTone(row.role_code)}>
-                          {row.role_name || row.role_code}
-                        </Badge>
-                        <span className="ml-2 text-xs text-muted-foreground">{row.role_code}</span>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void deleteEsiRoleMapping(row.id)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="overflow-hidden rounded-lg border bg-card">
+                <div className="overflow-x-auto">
+                  <Table className="min-w-full text-sm">
+                    <TableHeader>
+                      <TableRow className="border-b bg-muted/40 text-left">
+                        <TableHead className="px-3 py-2">#</TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.esiRole')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.mappedRole')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
+                        <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {esiRoleMappings.map((row, index) => (
+                        <TableRow key={row.id} className="border-b align-top">
+                          <TableCell className="px-3 py-2">{index + 1}</TableCell>
+                          <TableCell className="px-3 py-2">
+                            <Badge className="bg-warning/10 text-warning">{row.esi_role}</Badge>
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            <Badge className={getRoleTone(row.role_code)}>
+                              {row.role_name || row.role_code}
+                            </Badge>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {row.role_code}
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            {formatDateTime(row.created_at)}
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void deleteEsiRoleMapping(row.id, row.esi_role)}
+                            >
+                              {t('common.delete')}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
 
-      {activeTab === 'title' ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">{t('autoRolePage.descriptions.title')}</p>
-            <Button type="button" onClick={() => setTitleDialogOpen(true)}>
-              {t('autoRolePage.addMapping')}
-            </Button>
-          </div>
+          {activeTab === 'title' ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {t('autoRolePage.descriptions.title')}
+                </p>
+                <Button type="button" onClick={() => setTitleDialogOpen(true)}>
+                  {t('autoRolePage.addMapping')}
+                </Button>
+              </div>
 
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <div className="overflow-x-auto">
-              <Table className="min-w-full text-sm">
-                <TableHeader>
-                  <TableRow className="border-b bg-muted/40 text-left">
-                    <TableHead className="px-3 py-2">#</TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('autoRolePage.columns.corporationId')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">{t('autoRolePage.columns.titleId')}</TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('autoRolePage.columns.titleName')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('autoRolePage.columns.mappedRole')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {titleMappings.map((row, index) => (
-                    <TableRow key={row.id} className="border-b align-top">
-                      <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        {corpTitleNameMap.get(row.corporation_id) || row.corporation_id}
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{row.title_id}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        {row.title_name || t('autoRolePage.titleFallback', { id: row.title_id })}
-                      </TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge className={getRoleTone(row.role_code)}>
-                          {row.role_name || row.role_code}
-                        </Badge>
-                        <span className="ml-2 text-xs text-muted-foreground">{row.role_code}</span>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void deleteTitleMapping(row.id)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="overflow-hidden rounded-lg border bg-card">
+                <div className="overflow-x-auto">
+                  <Table className="min-w-full text-sm">
+                    <TableHeader>
+                      <TableRow className="border-b bg-muted/40 text-left">
+                        <TableHead className="px-3 py-2">#</TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.corporationId')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.titleId')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.titleName')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">
+                          {t('autoRolePage.columns.mappedRole')}
+                        </TableHead>
+                        <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
+                        <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {titleMappings.map((row, index) => (
+                        <TableRow key={row.id} className="border-b align-top">
+                          <TableCell className="px-3 py-2">{index + 1}</TableCell>
+                          <TableCell className="px-3 py-2">
+                            {corpTitleNameMap.get(row.corporation_id) || row.corporation_id}
+                          </TableCell>
+                          <TableCell className="px-3 py-2">{row.title_id}</TableCell>
+                          <TableCell className="px-3 py-2">
+                            {row.title_name ||
+                              t('autoRolePage.titleFallback', { id: row.title_id })}
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            <Badge className={getRoleTone(row.role_code)}>
+                              {row.role_name || row.role_code}
+                            </Badge>
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {row.role_code}
+                            </span>
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            {formatDateTime(row.created_at)}
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void deleteTitleMapping(
+                                  row.id,
+                                  row.title_name ||
+                                    t('autoRolePage.titleFallback', { id: row.title_id })
+                                )
+                              }
+                            >
+                              {t('common.delete')}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
-      <ShopDialog
+      <FormDialog
         open={esiRoleDialogOpen}
         title={t('autoRolePage.createEsiRoleTitle')}
         onClose={() => setEsiRoleDialogOpen(false)}
@@ -451,7 +492,7 @@ export function SystemAutoRolePage() {
                 )
               }
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -476,7 +517,7 @@ export function SystemAutoRolePage() {
                 )
               }
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -490,9 +531,9 @@ export function SystemAutoRolePage() {
             </Select>
           </label>
         </div>
-      </ShopDialog>
+      </FormDialog>
 
-      <ShopDialog
+      <FormDialog
         open={titleDialogOpen}
         title={t('autoRolePage.createTitleTitle')}
         onClose={() => setTitleDialogOpen(false)}
@@ -543,7 +584,7 @@ export function SystemAutoRolePage() {
                 })(String(key))
               }
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -573,7 +614,7 @@ export function SystemAutoRolePage() {
                 )
               }
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -587,7 +628,7 @@ export function SystemAutoRolePage() {
             </Select>
           </label>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

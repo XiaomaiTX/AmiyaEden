@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { appRoutes } from '@/app/router'
@@ -121,6 +121,56 @@ describe('info assets page', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tritanium')).toBeInTheDocument()
+      expect(screen.getByText('Tritanium').closest('button')).toBeNull()
+    })
+  })
+
+  test('browses locations and root items beyond their first page', async () => {
+    const reply = (data: unknown) =>
+      new Response(JSON.stringify({ code: 200, msg: '', data }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    const location = (id: number) => ({
+      location_id: id,
+      location_name: `Location ${id}`,
+      top_level_count: 51,
+      character_count: 1,
+    })
+    const items = (id: number) => ({
+      total_root_items: 51,
+      items: [{ item_id: id, type_id: id, type_name: `Item ${id}`, quantity: 1 }],
+    })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        reply({ total_locations: 21, total_items: 51, locations: [location(1)] })
+      )
+      .mockResolvedValueOnce(
+        reply({ total_locations: 21, total_items: 51, locations: [location(21)] })
+      )
+      .mockResolvedValueOnce(reply(items(1)))
+      .mockResolvedValueOnce(reply(items(51)))
+    render(
+      <RouterProvider
+        router={createMemoryRouter(appRoutes, { initialEntries: ['/info/assets'] })}
+      />
+    )
+    await userEvent.click(await screen.findByRole('button', { name: '下一页' }))
+    await userEvent.click(await screen.findByText('Location 21'))
+    await screen.findByText('Item 1')
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Location 21' })).getByRole('button', {
+        name: '下一页',
+      })
+    )
+    expect(await screen.findByText('Item 51')).toBeInTheDocument()
+    const itemRequests = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).endsWith('/assets/location-items')
+    )
+    expect(JSON.parse(String(itemRequests.at(-1)?.[1]?.body))).toMatchObject({
+      location_id: 21,
+      language: 'zh',
+      page: 2,
     })
   })
 

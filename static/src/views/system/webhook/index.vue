@@ -9,7 +9,7 @@
       <ElForm
         ref="formRef"
         :model="form"
-        label-width="120px"
+        label-position="top"
         style="max-width: 680px"
         v-loading="loadingConfig"
       >
@@ -20,7 +20,7 @@
 
         <!-- 类型 -->
         <ElFormItem :label="$t('webhook.fields.type')">
-          <ElSelect v-model="form.type" style="width: 220px">
+          <ElSelect v-model="form.type" style="width: 100%">
             <ElOption :label="$t('webhook.providers.discord')" value="discord" />
             <ElOption :label="$t('webhook.providers.feishu')" value="feishu" />
             <ElOption :label="$t('webhook.providers.dingtalk')" value="dingtalk" />
@@ -67,9 +67,9 @@
       <template #header>
         <h3 class="section-title">{{ $t('webhook.test.title') }}</h3>
       </template>
-      <ElForm label-width="120px" style="max-width: 680px">
+      <ElForm label-position="top" style="max-width: 680px">
         <ElFormItem :label="$t('webhook.test.type')">
-          <ElSelect v-model="testForm.type" style="width: 220px">
+          <ElSelect v-model="testForm.type" style="width: 100%">
             <ElOption :label="$t('webhook.providers.discord')" value="discord" />
             <ElOption :label="$t('webhook.providers.feishu')" value="feishu" />
             <ElOption :label="$t('webhook.providers.dingtalk')" value="dingtalk" />

@@ -124,7 +124,7 @@ test('recruiter salary has a readable label and can filter transaction queries',
       <SystemWalletPage />
     </I18nProvider>
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Transactions' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Transactions' }))
   expect(await screen.findByText('Corporation application #17')).toBeInTheDocument()
   expect(screen.getAllByText('Recruiter salary').some((node) => node.tagName === 'SPAN')).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: /Transaction Type/ }))

@@ -110,7 +110,7 @@ describe('info wallet page', () => {
       expect(screen.getAllByText('玩家转账').length).toBeGreaterThan(0)
     })
 
-    expect(screen.getByText(/123,456\s*ISK/)).toBeInTheDocument()
+    expect(screen.getByText(/123,456\.00\s*ISK/)).toBeInTheDocument()
     expect(screen.queryByText('player_donation')).not.toBeInTheDocument()
     expect(screen.getByText('demo')).toBeInTheDocument()
 

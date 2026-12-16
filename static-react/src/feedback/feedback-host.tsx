@@ -60,7 +60,7 @@ export function FeedbackHost() {
       >
         <AlertDialogHeader>
           <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
-          <AlertDialogDescription>{confirm.message}</AlertDialogDescription>
+          <AlertDialogDescription className="whitespace-pre-line">{confirm.message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => resolveConfirm(false)}>

@@ -82,7 +82,9 @@
 
         <!-- 技能分类网格 -->
         <div class="category-grid">
-          <div
+          <button
+            type="button"
+            :aria-pressed="selectedGroup === group.groupName"
             v-for="group in skillGroups"
             :key="group.groupName"
             class="category-cell"
@@ -91,8 +93,9 @@
             @click="toggleGroup(group.groupName)"
           >
             <span class="category-name">{{ group.groupName }}</span>
-            <span class="category-count">{{ group.count }}</span>
-          </div>
+            <span class="category-count">{{ group.count }}</span
+            ><span v-if="selectedGroup === group.groupName" aria-hidden="true">✓</span>
+          </button>
         </div>
 
         <!-- 技能列表 -->
@@ -564,7 +567,7 @@
   /* ===== 分类网格 ===== */
   .category-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
     gap: 4px;
     margin-bottom: 12px;
   }
@@ -609,9 +612,7 @@
   }
 
   .category-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .category-count {
@@ -626,7 +627,7 @@
   .skill-list {
     display: grid;
     flex: 1;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
     gap: 2px;
     align-content: start;
     overflow-y: auto;

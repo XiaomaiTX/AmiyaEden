@@ -298,6 +298,7 @@ export function InfoSkillPage() {
           {t('infoSkill.selectCharacter')}
         </label>
         <Select
+          aria-label={t('infoSkill.selectCharacter')}
           selectedKey={String(selectedCharacterId ?? '')}
           onSelectionChange={(key) => {
             setSelectedCharacterId(Number(key))
@@ -345,6 +346,7 @@ export function InfoSkillPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Select
+              aria-label={t('infoSkill.allSkills')}
               selectedKey={String(selectedGroup ?? '')}
               onSelectionChange={(key) => setSelectedGroup(String(key))}
             >
@@ -368,11 +370,12 @@ export function InfoSkillPage() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1">
             {skillGroups.map((group) => (
               <button
                 key={group.groupName}
                 type="button"
+                aria-pressed={selectedGroup === group.groupName}
                 onClick={() => toggleGroup(group.groupName)}
                 className={`relative flex items-center justify-between overflow-hidden rounded px-2.5 py-1.5 text-xs transition-colors ${
                   selectedGroup === group.groupName
@@ -384,7 +387,10 @@ export function InfoSkillPage() {
                   className="absolute inset-0 bg-primary/10"
                   style={{ width: `${group.progress}%` }}
                 />
-                <span className="relative truncate">{group.groupName}</span>
+                <span className="relative text-left [overflow-wrap:anywhere]">
+                  {selectedGroup === group.groupName && <span aria-hidden="true">✓ </span>}
+                  {group.groupName}
+                </span>
                 <span className="relative shrink-0 pl-1 text-muted-foreground">{group.count}</span>
               </button>
             ))}
@@ -395,7 +401,7 @@ export function InfoSkillPage() {
             <p className="text-sm">{t('infoSkill.empty')}</p>
           ) : null}
 
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] content-start gap-0.5 overflow-y-auto">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] content-start gap-0.5 overflow-y-auto">
             {filteredSkills.map((skill) => {
               const queuedRemaining = getQueueRemainingTime(skill.skill_id)
               return (

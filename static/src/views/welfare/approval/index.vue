@@ -281,11 +281,13 @@
           formatter: (row: AppRow) =>
             h('div', { class: 'flex items-center gap-1' }, [
               h(ArtButtonTable, {
+                target: row.character_name,
                 label: t('welfareApproval.deliverBtn'),
                 elType: 'success',
                 onClick: () => handleDeliver(row)
               }),
               h(ArtButtonTable, {
+                target: row.character_name,
                 label: t('welfareApproval.rejectBtn'),
                 elType: 'danger',
                 onClick: () => handleReject(row)
@@ -337,7 +339,11 @@
                 width: 80,
                 fixed: 'right' as const,
                 formatter: (row: AppRow) =>
-                  h(ArtButtonTable, { type: 'delete', onClick: () => handleDeleteHistory(row) })
+                  h(ArtButtonTable, {
+                    target: row.character_name,
+                    type: 'delete',
+                    onClick: () => handleDeleteHistory(row)
+                  })
               }
             ]
           : [])
@@ -406,9 +412,15 @@
 
   async function handleReject(row: AppRow) {
     try {
-      await ElMessageBox.confirm(t('welfareApproval.rejectConfirm', { name: row.character_name }), {
-        type: 'warning'
-      })
+      await ElMessageBox.confirm(
+        t('welfareApproval.rejectConfirm', { name: `${row.character_name} #${row.id}` }),
+        t('common.rejectRequest'),
+        {
+          confirmButtonText: t('common.rejectRequest'),
+          cancelButtonText: t('common.cancel'),
+          type: 'warning'
+        }
+      )
     } catch {
       return
     }
@@ -428,8 +440,14 @@
   async function handleDeleteHistory(row: AppRow) {
     try {
       await ElMessageBox.confirm(
-        t('welfareApproval.deleteHistoryConfirm', { name: row.character_name }),
-        { type: 'warning' }
+        t('welfareApproval.deleteHistoryConfirm', { name: `${row.character_name} #${row.id}` }),
+        t('common.deleteRequest'),
+        {
+          type: 'error',
+          confirmButtonText: t('common.deleteRequest'),
+          cancelButtonText: t('common.cancel'),
+          confirmButtonClass: 'el-button--danger'
+        }
       )
     } catch {
       return

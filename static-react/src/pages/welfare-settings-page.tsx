@@ -1,3 +1,7 @@
+import { confirmAction } from '@/feedback/service'
+import { Tabs, TabsContent, TabsTrigger, TabsList } from '@/components/ui/tabs'
+import { DataTable } from '@/components/ui/data-table'
+import { useBusinessPage } from '@/hooks/use-business-page'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -6,15 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   adminCreateWelfare,
   adminDeleteWelfare,
@@ -35,7 +31,7 @@ import type {
   WelfareItem,
   WelfareCreateInput as CreateParams,
 } from '@/api/generated/client'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -43,10 +39,10 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export function WelfareSettingsPage() {
   const { t } = useI18n()
-  const [loading, setLoading] = useState(true)
+
   const [error, setError] = useState<string | null>(null)
-  const [items, setItems] = useState<WelfareItem[]>([])
-  const [config, setConfig] = useState<AutoApproveConfig | null>(null)
+
+  const [draft, setConfig] = useState<AutoApproveConfig | null>(null)
   const [activeTab, setActiveTab] = useState<'welfares' | 'config'>('welfares')
   const [dialogVisible, setDialogVisible] = useState(false)
   const [editingId, setEditingId] = useState(0)
@@ -69,37 +65,21 @@ export function WelfareSettingsPage() {
     sort_order: 0,
   })
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [welfares, autoApproveConfig] = await Promise.all([
-        unwrapContract(adminListWelfares({ current: 1, size: 200 }), 'list welfares failed'),
-        unwrapContract(adminGetWelfareSettings(), 'fetch welfare config failed'),
-      ])
-      setItems(welfares.list ?? [])
-      setConfig(autoApproveConfig)
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('welfareSettings.loadFailed')))
-      setItems([])
-      setConfig(null)
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadData()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [loadData])
-
-  const orderedItems = useMemo(
-    () => [...items].sort((left, right) => left.sort_order - right.sort_order),
-    [items]
+  const [page, setPage] = useState(1)
+  const listRequest = useCallback(
+    () => unwrapContract(adminListWelfares({ current: page, size: 200 }), 'list welfares failed'),
+    [page]
   )
-
+  const configRequest = useCallback(
+    () => unwrapContract(adminGetWelfareSettings(), 'fetch welfare config failed'),
+    []
+  )
+  const list = useBusinessPage(listRequest)
+  const settings = useBusinessPage(configRequest)
+  const config = draft ?? settings.data
+  const orderedItems = [...(list.data?.list ?? [])].sort((a, b) => a.sort_order - b.sort_order)
+  const current = activeTab === 'config' ? settings : list
+  const [moving, setMoving] = useState(false)
   const openCreate = () => {
     setEditingId(0)
     setForm({
@@ -115,7 +95,7 @@ export function WelfareSettingsPage() {
       require_evidence: false,
       example_evidence: '',
       status: 1,
-      sort_order: orderedItems.length,
+      sort_order: list.data?.total ?? orderedItems.length,
     })
     setDialogVisible(true)
   }
@@ -162,7 +142,7 @@ export function WelfareSettingsPage() {
         await unwrapContract(adminCreateWelfare(payload), 'create welfare failed')
       }
       setDialogVisible(false)
-      await loadData()
+      list.retry()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('welfareSettings.saveFailed')))
     } finally {
@@ -170,11 +150,19 @@ export function WelfareSettingsPage() {
     }
   }
 
-  const remove = async (id: number) => {
-    if (!window.confirm(t('welfareSettings.deleteConfirm'))) return
+  const remove = async (id: number, name: string) => {
+    if (
+      !(await confirmAction({
+        title: t('common.delete'),
+        message: `${name} #${id} · ${t('welfareSettings.deleteConfirm')}`,
+        confirmText: t('common.delete'),
+        cancelText: t('common.cancel'),
+      }))
+    )
+      return
     try {
       await unwrapContract(adminDeleteWelfare({ id }), 'delete welfare failed')
-      await loadData()
+      list.retry()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('welfareSettings.deleteFailed')))
     }
@@ -190,11 +178,18 @@ export function WelfareSettingsPage() {
 
     const [moved] = nextItems.splice(currentIndex, 1)
     nextItems.splice(swapIndex, 0, moved)
-    setItems(nextItems.map((item, index) => ({ ...item, sort_order: index })))
-    await unwrapContract(
-      adminReorderWelfares({ ids: nextItems.map((item) => item.id) }),
-      'reorder welfare failed'
-    )
+    setMoving(true)
+    try {
+      await unwrapContract(
+        adminReorderWelfares({ ids: nextItems.map((item) => item.id) }),
+        'reorder welfare failed'
+      )
+      list.retry()
+    } catch (e) {
+      setError(getErrorMessage(e, t('welfareSettings.saveFailed')))
+    } finally {
+      setMoving(false)
+    }
   }
 
   const handleExampleUpload = async (file: File) => {
@@ -242,135 +237,147 @@ export function WelfareSettingsPage() {
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('welfareSettings.loading')}</p>
-      ) : null}
-
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={activeTab === 'welfares' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('welfares')}
-          >
-            {t('welfareSettings.welfareListTab')}
-          </Button>
-          <Button
-            type="button"
-            variant={activeTab === 'config' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('config')}
-          >
-            {t('welfareSettings.autoApproveConfigTab')}
-          </Button>
-        </div>
-
-        {activeTab === 'welfares' ? (
-          <div className="mt-4 overflow-x-auto">
-            <Table className="min-w-full text-sm">
-              <TableHeader>
-                <TableRow className="border-b bg-muted/40 text-left">
-                  <TableHead className="px-3 py-2">#</TableHead>
-                  <TableHead className="px-3 py-2">{t('welfareSettings.columns.name')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('welfareSettings.columns.mode')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('welfareSettings.columns.status')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('welfareSettings.columns.sort')}</TableHead>
-                  <TableHead className="px-3 py-2">
-                    {t('welfareSettings.columns.actions')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orderedItems.map((item, index) => (
-                  <TableRow key={item.id} className="border-b">
-                    <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                    <TableCell className="px-3 py-2">
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-xs text-muted-foreground">{item.description || '-'}</div>
-                    </TableCell>
-                    <TableCell className="px-3 py-2">{item.dist_mode}</TableCell>
-                    <TableCell className="px-3 py-2">{item.status}</TableCell>
-                    <TableCell className="px-3 py-2">{item.sort_order}</TableCell>
-                    <TableCell className="px-3 py-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void moveItem(item.id, 'up')}
-                        >
-                          {t('welfareSettings.moveUp')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void moveItem(item.id, 'down')}
-                        >
-                          {t('welfareSettings.moveDown')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openEdit(item)}
-                        >
-                          {t('common.edit')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void remove(item.id)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!loading && orderedItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
-                      {t('welfareSettings.empty')}
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-              </TableBody>
-            </Table>
-          </div>
-        ) : null}
-
-        {activeTab === 'config' ? (
-          <div className="mt-4 max-w-lg space-y-4">
-            <label className="space-y-2 block">
-              <span className="text-sm text-muted-foreground">
-                {t('welfareSettings.autoApproveThreshold')}
-              </span>
-              <Input
-                type="number"
-                value={String(config?.auto_approve_fuxi_coin_threshold ?? 0)}
-                onChange={(event) =>
-                  setConfig((current) =>
-                    current
-                      ? { ...current, auto_approve_fuxi_coin_threshold: Number(event.target.value) }
-                      : current
-                  )
-                }
-              />
-            </label>
-            <Button
-              type="button"
-              onClick={() => void saveConfig()}
-              isDisabled={configSaving || !config}
-            >
-              {configSaving ? t('welfareSettings.saving') : t('welfareSettings.saveConfig')}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key === 'config' ? 'config' : 'welfares')}
+      >
+        <TabsList
+          className="max-w-full flex-wrap group-data-horizontal/tabs:h-auto"
+          aria-label={t('welfareSettings.title')}
+        >
+          <TabsTrigger id="welfares">{t('welfareSettings.welfareListTab')}</TabsTrigger>
+          <TabsTrigger id="config">{t('welfareSettings.autoApproveConfigTab')}</TabsTrigger>
+        </TabsList>
+        {activeTab === 'config' && current.loading && <p>{t('welfareSettings.loading')}</p>}
+        {activeTab === 'config' && current.failed && (
+          <p role="alert">
+            {t('welfareSettings.loadFailed')}
+            <Button onPress={current.retry}>{t('businessList.retry')}</Button>
+          </p>
+        )}
+        <TabsContent id="welfares" className="min-w-0">
+          <DataTable
+            ariaLabel={t('welfareSettings.welfareListTab')}
+            data={orderedItems}
+            getRowId={(row) => String(row.id)}
+            loading={list.loading || moving}
+            loadingText={t('welfareSettings.loading')}
+            emptyText={t('welfareSettings.empty')}
+            error={list.failed ? t('welfareSettings.loadFailed') : null}
+            onRetry={list.retry}
+            pagination={
+              list.data
+                ? { page, pageSize: 200, total: list.data.total, onPageChange: setPage }
+                : undefined
+            }
+            columns={[
+              {
+                id: 'number',
+                header: '#',
+                cell: ({ row: { index } }) => (page - 1) * 200 + index + 1,
+              },
+              {
+                id: 'name',
+                header: t('welfareSettings.columns.name'),
+                cell: ({ row: { original: item } }) => (
+                  <>
+                    <div className="font-medium">{item.name}</div>
+                    <div className="text-xs text-muted-foreground">{item.description || '-'}</div>
+                  </>
+                ),
+              },
+              {
+                id: 'mode',
+                header: t('welfareSettings.columns.mode'),
+                cell: ({ row: { original: item } }) => item.dist_mode,
+              },
+              {
+                id: 'status',
+                header: t('welfareSettings.columns.status'),
+                cell: ({ row: { original: item } }) => item.status,
+              },
+              {
+                id: 'sort',
+                header: t('welfareSettings.columns.sort'),
+                cell: ({ row: { original: item } }) => item.sort_order,
+              },
+              {
+                id: 'actions',
+                header: t('welfareSettings.columns.actions'),
+                cell: ({ row: { original: item, index } }) => (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      isDisabled={moving || index === 0}
+                      onClick={() => void moveItem(item.id, 'up')}
+                    >
+                      {t('welfareSettings.moveUp')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      isDisabled={moving || index === orderedItems.length - 1}
+                      onClick={() => void moveItem(item.id, 'down')}
+                    >
+                      {t('welfareSettings.moveDown')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openEdit(item)}
+                    >
+                      {t('common.edit')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void remove(item.id, item.name)}
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </TabsContent>
+        <TabsContent id="config">
+          {config ? (
+            <div className="mt-4 max-w-lg space-y-4">
+              <label className="space-y-2 block">
+                <span className="text-sm text-muted-foreground">
+                  {t('welfareSettings.autoApproveThreshold')}
+                </span>
+                <Input
+                  type="number"
+                  value={String(config?.auto_approve_fuxi_coin_threshold ?? 0)}
+                  onChange={(event) =>
+                    setConfig({
+                      ...config,
+                      auto_approve_fuxi_coin_threshold: Number(event.target.value),
+                    })
+                  }
+                />
+              </label>
+              <Button
+                type="button"
+                onClick={() => void saveConfig()}
+                isDisabled={configSaving || !config}
+              >
+                {configSaving ? t('welfareSettings.saving') : t('welfareSettings.saveConfig')}
+              </Button>
+            </div>
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
       {dialogVisible ? (
-        <ShopDialog
+        <FormDialog
           open={dialogVisible}
           title={editingId > 0 ? t('welfareSettings.edit') : t('welfareSettings.create')}
           onClose={() => setDialogVisible(false)}
@@ -524,7 +531,7 @@ export function WelfareSettingsPage() {
               </Button>
             </div>
           </div>
-        </ShopDialog>
+        </FormDialog>
       ) : null}
     </section>
   )

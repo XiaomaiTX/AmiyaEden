@@ -1,3 +1,4 @@
+import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
   Select,
   SelectContent,
@@ -23,6 +24,7 @@ import type { InfoShipResponse } from '@/api/generated/client'
 
 export function InfoShipsPage() {
   const { t } = useI18n()
+  const language = useInfoLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [characters, setCharacters] = useState<EveCharacter[]>([])
@@ -70,10 +72,13 @@ export function InfoShipsPage() {
       setError(null)
       try {
         const data = await unwrapContract(
-          getCharacterShips({ character_id: selectedCharacterId, language: 'en' }),
+          getCharacterShips({ character_id: selectedCharacterId, language }),
           'fetch ships failed'
         )
-        if (!cancelled) setShips(data)
+        if (!cancelled) {
+          setShips(data)
+          setSelectedGroup('')
+        }
       } catch {
         if (!cancelled) {
           setError(t('infoShips.loadShipsFailed'))
@@ -88,7 +93,7 @@ export function InfoShipsPage() {
     return () => {
       cancelled = true
     }
-  }, [selectedCharacterId, t])
+  }, [selectedCharacterId, language, t])
 
   const groupOptions = useMemo(() => {
     const groups = new Set((ships?.ships ?? []).map((item) => item.group_name).filter(Boolean))
@@ -110,10 +115,13 @@ export function InfoShipsPage() {
           {t('infoShips.selectCharacter')}
         </label>
         <Select
+          aria-label={t('infoShips.selectCharacter')}
           selectedKey={String(selectedCharacterId ?? '')}
-          onSelectionChange={(key) =>
-            ((value) => setSelectedCharacterId(Number(value)))(String(key))
-          }
+          onSelectionChange={(key) => {
+            setSelectedCharacterId(Number(key))
+            setSelectedGroup('')
+            setShips(null)
+          }}
         >
           <SelectTrigger id="ships-character" className="h-8">
             <SelectValue />
@@ -131,6 +139,7 @@ export function InfoShipsPage() {
           {t('infoShips.group')}
         </label>
         <Select
+          aria-label={t('infoShips.group')}
           selectedKey={String(selectedGroup ?? '')}
           onSelectionChange={(key) => ((value) => setSelectedGroup(value))(String(key))}
         >
@@ -165,7 +174,9 @@ export function InfoShipsPage() {
           </div>
 
           {!loading && visibleShips.length === 0 ? (
-            <p className="text-sm">{t('infoShips.empty')}</p>
+            <p className="text-sm">
+              {t(selectedGroup ? 'businessList.noMatch' : 'infoShips.empty')}
+            </p>
           ) : null}
 
           <div className="overflow-x-auto rounded-lg border bg-card">

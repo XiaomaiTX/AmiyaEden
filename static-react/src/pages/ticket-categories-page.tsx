@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import {
   Table,
   TableHeader,
@@ -21,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import type { UpsertCategoryParams } from '@/types/api/ticket'
 import type { TicketCategory } from '@/api/generated/client'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -122,9 +123,16 @@ export function TicketCategoriesPage() {
     }
   }
 
-  const remove = async (id: number) => {
+  const remove = async (id: number, name: string) => {
     if (!canManageCategories) return
-    if (!window.confirm(t('ticketCategories.deleteConfirm'))) {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.deleteCategory'),
+        message: `${name} · ${t('ticketCategories.deleteConfirm')}`,
+        confirmText: t('adminActions.deleteCategory'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -205,7 +213,7 @@ export function TicketCategoriesPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => void remove(category.id)}
+                          onClick={() => void remove(category.id, category.name)}
                           isDisabled={deletingId === category.id}
                         >
                           {t('common.delete')}
@@ -228,7 +236,7 @@ export function TicketCategoriesPage() {
       </div>
 
       {visible ? (
-        <ShopDialog
+        <FormDialog
           open={visible}
           title={editingId > 0 ? t('ticketCategories.edit') : t('ticketCategories.create')}
           onClose={() => setVisible(false)}
@@ -303,7 +311,7 @@ export function TicketCategoriesPage() {
               </Button>
             </div>
           </div>
-        </ShopDialog>
+        </FormDialog>
       ) : null}
     </section>
   )

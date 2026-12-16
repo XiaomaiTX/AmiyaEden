@@ -5,100 +5,52 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useEffect, useMemo, useState } from 'react'
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useBusinessPage } from '@/hooks/use-business-page'
+import { formatTime } from '@/lib/format'
+import { formatIskPlain } from '@/lib/isk'
+import { Button } from '@/components/ui/button'
+import { useCallback, useState } from 'react'
 import { listMyEveCharacters } from '@/api/generated/client'
 import { getWalletJournal } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
 import { useI18n } from '@/i18n'
 import { formatJournalTypeLabel } from '@/lib/wallet-journal-type'
-import type { EveCharacter } from '@/types/api/auth'
-import type { InfoWalletResponse } from '@/api/generated/client'
-
 import { WalletAnalyticsSection } from './info-wallet-analytics/wallet-analytics-section'
-
-const PAGE_SIZE = 50
 
 export function InfoWalletPage() {
   const { t } = useI18n()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [characters, setCharacters] = useState<EveCharacter[]>([])
-  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null)
+  const getCharacters = useCallback(
+    () => unwrapContract(listMyEveCharacters(), 'fetch characters failed'),
+    []
+  )
+  const roster = useBusinessPage(getCharacters)
+  const characters = roster.data ?? []
+  const [choice, setSelectedCharacterId] = useState<number>()
+  const selectedCharacterId = choice ?? characters[0]?.character_id
   const [selectedRefType, setSelectedRefType] = useState('')
-  const [wallet, setWallet] = useState<InfoWalletResponse | null>(null)
-
-  const refTypeOptions = useMemo(() => wallet?.ref_types ?? [], [wallet?.ref_types])
-
-  useEffect(() => {
-    let cancelled = false
-
-    const loadCharacters = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const list = await unwrapContract(listMyEveCharacters(), 'fetch characters failed').then(
-          (data) => data ?? []
-        )
-        if (cancelled) return
-        setCharacters(list)
-        if (list.length > 0) {
-          setSelectedCharacterId(list[0].character_id)
-        } else {
-          setLoading(false)
-        }
-      } catch {
-        if (!cancelled) {
-          setError(t('infoWallet.loadCharactersFailed'))
-          setLoading(false)
-        }
-      }
-    }
-
-    void loadCharacters()
-    return () => {
-      cancelled = true
-    }
-  }, [t])
-
-  useEffect(() => {
-    if (!selectedCharacterId) return
-    let cancelled = false
-
-    const loadWallet = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const data = await unwrapContract(
-          getWalletJournal({
-            character_id: selectedCharacterId,
-            page: 1,
-            page_size: PAGE_SIZE,
-            ref_types: selectedRefType ? [selectedRefType] : undefined,
-          }),
-          'fetch wallet failed'
-        )
-        if (!cancelled) setWallet(data)
-      } catch {
-        if (!cancelled) setError(t('infoWallet.loadWalletFailed'))
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    void loadWallet()
-    return () => {
-      cancelled = true
-    }
-  }, [selectedCharacterId, selectedRefType, t])
-
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
+  const request = useCallback(
+    () =>
+      unwrapContract(
+        getWalletJournal({
+          character_id: selectedCharacterId,
+          page,
+          page_size: pageSize,
+          ref_types: selectedRefType ? [selectedRefType] : undefined,
+        }),
+        'fetch wallet failed'
+      ),
+    [selectedCharacterId, page, pageSize, selectedRefType]
+  )
+  const {
+    data: wallet,
+    loading,
+    failed,
+    retry,
+  } = useBusinessPage(selectedCharacterId ? request : null)
+  const refTypeOptions = wallet?.ref_types ?? (selectedRefType ? [selectedRefType] : [])
   return (
     <section className="space-y-4">
       <h1 className="text-xl font-semibold">{t('infoWallet.title')}</h1>
@@ -108,10 +60,13 @@ export function InfoWalletPage() {
           {t('infoWallet.selectCharacter')}
         </label>
         <Select
+          aria-label={t('infoWallet.selectCharacter')}
           selectedKey={String(selectedCharacterId ?? '')}
-          onSelectionChange={(key) =>
-            ((value) => setSelectedCharacterId(Number(value)))(String(key))
-          }
+          onSelectionChange={(key) => {
+            setSelectedCharacterId(Number(key))
+            setPage(1)
+            setSelectedRefType('')
+          }}
         >
           <SelectTrigger id="wallet-character" className="h-8">
             <SelectValue />
@@ -129,8 +84,12 @@ export function InfoWalletPage() {
           {t('infoWallet.refType')}
         </label>
         <Select
+          aria-label={t('infoWallet.refType')}
           selectedKey={String(selectedRefType ?? '')}
-          onSelectionChange={(key) => ((value) => setSelectedRefType(value))(String(key))}
+          onSelectionChange={(key) => {
+            setSelectedRefType(String(key))
+            setPage(1)
+          }}
         >
           <SelectTrigger id="wallet-ref-type" className="h-8">
             <SelectValue />
@@ -146,48 +105,94 @@ export function InfoWalletPage() {
         </Select>
       </div>
 
-      {loading ? <p className="text-sm">{t('infoWallet.loading')}</p> : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-
-      {wallet ? (
+      {roster.loading && <p>{t('infoWallet.loading')}</p>}
+      {roster.failed && (
+        <div role="alert">
+          {t('infoWallet.loadCharactersFailed')}
+          <Button onPress={roster.retry}>{t('businessList.retry')}</Button>
+        </div>
+      )}
+      {wallet && (
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{t('infoWallet.balance')}</p>
+          <p className="mt-1 text-2xl font-semibold">
+            {formatIskPlain(wallet.balance)} {t('common.isk')}
+          </p>
+        </div>
+      )}
+      {selectedCharacterId && (
         <>
-          <div className="rounded-lg border bg-card p-4">
-            <p className="text-sm text-muted-foreground">{t('infoWallet.balance')}</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {Intl.NumberFormat().format(wallet.balance)} {t('common.isk')}
-            </p>
-          </div>
-
-          <WalletAnalyticsSection characterId={selectedCharacterId} />
-
-          <div className="overflow-x-auto rounded-lg border bg-card">
-            <Table className="min-w-full text-sm">
-              <TableHeader>
-                <TableRow className="border-b bg-muted/40 text-left">
-                  <TableHead className="px-3 py-2">{t('infoWallet.columns.date')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('infoWallet.columns.refType')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('infoWallet.columns.amount')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('infoWallet.columns.balance')}</TableHead>
-                  <TableHead className="px-3 py-2">{t('infoWallet.columns.description')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {wallet.journals.map((row) => (
-                  <TableRow key={row.id} className="border-b">
-                    <TableCell className="px-3 py-2">{row.date}</TableCell>
-                    <TableCell className="px-3 py-2">
-                      {formatJournalTypeLabel(row.ref_type, t)}
-                    </TableCell>
-                    <TableCell className="px-3 py-2">{row.amount}</TableCell>
-                    <TableCell className="px-3 py-2">{row.balance}</TableCell>
-                    <TableCell className="px-3 py-2">{row.description}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <WalletAnalyticsSection key={selectedCharacterId} characterId={selectedCharacterId} />
+          <DataTable
+            variant="ledger"
+            ariaLabel={t('infoWallet.title')}
+            data={wallet?.journals ?? []}
+            getRowId={(row) => String(row.id)}
+            loading={loading}
+            error={failed ? t('infoWallet.loadWalletFailed') : null}
+            loadingText={t('infoWallet.loading')}
+            emptyText={t(selectedRefType ? 'businessList.noMatch' : 'businessList.noJournal')}
+            onRetry={retry}
+            onClearFilters={
+              selectedRefType
+                ? () => {
+                    setSelectedRefType('')
+                    setPage(1)
+                  }
+                : undefined
+            }
+            pagination={
+              wallet
+                ? {
+                    page,
+                    pageSize,
+                    total: wallet.total,
+                    onPageChange: setPage,
+                    onPageSizeChange: (size) => {
+                      setPageSize(size)
+                      setPage(1)
+                    },
+                    pageSizeOptions: [20, 50, 100, 200],
+                    previousLabel: t('businessList.previous'),
+                    nextLabel: t('businessList.next'),
+                    pageSizeLabel: t('infoContracts.pageSize'),
+                  }
+                : undefined
+            }
+            columns={[
+              {
+                id: 'date',
+                header: t('infoWallet.columns.date'),
+                cell: ({ row }) => formatTime(row.original.date),
+              },
+              {
+                id: 'type',
+                header: t('infoWallet.columns.refType'),
+                cell: ({ row }) => formatJournalTypeLabel(row.original.ref_type, t),
+              },
+              {
+                id: 'amount',
+                header: t('infoWallet.columns.amount'),
+                cell: ({ row }) => (
+                  <div className="text-right tabular-nums">
+                    {formatIskPlain(row.original.amount)}
+                  </div>
+                ),
+              },
+              {
+                id: 'balance',
+                header: t('infoWallet.columns.balance'),
+                cell: ({ row }) => (
+                  <div className="text-right tabular-nums">
+                    {formatIskPlain(row.original.balance)}
+                  </div>
+                ),
+              },
+              { accessorKey: 'description', header: t('infoWallet.columns.description') },
+            ]}
+          />
         </>
-      ) : null}
+      )}
     </section>
   )
 }

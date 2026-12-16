@@ -207,11 +207,13 @@
           formatter: (row: Order) =>
             h('div', { class: 'flex gap-1' }, [
               h(ArtButtonTable, {
+                target: row.order_no,
                 label: t('shopAdmin.orders.deliverButton'),
                 elType: 'success',
                 onClick: () => openDeliverDialog(row)
               }),
               h(ArtButtonTable, {
+                target: row.order_no,
                 label: t('shopAdmin.orders.rejectButton'),
                 elType: 'danger',
                 onClick: () => openRejectDialog(row)

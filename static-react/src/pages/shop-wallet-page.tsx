@@ -1,21 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { walletReason } from '@/lib/wallet-reason'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getMyShopWallet, listMyShopWalletTransactions } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
@@ -45,13 +31,14 @@ export function ShopWalletPage() {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [transactions, setTransactions] = useState<WalletTransaction[]>([])
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [total, setTotal] = useState(0)
   const [refreshSeed, setRefreshSeed] = useState(0)
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
+  const request = useRef(0)
 
   const loadData = useCallback(async () => {
+    const current = ++request.current
     setLoading(true)
     setError(null)
     try {
@@ -62,26 +49,30 @@ export function ShopWalletPage() {
           'fetch shop wallet transactions failed'
         ),
       ])
+      if (current !== request.current) return
       setWallet(walletResponse)
       setTransactions(transactionResponse.list ?? [])
       setTotal(transactionResponse.total ?? 0)
-      setPage(transactionResponse.page ?? page)
-      setPageSize(transactionResponse.pageSize ?? pageSize)
     } catch (caughtError) {
+      if (current !== request.current) return
       setError(getErrorMessage(caughtError, t('shopWallet.loadFailed')))
       setWallet(null)
       setTransactions([])
       setTotal(0)
     } finally {
-      setLoading(false)
+      if (current === request.current) setLoading(false)
     }
   }, [page, pageSize, t])
 
   useEffect(() => {
+    const generation = request
     const timer = window.setTimeout(() => {
       void loadData()
     }, 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      generation.current++
+    }
   }, [loadData, refreshSeed])
 
   return (
@@ -95,15 +86,13 @@ export function ShopWalletPage() {
           <Button
             type="button"
             variant="outline"
+            isDisabled={loading}
             onClick={() => setRefreshSeed((current) => current + 1)}
           >
             {t('common.refresh')}
           </Button>
         </div>
       </div>
-
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? <p className="text-sm text-muted-foreground">{t('shopWallet.loading')}</p> : null}
 
       <div className="rounded-lg border bg-card p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -123,103 +112,77 @@ export function ShopWalletPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">
-          {t('shopWallet.transactionsTitle')} ({total})
-        </div>
-        <div className="overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.createdAt')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.refType')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.amount')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.balanceAfter')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.reason')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopWallet.columns.operator')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transactions.map((row) => (
-                <TableRow key={row.id} className="border-b">
-                  <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge variant={refTypeVariant(row.ref_type)}>
-                      {refTypeLabel(t, row.ref_type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2 font-medium">
-                    <span className={row.amount >= 0 ? 'text-success' : 'text-destructive'}>
-                      {formatSignedCoin(row.amount)} {t('shop.currency')}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    {formatCoin(row.balance_after)} {t('shop.currency')}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{walletReason(row, t)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    {row.operator_name || row.operator_id || '-'}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!loading && transactions.length === 0 ? (
-                <TableRow>
-                  <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
-                    {t('shopWallet.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={transactions.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <h2 className="font-medium">{t('shopWallet.transactionsTitle')}</h2>
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('shopWallet.transactionsTitle')}
+        data={transactions}
+        getRowId={(row) => String(row.id)}
+        loading={loading}
+        error={error}
+        loadingText={t('shopWallet.loading')}
+        emptyText={t('shopWallet.empty')}
+        onRetry={loadData}
+        columns={[
+          {
+            accessorKey: 'created_at',
+            header: t('shopWallet.columns.createdAt'),
+            cell: ({ row }) => formatDateTime(row.original.created_at),
+          },
+          {
+            accessorKey: 'ref_type',
+            header: t('shopWallet.columns.refType'),
+            cell: ({ row }) => (
+              <Badge variant={refTypeVariant(row.original.ref_type)}>
+                {refTypeLabel(t, row.original.ref_type)}
+              </Badge>
+            ),
+          },
+          {
+            accessorKey: 'amount',
+            header: () => <div className="text-right">{t('shopWallet.columns.amount')}</div>,
+            cell: ({ row }) => (
+              <div
+                className={`text-right font-medium tabular-nums ${row.original.amount >= 0 ? 'text-success' : 'text-destructive'}`}
+              >
+                {formatSignedCoin(row.original.amount)} {t('shop.currency')}
+              </div>
+            ),
+          },
+          {
+            accessorKey: 'balance_after',
+            header: () => <div className="text-right">{t('shopWallet.columns.balanceAfter')}</div>,
+            cell: ({ row }) => (
+              <div className="text-right tabular-nums">
+                {formatCoin(row.original.balance_after)} {t('shop.currency')}
+              </div>
+            ),
+          },
+          {
+            id: 'reason',
+            header: t('shopWallet.columns.reason'),
+            cell: ({ row }) => walletReason(row.original, t),
+          },
+          {
+            id: 'operator',
+            header: t('shopWallet.columns.operator'),
+            cell: ({ row }) => row.original.operator_name || row.original.operator_id || '-',
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
+      />
     </section>
   )
 }

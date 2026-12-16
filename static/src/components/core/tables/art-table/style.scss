@@ -95,11 +95,13 @@
 }
 
 // 移动端分页
-@media (width <= 640px) {
+.pagination {
+  flex-wrap: wrap;
+  gap: 6px;
   :deep(.el-pagination) {
     display: flex;
     flex-wrap: wrap;
-    gap: 15px 0;
+    gap: 6px 0;
     align-items: center;
     justify-content: center;
   }

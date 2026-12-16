@@ -2,24 +2,24 @@
 <template>
   <div>
     <!-- 页头操作区 -->
-    <ElCard class="mb-4" shadow="never">
-      <div class="flex items-center justify-between">
+    <div class="mb-4">
+      <div class="flex flex-wrap gap-2 items-center justify-between">
         <div>
           <div class="text-base font-semibold">{{ t('autoRolePage.title') }}</div>
           <div class="mt-1 text-sm text-gray-500">
             {{ t('autoRolePage.description') }}
           </div>
         </div>
-        <ElButton type="primary" :loading="syncLoading" @click="handleTriggerSync">
+        <ElButton plain :loading="syncLoading" @click="handleTriggerSync">
           {{ t('autoRolePage.triggerSync') }}
         </ElButton>
       </div>
-    </ElCard>
+    </div>
 
-    <ElTabs v-model="activeTab" type="border-card">
+    <ElTabs v-model="activeTab">
       <!-- ─── Tab 1：军团职位映射 ─── -->
       <ElTabPane :label="t('autoRolePage.tabs.esiRole')" name="esi-role">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap gap-2 items-center justify-between mb-3">
           <span class="text-sm text-gray-500">
             {{ t('autoRolePage.descriptions.esiRole') }}
           </span>
@@ -28,7 +28,7 @@
           </ElButton>
         </div>
 
-        <ElTable v-loading="esiRoleLoading" :data="esiRoleMappings" border stripe>
+        <ElTable v-loading="esiRoleLoading" :data="esiRoleMappings" stripe>
           <ElTableColumn :label="t('autoRolePage.columns.index')" type="index" width="60" />
           <ElTableColumn :label="t('autoRolePage.columns.esiRole')" prop="esi_role" min-width="200">
             <template #default="{ row }">
@@ -67,7 +67,7 @@
 
       <!-- ─── Tab 2：头衔映射 ─── -->
       <ElTabPane :label="t('autoRolePage.tabs.title')" name="title">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap gap-2 items-center justify-between mb-3">
           <span class="text-sm text-gray-500">
             {{ t('autoRolePage.descriptions.title') }}
           </span>
@@ -76,7 +76,7 @@
           </ElButton>
         </div>
 
-        <ElTable v-loading="titleLoading" :data="titleMappings" border stripe>
+        <ElTable v-loading="titleLoading" :data="titleMappings" stripe>
           <ElTableColumn :label="t('autoRolePage.columns.index')" type="index" width="60" />
           <ElTableColumn
             :label="t('autoRolePage.columns.corporationId')"
@@ -202,7 +202,7 @@
               :label="t.title_name || $t('autoRolePage.titleFallback', { id: t.title_id })"
               :value="`${t.corporation_id}_${t.title_id}`"
             >
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap gap-2 items-center justify-between">
                 <span>{{
                   t.title_name || $t('autoRolePage.titleFallback', { id: t.title_id })
                 }}</span>

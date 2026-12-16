@@ -1,3 +1,5 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
   Select,
   SelectContent,
@@ -102,12 +104,13 @@ function ContractMeta({ label, value }: { label: string; value: string }) {
 
 export function InfoContractsPage() {
   const { t } = useI18n()
+  const language = useInfoLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [contracts, setContracts] = useState<InfoContractListItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [filterType, setFilterType] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [refreshToken, setRefreshToken] = useState(0)
@@ -131,7 +134,7 @@ export function InfoContractsPage() {
             size: pageSize,
             type: filterType || undefined,
             status: filterStatus || undefined,
-            language: 'en',
+            language,
           }),
           'fetch contracts failed'
         )
@@ -143,7 +146,6 @@ export function InfoContractsPage() {
         setContracts(response.list)
         setTotal(response.total)
         setPage(response.page)
-        setPageSize(response.pageSize)
       } catch (caughtError) {
         if (!cancelled) {
           setError(getErrorMessage(caughtError, t('infoContracts.loadFailed')))
@@ -162,7 +164,7 @@ export function InfoContractsPage() {
     return () => {
       cancelled = true
     }
-  }, [filterStatus, filterType, page, pageSize, refreshToken, t])
+  }, [filterStatus, filterType, page, pageSize, refreshToken, language, t])
 
   useEffect(() => {
     if (!detailOpen || !selectedContract) {
@@ -181,7 +183,7 @@ export function InfoContractsPage() {
           getContractDetail({
             character_id: selectedContract.character_id,
             contract_id: selectedContract.contract_id,
-            language: 'en',
+            language,
           }),
           'fetch contract detail failed'
         )
@@ -205,9 +207,8 @@ export function InfoContractsPage() {
     return () => {
       cancelled = true
     }
-  }, [detailOpen, selectedContract, t])
+  }, [detailOpen, selectedContract, language, t])
 
-  const contractRows = contracts
   const sortedBids = [...(detailData?.bids ?? [])].sort((left, right) => right.amount - left.amount)
 
   return (
@@ -225,6 +226,7 @@ export function InfoContractsPage() {
                 {t('infoContracts.filters.type')}
               </span>
               <Select
+                aria-label={t('infoContracts.filters.type')}
                 selectedKey={String(filterType ?? '')}
                 onSelectionChange={(key) =>
                   ((value) => {
@@ -233,7 +235,7 @@ export function InfoContractsPage() {
                   })(String(key))
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -253,6 +255,7 @@ export function InfoContractsPage() {
                 {t('infoContracts.filters.status')}
               </span>
               <Select
+                aria-label={t('infoContracts.filters.status')}
                 selectedKey={String(filterStatus ?? '')}
                 onSelectionChange={(key) =>
                   ((value) => {
@@ -261,7 +264,7 @@ export function InfoContractsPage() {
                   })(String(key))
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -294,138 +297,132 @@ export function InfoContractsPage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('infoContracts.loading')}</p>
-      ) : null}
-
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">
-          {t('infoContracts.title')} ({total})
-        </div>
-        <div className="overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.type')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.status')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.title')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.price')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.reward')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.owner')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.expiry')}</TableHead>
-                <TableHead className="px-3 py-2">{t('infoContracts.columns.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contractRows.map((contract) => (
-                <TableRow key={contract.contract_id} className="border-b">
-                  <TableCell className="px-3 py-2">
-                    <Badge className={contractTypeTone(contract.type)}>
-                      {formatContractTypeLabel(t, contract.type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge className={contractStatusTone(contract.status)}>
-                      {formatContractStatusLabel(t, contract.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <div className="font-medium">
-                      {contract.title ?? `#${contract.contract_id}`}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {contract.for_corporation
-                        ? t('infoContracts.forCorporation')
-                        : t('infoContracts.forPersonal')}
-                    </div>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    {contract.price == null ? '-' : formatIskPlain(contract.price)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    {contract.reward == null ? '-' : formatIskPlain(contract.reward)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <div>{contract.character_name}</div>
-                    <div className="text-xs text-muted-foreground">{contract.character_id}</div>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatTime(contract.date_expired)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedContract(contract)
-                        setDetailOpen(true)
-                      }}
-                    >
-                      {t('infoContracts.actions.viewDetail')}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!loading && contractRows.length === 0 ? (
-                <TableRow>
-                  <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={8}>
-                    {t('infoContracts.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {t('infoContracts.pagination.page')} {page}/
-          {Math.max(1, Math.ceil(total / pageSize) || 1)}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          -
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={contractRows.length < pageSize || page * pageSize >= total}
-        >
-          +
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('infoContracts.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('infoContracts.title')}
+        data={contracts}
+        getRowId={(row) => `${row.character_id}:${row.contract_id}`}
+        loading={loading}
+        error={error}
+        loadingText={t('infoContracts.loading')}
+        emptyText={t(filterType || filterStatus ? 'businessList.noMatch' : 'infoContracts.empty')}
+        onRetry={() => setRefreshToken((v) => v + 1)}
+        onClearFilters={
+          filterType || filterStatus
+            ? () => {
+                setFilterType('')
+                setFilterStatus('')
                 setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
-
+              }
+            : undefined
+        }
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          pageSizeOptions: [20, 50, 100, 200],
+          previousLabel: t('businessList.previous'),
+          nextLabel: t('businessList.next'),
+          pageSizeLabel: t('infoContracts.pageSize'),
+        }}
+        columns={[
+          {
+            id: 'type',
+            header: t('infoContracts.columns.type'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">
+                <Badge className={contractTypeTone(contract.type)}>
+                  {formatContractTypeLabel(t, contract.type)}
+                </Badge>
+              </div>
+            ),
+          },
+          {
+            id: 'status',
+            header: t('infoContracts.columns.status'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">
+                <Badge className={contractStatusTone(contract.status)}>
+                  {formatContractStatusLabel(t, contract.status)}
+                </Badge>
+              </div>
+            ),
+          },
+          {
+            id: 'title',
+            header: t('infoContracts.columns.title'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">
+                <div className="font-medium">{contract.title ?? `#${contract.contract_id}`}</div>
+                <div className="text-xs text-muted-foreground">
+                  {contract.for_corporation
+                    ? t('infoContracts.forCorporation')
+                    : t('infoContracts.forPersonal')}
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'price',
+            header: t('infoContracts.columns.price'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="text-right tabular-nums">
+                {contract.price == null ? '-' : formatIskPlain(contract.price)}
+              </div>
+            ),
+          },
+          {
+            id: 'reward',
+            header: t('infoContracts.columns.reward'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="text-right tabular-nums">
+                {contract.reward == null ? '-' : formatIskPlain(contract.reward)}
+              </div>
+            ),
+          },
+          {
+            id: 'owner',
+            header: t('infoContracts.columns.owner'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">
+                <div>{contract.character_name}</div>
+                <div className="text-xs text-muted-foreground">{contract.character_id}</div>
+              </div>
+            ),
+          },
+          {
+            id: 'expiry',
+            header: t('infoContracts.columns.expiry'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">{formatTime(contract.date_expired)}</div>
+            ),
+          },
+          {
+            id: 'actions',
+            header: t('infoContracts.columns.actions'),
+            cell: ({ row: { original: contract } }) => (
+              <div className="">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedContract(contract)
+                    setDetailOpen(true)
+                  }}
+                >
+                  {t('infoContracts.actions.viewDetail')}
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
       <Sheet isOpen={detailOpen} onOpenChange={setDetailOpen}>
         <SheetContent className="w-full sm:max-w-2xl">
           <SheetHeader>

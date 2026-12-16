@@ -1,3 +1,5 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useBusinessPage } from '@/hooks/use-business-page'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -6,14 +8,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { listMySrpApplications, getMySrpKillmails } from '@/api/generated/client'
 import { getSrpKillmailDetail, submitSrpApplication } from '@/api/generated/client'
@@ -21,7 +15,6 @@ import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import type {
-  SrpApplication as Application,
   SrpKillmail as FleetKillmailItem,
   SrpKillmailDetail as KillmailDetailResponse,
 } from '@/api/generated/client'
@@ -40,7 +33,17 @@ export function SrpApplyPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [killmails, setKillmails] = useState<FleetKillmailItem[]>([])
-  const [applications, setApplications] = useState<Application[]>([])
+  const [page, setPage] = useState(1)
+  const request = useCallback(
+    () =>
+      unwrapContract(
+        listMySrpApplications({ current: page, size: DEFAULT_LEDGER_PAGE_SIZE }),
+        'fetch my srp applications failed'
+      ),
+    [page]
+  )
+  const list = useBusinessPage(request)
+  const applications = list.data?.list ?? []
   const [selectedKillmailId, setSelectedKillmailId] = useState<number>(0)
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -51,23 +54,16 @@ export function SrpApplyPage() {
     setLoading(true)
     setError(null)
     try {
-      const [killmailList, applicationList] = await Promise.all([
-        unwrapContract(
-          getMySrpKillmails({ limit: 50, exclude_submitted: true }),
-          'fetch my killmails failed'
-        ).then((data) => data ?? []),
-        unwrapContract(
-          listMySrpApplications({ current: 1, size: 20 }),
-          'fetch my srp applications failed'
-        ),
-      ])
+      const killmailList = await unwrapContract(
+        getMySrpKillmails({ limit: 50, exclude_submitted: true }),
+        'fetch my killmails failed'
+      ).then((data) => data ?? [])
       setKillmails(killmailList ?? [])
-      setApplications(applicationList.list ?? [])
+
       setSelectedKillmailId((current) => current || killmailList?.[0]?.killmail_id || 0)
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('srpApply.loadFailed')))
       setKillmails([])
-      setApplications([])
     } finally {
       setLoading(false)
     }
@@ -128,6 +124,8 @@ export function SrpApplyPage() {
         'submit srp application failed'
       )
       setNote('')
+      setPage(1)
+      list.retry()
       await loadData()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('srpApply.submitFailed')))
@@ -197,7 +195,14 @@ export function SrpApplyPage() {
         <div className="rounded-lg border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{t('srpApply.previewTitle')}</h2>
-            <Button type="button" variant="outline" onClick={() => void loadData()}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                list.retry()
+                void loadData()
+              }}
+            >
               {t('common.refresh')}
             </Button>
           </div>
@@ -236,37 +241,54 @@ export function SrpApplyPage() {
 
       <div className="rounded-lg border bg-card p-5">
         <h2 className="text-lg font-semibold">{t('srpApply.myApplications')}</h2>
-        <div className="mt-4 overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">{t('srpApply.columns.killmail')}</TableHead>
-                <TableHead className="px-3 py-2">{t('srpApply.columns.character')}</TableHead>
-                <TableHead className="px-3 py-2">{t('srpApply.columns.ship')}</TableHead>
-                <TableHead className="px-3 py-2">{t('srpApply.columns.reviewStatus')}</TableHead>
-                <TableHead className="px-3 py-2">{t('srpApply.columns.payoutStatus')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {applications.map((application) => (
-                <TableRow key={application.id} className="border-b">
-                  <TableCell className="px-3 py-2">{application.killmail_id}</TableCell>
-                  <TableCell className="px-3 py-2">{application.character_name}</TableCell>
-                  <TableCell className="px-3 py-2">{application.ship_name}</TableCell>
-                  <TableCell className="px-3 py-2">{application.review_status}</TableCell>
-                  <TableCell className="px-3 py-2">{application.payout_status}</TableCell>
-                </TableRow>
-              ))}
-              {!loading && applications.length === 0 ? (
-                <TableRow>
-                  <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={5}>
-                    {t('srpApply.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
+        <DataTable
+          variant="ledger"
+          ariaLabel={t('srpApply.myApplications')}
+          data={applications}
+          getRowId={(row) => String(row.id)}
+          loading={list.loading}
+          loadingText={t('srpApply.loading')}
+          emptyText={t('srpApply.empty')}
+          error={list.failed ? t('srpApply.loadFailed') : null}
+          onRetry={list.retry}
+          pagination={
+            list.data
+              ? {
+                  page,
+                  pageSize: DEFAULT_LEDGER_PAGE_SIZE,
+                  total: list.data.total,
+                  onPageChange: setPage,
+                }
+              : undefined
+          }
+          columns={[
+            {
+              id: 'killmail',
+              header: t('srpApply.columns.killmail'),
+              cell: ({ row: { original: application } }) => application.killmail_id,
+            },
+            {
+              id: 'character',
+              header: t('srpApply.columns.character'),
+              cell: ({ row: { original: application } }) => application.character_name,
+            },
+            {
+              id: 'ship',
+              header: t('srpApply.columns.ship'),
+              cell: ({ row: { original: application } }) => application.ship_name,
+            },
+            {
+              id: 'reviewStatus',
+              header: t('srpApply.columns.reviewStatus'),
+              cell: ({ row: { original: application } }) => application.review_status,
+            },
+            {
+              id: 'payoutStatus',
+              header: t('srpApply.columns.payoutStatus'),
+              cell: ({ row: { original: application } }) => application.payout_status,
+            },
+          ]}
+        />
       </div>
     </section>
   )

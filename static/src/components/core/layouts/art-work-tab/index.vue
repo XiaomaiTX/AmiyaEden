@@ -35,23 +35,30 @@
           :key="item.path"
           :ref="item.path"
           :id="`scroll-li-${index}`"
-          @click="clickTab(item)"
           @contextmenu.prevent="(e: MouseEvent) => showMenu(e, item.path)"
         >
-          <ArtSvgIcon
-            v-show="item.icon"
-            :icon="item.icon"
-            class="text-base mr-1 group-hover:text-theme"
-            :class="item.path === activeTab ? 'text-theme' : 'text-g-600'"
-          />
-          {{ item.customTitle || formatMenuTitle(item.title) }}
-          <span
+          <RouterLink
+            class="inline-flex items-center h-full"
+            :to="tabTarget(item)"
+            :aria-current="item.path === activeTab ? 'page' : undefined"
+          >
+            <ArtSvgIcon
+              v-show="item.icon"
+              :icon="item.icon"
+              class="text-base mr-1 group-hover:text-theme"
+              :class="item.path === activeTab ? 'text-theme' : 'text-g-600'"
+            />
+            {{ item.customTitle || formatMenuTitle(item.title) }}
+          </RouterLink>
+          <button
+            type="button"
+            :aria-label="`${t('common.close')} ${item.customTitle || formatMenuTitle(item.title)}`"
             v-if="list.length > 1 && !item.fixedTab"
             class="inline-flex flex-cc relative ml-0.5 p-1 rounded-full tad-200 hover:bg-g-200"
             @click.stop="closeWorktab('current', item.path)"
           >
             <ArtSvgIcon icon="ri:close-large-fill" class="text-[10px] text-g-600" />
-          </span>
+          </button>
           <div
             v-if="tabStyle === 'tab-google'"
             class="line absolute top-0 bottom-0 left-0 w-px h-4 my-auto bg-g-400 transition-opacity duration-150"
@@ -61,7 +68,9 @@
     </div>
 
     <div class="flex">
-      <div
+      <button
+        type="button"
+        :aria-label="t('common.more')"
         class="flex-cc art-card-xs relative top-0 size-8 leading-8 text-center c-p tad-200 hover:!bg-hover-color"
         :style="{
           borderRadius: 'calc(var(--custom-radius) / 2.5 + 0px)',
@@ -70,7 +79,7 @@
         @click="(e: MouseEvent) => showMenu(e, activeTab)"
       >
         <ArtSvgIcon icon="iconamoon:arrow-down-2-thin" class="text-2xl text-g-700" />
-      </div>
+      </button>
     </div>
 
     <ArtMenuRight
@@ -370,11 +379,11 @@
 
   // 标签页操作逻辑
   const useTabOperations = (adjustPositionAfterClose: () => void) => {
-    const clickTab = (item: WorkTab) => {
-      router.push({
+    const tabTarget = (item: WorkTab) => {
+      return {
         path: item.path,
         query: item.query as LocationQueryRaw
-      })
+      }
     }
 
     const closeWorktab = (type: TabCloseType, tabPath: string) => {
@@ -388,7 +397,13 @@
         all: () => store.removeAll()
       }
 
+      const index = list.value.findIndex((tab) => tab.path === path)
       closeActions[type]?.()
+      if (type === 'current')
+        nextTick(() => {
+          const links = tabsRef.value?.querySelectorAll('a')
+          links?.[Math.min(index, links.length - 1)]?.focus()
+        })
 
       setTimeout(() => {
         adjustPositionAfterClose()
@@ -434,7 +449,7 @@
     }
 
     return {
-      clickTab,
+      tabTarget,
       closeWorktab,
       showMenu,
       handleSelect
@@ -446,7 +461,7 @@
   const { setTransition, autoPositionTab } = useScrolling()
   const { setupEventListeners, cleanupEventListeners, adjustPositionAfterClose } =
     useEventHandlers()
-  const { clickTab, closeWorktab, showMenu, handleSelect } =
+  const { tabTarget, closeWorktab, showMenu, handleSelect } =
     useTabOperations(adjustPositionAfterClose)
 
   // 生命周期

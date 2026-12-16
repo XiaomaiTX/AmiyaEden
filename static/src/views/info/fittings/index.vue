@@ -71,17 +71,32 @@
       <div v-if="groupedFittings.length > 0" class="fittings-groups">
         <div v-for="grp in groupedFittings" :key="grp.groupName" class="market-group-section">
           <!-- 舰船组标题 -->
-          <div class="market-group-header" @click="toggleGroup(grp.groupName)">
-            <span class="mg-arrow" :class="{ expanded: !collapsedGroups.has(grp.groupName) }"
-              >▶</span
-            >
+          <button
+            type="button"
+            :aria-expanded="!collapsedGroups.has(grp.groupName)"
+            :aria-controls="`group-${encodeURIComponent(grp.groupName)}`"
+            class="market-group-header"
+            @click="toggleGroup(grp.groupName)"
+          >
+            <ElIcon
+              aria-hidden="true"
+              :size="14"
+              class="mg-arrow"
+              :class="{ expanded: !collapsedGroups.has(grp.groupName) }"
+              ><ArrowRight
+            /></ElIcon>
             <span class="mg-title">{{ grp.groupName }}</span>
             <span class="mg-count">{{ grp.fittings.length }}</span>
-          </div>
+          </button>
 
           <!-- 装配网格 -->
-          <div v-if="!collapsedGroups.has(grp.groupName)" class="fitting-grid">
-            <div
+          <div
+            :id="`group-${encodeURIComponent(grp.groupName)}`"
+            v-show="!collapsedGroups.has(grp.groupName)"
+            class="fitting-grid"
+          >
+            <button
+              type="button"
               v-for="fit in grp.fittings"
               :key="`${fit.fitting_id}-${fit.character_id}`"
               class="fitting-card"
@@ -95,7 +110,7 @@
               />
               <span class="fitting-label">{{ fit.name }}</span>
               <span v-if="fit.race_name" class="race-badge">{{ fit.race_name }}</span>
-            </div>
+            </button>
           </div>
         </div>
       </div>
@@ -161,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+  import { ArrowRight } from '@element-plus/icons-vue'
   import type { InfoFitting, InfoFittings } from '@/api/generated/client'
   import { Refresh, Search } from '@element-plus/icons-vue'
   import { ElCard, ElSelect, ElOption, ElButton, ElEmpty, ElInput, ElDialog } from 'element-plus'
@@ -353,6 +369,8 @@
   }
 
   .market-group-header {
+    width: 100%;
+    text-align: start;
     display: flex;
     align-items: center;
     gap: 8px;

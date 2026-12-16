@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listMyEveCharacters } from '@/api/generated/client'
 import { listPersonalSkillPlans, listSkillPlans } from '@/api/generated/client'
 import {
@@ -20,7 +20,10 @@ import type {
   SkillPlanCompletionCharacter as CompletionCharacter,
   SkillPlanRecord as SkillPlanListItem,
 } from '@/api/generated/client'
-import { getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { Input } from '@/components/ui/input'
+import { BusinessPager } from './info-business-pager'
+import { getErrorMessage } from './shop-page-utils'
 
 function scopeLabel(t: ReturnType<typeof useI18n>['t'], scope: 'corp' | 'personal') {
   return scope === 'corp' ? t('skillPlan.scope.corp') : t('skillPlan.scope.personal')
@@ -41,12 +44,32 @@ function copyToClipboard(text: string) {
   return Promise.reject(new Error('clipboard unavailable'))
 }
 
+async function collectPlans(fetchPage: typeof listSkillPlans, currentRequest: () => boolean) {
+  const plans = new Map<number, SkillPlanListItem>()
+  for (let current = 1; currentRequest(); current++) {
+    const page = await unwrapContract(
+      fetchPage({ current, size: 200 }),
+      'fetch skill plan list failed'
+    )
+    const previous = plans.size
+    for (const plan of page.list ?? []) plans.set(plan.id, plan)
+    if (plans.size >= page.total) break
+    // A truncated/repeated response is not proof that the missing selections expired.
+    if (previous === plans.size) throw new Error()
+  }
+  return [...plans.values()]
+}
+
 export function SkillPlanCompletionCheckPage() {
   const { t } = useI18n()
   const locale = usePreferenceStore((state) => state.locale)
   const language = locale.startsWith('zh') ? 'zh' : 'en'
 
   const [loading, setLoading] = useState(true)
+  const sequence = useRef(0)
+  const [ready, setReady] = useState(false)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [characters, setCharacters] = useState<EveCharacter[]>([])
@@ -69,6 +92,9 @@ export function SkillPlanCompletionCheckPage() {
   )
 
   const loadAll = useCallback(async () => {
+    const id = ++sequence.current
+    const currentRequest = () => id === sequence.current
+    setReady(false)
     setLoading(true)
     setError(null)
     try {
@@ -77,11 +103,8 @@ export function SkillPlanCompletionCheckPage() {
           unwrapContract(listMyEveCharacters(), 'fetch characters failed').then(
             (data) => data ?? []
           ),
-          unwrapContract(listSkillPlans({ current: 1, size: 200 }), 'fetch skill plan list failed'),
-          unwrapContract(
-            listPersonalSkillPlans({ current: 1, size: 200 }),
-            'fetch skill plan list failed'
-          ),
+          collectPlans(listSkillPlans, currentRequest),
+          collectPlans(listPersonalSkillPlans, currentRequest),
           unwrapContract(getSkillPlanCheckSelection(), 'fetch skill plan selection failed'),
           unwrapContract(
             getSkillPlanCheckPlanSelection(),
@@ -89,32 +112,33 @@ export function SkillPlanCompletionCheckPage() {
           ),
         ])
 
-      const nextPlans = [...(corpPlans.list ?? []), ...(personalPlans.list ?? [])].filter(
-        (plan) => !plan.disabled
-      )
-      const availablePlanIds = new Set(nextPlans.map((plan) => plan.id))
-      const validSavedPlanIds = (savedPlanSelection.plan_ids ?? []).filter((id) =>
-        availablePlanIds.has(id)
-      )
+      if (!currentRequest()) return
+      const nextPlans = [...corpPlans, ...personalPlans].filter((plan) => !plan.disabled)
+      const savedIds = savedPlanSelection.plan_ids ?? []
+      setReady(true)
       setCharacters(characterList ?? [])
       setAllPlans(nextPlans)
       setSelectedCharacterIds(savedSelection.character_ids ?? [])
       setDraftCharacterIds(savedSelection.character_ids ?? [])
-      setSelectedPlanIds(validSavedPlanIds)
-      setDraftPlanIds(validSavedPlanIds)
+      setSelectedPlanIds(savedIds)
+      setDraftPlanIds(savedIds)
       setResult(null)
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('httpMsg.requestFailed')))
+    } catch {
+      if (currentRequest()) setError(t('httpMsg.requestFailed'))
     } finally {
-      setLoading(false)
+      if (currentRequest()) setLoading(false)
     }
   }, [t])
 
   useEffect(() => {
+    const generation = sequence
     const timer = window.setTimeout(() => {
       void loadAll()
     }, 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      generation.current++
+      window.clearTimeout(timer)
+    }
   }, [loadAll])
 
   const openCharacterDialog = () => {
@@ -123,6 +147,8 @@ export function SkillPlanCompletionCheckPage() {
   }
 
   const openPlanDialog = () => {
+    setSearch('')
+    setPage(1)
     setDraftPlanIds(selectedPlanIds)
     setPlanDialogOpen(true)
   }
@@ -142,6 +168,7 @@ export function SkillPlanCompletionCheckPage() {
   }
 
   const savePlans = async () => {
+    if (!canSavePlans) return
     setError(null)
     try {
       const saved = await unwrapContract(
@@ -189,6 +216,12 @@ export function SkillPlanCompletionCheckPage() {
     }
   }
 
+  const availableIds = new Set(allPlans.map((plan) => plan.id))
+  const unavailable = selectedPlanIds.filter((id) => !availableIds.has(id))
+  const canSavePlans = ready && draftPlanIds.every((id) => availableIds.has(id))
+  const matches = allPlans.filter((plan) =>
+    planLabel(t, plan).toLowerCase().includes(search.trim().toLowerCase())
+  )
   return (
     <section className="space-y-4">
       <div className="rounded-lg border bg-card p-4">
@@ -198,16 +231,21 @@ export function SkillPlanCompletionCheckPage() {
             <p className="mt-1 text-sm text-muted-foreground">{t('skillPlanCheck.subtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={openPlanDialog}>
+            <Button type="button" variant="outline" isDisabled={!ready} onClick={openPlanDialog}>
               {t('skillPlanCheck.selectPlans')}
             </Button>
-            <Button type="button" variant="outline" onClick={openCharacterDialog}>
+            <Button
+              type="button"
+              variant="outline"
+              isDisabled={!ready}
+              onClick={openCharacterDialog}
+            >
               {t('skillPlanCheck.selectCharacters')}
             </Button>
             <Button
               type="button"
               onClick={() => void runCheck()}
-              isDisabled={running || !selectedCharacterIds.length}
+              isDisabled={!ready || running || !selectedCharacterIds.length}
             >
               {t('skillPlanCheck.startCheck')}
             </Button>
@@ -217,10 +255,7 @@ export function SkillPlanCompletionCheckPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           {selectedCharacters.length ? (
             selectedCharacters.map((character) => (
-              <Badge
-                key={character.character_id}
-                variant="muted"
-              >
+              <Badge key={character.character_id} variant="muted">
                 {character.character_name}
               </Badge>
             ))
@@ -232,12 +267,11 @@ export function SkillPlanCompletionCheckPage() {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {selectedPlans.length ? (
+          {ready &&
+            unavailable.map((id) => <p key={id}>{t('businessList.unavailable', { id })}</p>)}
+          {!ready || (unavailable.length && !selectedPlans.length) ? null : selectedPlans.length ? (
             selectedPlans.map((plan) => (
-              <Badge
-                key={plan.id}
-                variant="muted"
-              >
+              <Badge key={plan.id} variant="muted">
                 {planLabel(t, plan)}
               </Badge>
             ))
@@ -248,8 +282,11 @@ export function SkillPlanCompletionCheckPage() {
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {!ready && !loading && (
+        <Button onPress={() => void loadAll()}>{t('businessList.retry')}</Button>
+      )}
       {loading ? (
-        <p className="text-sm text-muted-foreground">{t('skillPlanCheck.loading')}</p>
+        <p className="text-sm text-muted-foreground">{t('businessList.verifying')}</p>
       ) : null}
 
       <div className="rounded-lg border bg-card p-4">
@@ -367,7 +404,7 @@ export function SkillPlanCompletionCheckPage() {
         </div>
       </div>
 
-      <ShopDialog
+      <FormDialog
         open={characterDialogOpen}
         title={t('skillPlanCheck.selectCharacters')}
         closeLabel={t('common.close')}
@@ -408,9 +445,9 @@ export function SkillPlanCompletionCheckPage() {
             </p>
           ) : null}
         </div>
-      </ShopDialog>
+      </FormDialog>
 
-      <ShopDialog
+      <FormDialog
         open={planDialogOpen}
         title={t('skillPlanCheck.selectPlans')}
         closeLabel={t('common.close')}
@@ -420,36 +457,54 @@ export function SkillPlanCompletionCheckPage() {
             <Button type="button" variant="outline" onClick={() => setPlanDialogOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="button" onClick={() => void savePlans()}>
+            <Button type="button" isDisabled={!canSavePlans} onClick={() => void savePlans()}>
               {t('common.confirm')}
             </Button>
           </>
         }
       >
         <div className="space-y-2">
-          {allPlans.map((plan) => (
-            <label
-              key={plan.id}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border p-3"
+          <Input
+            aria-label={t('common.search')}
+            placeholder={t('common.search')}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
+          {[
+            ...unavailable.map((id) => ({ id, label: t('businessList.unavailable', { id }) })),
+            ...matches
+              .slice((page - 1) * 20, page * 20)
+              .map((plan) => ({ id: plan.id, label: planLabel(t, plan) })),
+          ].map(({ id, label }) => (
+            <Checkbox
+              key={id}
+              className="h-auto w-full cursor-pointer justify-start gap-3 rounded-lg p-3 wrap-anywhere [&_[data-slot=checkbox-indicator]]:size-4 [&_[data-slot=checkbox-indicator]]:shrink-0 [&_[data-slot=checkbox-indicator]]:border"
+              isSelected={draftPlanIds.includes(id)}
+              onChange={(checked) =>
+                setDraftPlanIds((ids) =>
+                  checked ? [...ids, id] : ids.filter((value) => value !== id)
+                )
+              }
             >
-              <Checkbox
-                isSelected={draftPlanIds.includes(plan.id)}
-                onChange={(selected) => {
-                  setDraftPlanIds((current) =>
-                    selected === true
-                      ? [...current, plan.id]
-                      : current.filter((id) => id !== plan.id)
-                  )
-                }}
-              />
-              <span>{planLabel(t, plan)}</span>
-            </label>
+              {label}
+            </Checkbox>
           ))}
+          <BusinessPager
+            label={t('skillPlanCheck.selectPlans')}
+            page={page}
+            size={20}
+            total={matches.length}
+            onPage={setPage}
+          />
+          {!!allPlans.length && !matches.length && <p>{t('businessList.noMatch')}</p>}
           {!allPlans.length ? (
             <p className="text-sm text-muted-foreground">{t('skillPlanCheck.noAvailablePlans')}</p>
           ) : null}
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

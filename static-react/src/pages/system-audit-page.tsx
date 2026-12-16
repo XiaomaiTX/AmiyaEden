@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -5,22 +6,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { listAuditEvents } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
 import { useCorpCapability } from '@/hooks/use-corp-capability'
-import { ShopDialog, formatDateTime, getErrorMessage } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime, getErrorMessage } from './shop-page-utils'
 import { useI18n } from '@/i18n'
 import { getAuditActionLabel, getAuditCategoryLabel } from '@/lib/audit-labels'
 import type {
@@ -32,7 +27,7 @@ type AuditTab = 'events' | 'exports'
 
 const defaultSearchDraft: AuditEventSearchParams = {
   current: 1,
-  size: 20,
+  size: DEFAULT_LEDGER_PAGE_SIZE,
   start_date: '',
   end_date: '',
   category: '',
@@ -74,15 +69,16 @@ export function SystemAuditPage() {
   const [rows, setRows] = useState<AuditEvent[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [searchDraft, setSearchDraft] = useState<AuditEventSearchParams>(defaultSearchDraft)
   const [searchState, setSearchState] = useState<AuditEventSearchParams>(defaultSearchDraft)
   const [detailOpen, setDetailOpen] = useState(false)
   const [currentEvent, setCurrentEvent] = useState<AuditEvent | null>(null)
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
+  const request = useRef(0)
 
   const loadData = useCallback(async () => {
+    const current = ++request.current
     setLoading(true)
     setError(null)
     try {
@@ -90,30 +86,25 @@ export function SystemAuditPage() {
         listAuditEvents({ ...searchState, current: page, size: pageSize }),
         'fetch audit events failed'
       )
+      if (current !== request.current) return
       setRows(response.list ?? [])
       setTotal(response.total ?? 0)
-      setPage(response.page ?? page)
-      setPageSize(response.pageSize ?? pageSize)
     } catch (caughtError) {
+      if (current !== request.current) return
       setError(getErrorMessage(caughtError, t('auditAdmin.messages.loadFailed')))
       setRows([])
       setTotal(0)
     } finally {
-      setLoading(false)
+      if (current === request.current) setLoading(false)
     }
   }, [page, pageSize, searchState, t])
 
   useEffect(() => {
-    let active = true
-    void (async () => {
-      if (!active) {
-        return
-      }
-      await loadData()
-    })()
-
+    const generation = request
+    const timer = window.setTimeout(() => void loadData(), 0)
     return () => {
-      active = false
+      window.clearTimeout(timer)
+      generation.current++
     }
   }, [loadData])
 
@@ -125,6 +116,11 @@ export function SystemAuditPage() {
       target_user_id: normalizeNumber(searchDraft.target_user_id),
     })
   }
+
+  const filtered = Object.keys(defaultSearchDraft).some((key) => {
+    const field = key as keyof AuditEventSearchParams
+    return searchState[field] !== defaultSearchDraft[field]
+  })
 
   const resetSearch = () => {
     setSearchDraft(defaultSearchDraft)
@@ -144,317 +140,302 @@ export function SystemAuditPage() {
         <p className="mt-1 text-sm text-muted-foreground">{t('auditAdmin.subtitle')}</p>
       </div>
 
-      <div className="flex flex-wrap gap-2 rounded-lg border bg-card p-2">
-        {(
-          [
-            ['events', t('auditAdmin.tabs.events')],
-            ['exports', t('auditAdmin.tabs.exports')],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            type="button"
-            variant={activeTab === key ? 'default' : 'outline'}
-            onClick={() => setActiveTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('auditAdmin.title')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="events">{t('auditAdmin.tabs.events')}</TabsTrigger>
+          <TabsTrigger id="exports">{t('auditAdmin.tabs.exports')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
+          {activeTab === 'events' ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-card p-4">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.startDate')}
+                    </span>
+                    <Input
+                      type="date"
+                      value={searchDraft.start_date ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({
+                          ...current,
+                          start_date: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.endDate')}
+                    </span>
+                    <Input
+                      type="date"
+                      value={searchDraft.end_date ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({ ...current, end_date: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.category')}
+                    </span>
+                    <Select
+                      selectedKey={String(searchDraft.category ?? '')}
+                      onSelectionChange={(key) =>
+                        ((value) => setSearchDraft((current) => ({ ...current, category: value })))(
+                          String(key)
+                        )
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem id="">{t('common.all')}</SelectItem>
+                        {categoryOptions.map((value) => (
+                          <SelectItem key={value} id={String(value ?? '')}>
+                            {t(`auditAdmin.categories.${value}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.result')}
+                    </span>
+                    <Select
+                      selectedKey={String(searchDraft.result ?? '')}
+                      onSelectionChange={(key) =>
+                        ((value) =>
+                          setSearchDraft((current) => ({
+                            ...current,
+                            result: value ? (value as 'success' | 'failed') : undefined,
+                          })))(String(key))
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem id="">{t('common.all')}</SelectItem>
+                        <SelectItem id="success">{t('auditAdmin.results.success')}</SelectItem>
+                        <SelectItem id="failed">{t('auditAdmin.results.failed')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.action')}
+                    </span>
+                    <Input
+                      value={searchDraft.action ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({ ...current, action: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.actorUserId')}
+                    </span>
+                    <Input
+                      type="number"
+                      value={searchDraft.actor_user_id ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({
+                          ...current,
+                          actor_user_id: event.target.value
+                            ? Number(event.target.value)
+                            : undefined,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.targetUserId')}
+                    </span>
+                    <Input
+                      type="number"
+                      value={searchDraft.target_user_id ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({
+                          ...current,
+                          target_user_id: event.target.value
+                            ? Number(event.target.value)
+                            : undefined,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.keyword')}
+                    </span>
+                    <Input
+                      value={searchDraft.keyword ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({ ...current, keyword: event.target.value }))
+                      }
+                      placeholder={t('auditAdmin.placeholders.keyword')}
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.requestId')}
+                    </span>
+                    <Input
+                      value={searchDraft.request_id ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({
+                          ...current,
+                          request_id: event.target.value,
+                        }))
+                      }
+                      placeholder={t('auditAdmin.placeholders.requestId')}
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-sm text-muted-foreground">
+                      {t('auditAdmin.filters.resourceId')}
+                    </span>
+                    <Input
+                      value={searchDraft.resource_id ?? ''}
+                      onChange={(event) =>
+                        setSearchDraft((current) => ({
+                          ...current,
+                          resource_id: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                </div>
 
-      {activeTab === 'events' ? (
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.startDate')}
-                </span>
-                <Input
-                  type="date"
-                  value={searchDraft.start_date ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, start_date: event.target.value }))
-                  }
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.endDate')}
-                </span>
-                <Input
-                  type="date"
-                  value={searchDraft.end_date ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, end_date: event.target.value }))
-                  }
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.category')}
-                </span>
-                <Select
-                  selectedKey={String(searchDraft.category ?? '')}
-                  onSelectionChange={(key) => ((value) =>
-                    setSearchDraft((current) => ({ ...current, category: value })))(String(key))}
-                >
-                  <SelectTrigger className="h-10 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem id="">{t('common.all')}</SelectItem>
-                    {categoryOptions.map((value) => (
-                      <SelectItem key={value} id={String(value ?? '')}>
-                        {t(`auditAdmin.categories.${value}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.result')}
-                </span>
-                <Select
-                  selectedKey={String(searchDraft.result ?? '')}
-                  onSelectionChange={(key) => ((value) =>
-                    setSearchDraft((current) => ({
-                      ...current,
-                      result: value ? (value as 'success' | 'failed') : undefined,
-                    })))(String(key))}
-                >
-                  <SelectTrigger className="h-10 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem id="">{t('common.all')}</SelectItem>
-                    <SelectItem id="success">{t('auditAdmin.results.success')}</SelectItem>
-                    <SelectItem id="failed">{t('auditAdmin.results.failed')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.action')}
-                </span>
-                <Input
-                  value={searchDraft.action ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, action: event.target.value }))
-                  }
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.actorUserId')}
-                </span>
-                <Input
-                  type="number"
-                  value={searchDraft.actor_user_id ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({
-                      ...current,
-                      actor_user_id: event.target.value ? Number(event.target.value) : undefined,
-                    }))
-                  }
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.targetUserId')}
-                </span>
-                <Input
-                  type="number"
-                  value={searchDraft.target_user_id ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({
-                      ...current,
-                      target_user_id: event.target.value ? Number(event.target.value) : undefined,
-                    }))
-                  }
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.keyword')}
-                </span>
-                <Input
-                  value={searchDraft.keyword ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, keyword: event.target.value }))
-                  }
-                  placeholder={t('auditAdmin.placeholders.keyword')}
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.requestId')}
-                </span>
-                <Input
-                  value={searchDraft.request_id ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, request_id: event.target.value }))
-                  }
-                  placeholder={t('auditAdmin.placeholders.requestId')}
-                />
-              </label>
-              <label className="space-y-2">
-                <span className="text-sm text-muted-foreground">
-                  {t('auditAdmin.filters.resourceId')}
-                </span>
-                <Input
-                  value={searchDraft.resource_id ?? ''}
-                  onChange={(event) =>
-                    setSearchDraft((current) => ({ ...current, resource_id: event.target.value }))
-                  }
-                />
-              </label>
-            </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button type="button" onClick={applySearch}>
+                    {t('common.search')}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={resetSearch}>
+                    {t('common.reset')}
+                  </Button>
+                </div>
+              </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button type="button" onClick={applySearch}>
-                {t('common.search')}
-              </Button>
-              <Button type="button" variant="outline" onClick={resetSearch}>
-                {t('common.reset')}
-              </Button>
+              <DataTable
+                variant="ledger"
+                ariaLabel={t('auditAdmin.tabs.events')}
+                data={rows}
+                getRowId={(row) => String(row.event_id)}
+                loading={loading}
+                error={error}
+                loadingText={t('auditAdmin.messages.loading')}
+                emptyText={t('common.empty')}
+                onRetry={loadData}
+                onClearFilters={filtered ? resetSearch : undefined}
+                columns={[
+                  {
+                    id: 'number',
+                    header: '#',
+                    cell: ({ row }) => (page - 1) * pageSize + row.index + 1,
+                  },
+                  {
+                    accessorKey: 'occurred_at',
+                    header: t('auditAdmin.columns.time'),
+                    cell: ({ row }) => formatDateTime(row.original.occurred_at),
+                  },
+                  {
+                    accessorKey: 'category',
+                    header: t('auditAdmin.columns.category'),
+                    cell: ({ row }) => getAuditCategoryLabel(t, row.original.category),
+                  },
+                  {
+                    accessorKey: 'action',
+                    header: t('auditAdmin.columns.action'),
+                    cell: ({ row: { original: row } }) => (
+                      <span title={row.action}>
+                        {getAuditActionLabel(t, row.action, row.category)}
+                      </span>
+                    ),
+                  },
+                  {
+                    accessorKey: 'actor_user_id',
+                    header: t('auditAdmin.columns.actorUserId'),
+                    cell: ({ row }) => row.original.actor_user_id || '-',
+                  },
+                  {
+                    accessorKey: 'target_user_id',
+                    header: t('auditAdmin.columns.targetUserId'),
+                    cell: ({ row }) => row.original.target_user_id || '-',
+                  },
+                  {
+                    accessorKey: 'result',
+                    header: t('auditAdmin.columns.result'),
+                    cell: ({ row }) => (
+                      <Badge
+                        variant={row.original.result === 'success' ? 'success' : 'destructive'}
+                      >
+                        {t(`auditAdmin.results.${row.original.result}`)}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    accessorKey: 'request_id',
+                    header: t('auditAdmin.columns.requestId'),
+                    cell: ({ row }) => row.original.request_id || '-',
+                  },
+                  {
+                    id: 'detail',
+                    header: t('common.operation'),
+                    cell: ({ row }) => (
+                      <Button size="sm" variant="outline" onPress={() => openDetail(row.original)}>
+                        {t('auditAdmin.actions.detail')}
+                      </Button>
+                    ),
+                  },
+                ]}
+                pagination={{
+                  page,
+                  pageSize,
+                  total,
+                  onPageChange: setPage,
+                  onPageSizeChange: (size) => {
+                    setPageSize(size)
+                    setPage(1)
+                  },
+                  previousLabel: t('welfareMy.pagination.prev'),
+                  nextLabel: t('welfareMy.pagination.next'),
+                  pageSizeLabel: t('welfareMy.pageSize'),
+                }}
+              />
             </div>
-          </div>
-
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <div className="border-b px-4 py-3 text-sm font-medium">
-              {t('auditAdmin.tabs.events')}
-            </div>
-            <div className="overflow-x-auto">
-              {error ? <p className="px-4 py-3 text-sm text-destructive">{error}</p> : null}
-              {loading ? (
-                <p className="px-4 py-3 text-sm text-muted-foreground">
-                  {t('auditAdmin.messages.loading')}
+          ) : (
+            <div className="rounded-lg border bg-card p-5">
+              <h2 className="text-base font-semibold">{t('auditAdmin.tabs.exports')}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t('auditAdmin.export.unavailableDescription')}
+              </p>
+              {!canExport ? (
+                <p className="mt-2 text-sm text-warning">
+                  {t('auditAdmin.export.capabilityRequiredDescription')}
                 </p>
               ) : null}
-              <Table className="min-w-full text-sm">
-                <TableHeader>
-                  <TableRow className="border-b bg-muted/40 text-left">
-                    <TableHead className="px-3 py-2">#</TableHead>
-                    <TableHead className="px-3 py-2">{t('auditAdmin.columns.time')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('auditAdmin.columns.category')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('auditAdmin.columns.action')}</TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('auditAdmin.columns.actorUserId')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">
-                      {t('auditAdmin.columns.targetUserId')}
-                    </TableHead>
-                    <TableHead className="px-3 py-2">{t('auditAdmin.columns.result')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('auditAdmin.columns.requestId')}</TableHead>
-                    <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, index) => (
-                    <TableRow key={row.event_id} className="border-b align-top">
-                      <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                      <TableCell className="px-3 py-2">{formatDateTime(row.occurred_at)}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        {getAuditCategoryLabel(t, row.category)}
-                      </TableCell>
-                      <TableCell className="px-3 py-2">
-                        <span title={row.action}>
-                          {getAuditActionLabel(t, row.action, row.category)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{row.actor_user_id || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">{row.target_user_id || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge
-                          className={
-                            row.result === 'success'
-                              ? 'bg-success/10 text-success-foreground'
-                              : 'bg-destructive/10 text-destructive'
-                          }
-                        >
-                          {t(`auditAdmin.results.${row.result}`)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="px-3 py-2">{row.request_id || '-'}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openDetail(row)}
-                        >
-                          {t('auditAdmin.actions.detail')}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
             </div>
-          </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span>
-              {page}/{pageCount}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              isDisabled={page <= 1}
-            >
-              {t('welfareMy.pagination.prev')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setPage((current) => current + 1)}
-              isDisabled={page >= pageCount}
-            >
-              {t('welfareMy.pagination.next')}
-            </Button>
-            <label className="flex items-center gap-2">
-              <span>{t('welfareMy.pageSize')}</span>
-              <Select
-                selectedKey={String(pageSize ?? '')}
-                onSelectionChange={(key) => ((value) => {
-                  setPageSize(Number(value))
-                  setPage(1)
-                })(String(key))}
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[10, 20, 50].map((size) => (
-                    <SelectItem key={size} id={String(size ?? '')}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-lg border bg-card p-5">
-          <h2 className="text-base font-semibold">{t('auditAdmin.tabs.exports')}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t('auditAdmin.export.unavailableDescription')}
-          </p>
-          {!canExport ? (
-            <p className="mt-2 text-sm text-warning">
-              {t('auditAdmin.export.capabilityRequiredDescription')}
-            </p>
-          ) : null}
-        </div>
-      )}
-
-      <ShopDialog
+      <FormDialog
         open={detailOpen}
         title={t('auditAdmin.detailTitle')}
         onClose={() => setDetailOpen(false)}
@@ -508,7 +489,7 @@ export function SystemAuditPage() {
             </div>
           </div>
         ) : null}
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createFleetConfig,
@@ -16,7 +17,8 @@ import { useI18n } from '@/i18n'
 import { useSessionStore } from '@/stores'
 import type { FittingReq } from '@/types/api/fleet-config'
 import type { FleetConfigRecord as FleetConfigItem } from '@/api/generated/client'
-import { formatDateTime, getErrorMessage, ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatDateTime, getErrorMessage } from './shop-page-utils'
 
 type FittingFormState = FittingReq
 
@@ -36,6 +38,7 @@ export function OperationFleetConfigsPage() {
   const { t } = useI18n()
   const roles = useSessionStore((state) => state.roles)
   const canManage = roles.some((role) => ['super_admin', 'admin', 'senior_fc'].includes(role))
+  const [listError, setListError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [configs, setConfigs] = useState<FleetConfigItem[]>([])
@@ -50,6 +53,7 @@ export function OperationFleetConfigsPage() {
   const [form, setForm] = useState<FleetConfigFormState>(defaultFormState)
 
   const loadData = useCallback(async () => {
+    setListError(null)
     setLoading(true)
     setError(null)
     try {
@@ -62,7 +66,7 @@ export function OperationFleetConfigsPage() {
       setPage(response.page ?? page)
       setPageSize(response.pageSize ?? pageSize)
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('fleetConfig.loadFailed')))
+      setListError(getErrorMessage(caughtError, t('fleetConfig.loadFailed')))
       setConfigs([])
       setTotal(0)
     } finally {
@@ -83,40 +87,44 @@ export function OperationFleetConfigsPage() {
     setDialogOpen(true)
   }, [])
 
-  const openEditDialog = useCallback(async (config: FleetConfigItem) => {
-    setEditingConfig(config)
-    setDialogOpen(true)
-    setDialogLoading(true)
-    try {
-      const [detail, eft] = await Promise.all([
-        unwrapContract(getFleetConfig(config.id), 'fetch fleet config detail failed'),
-        unwrapContract(getFittingEFT(config.id, { lang: 'en' }), 'fetch fleet config eft failed').catch(
-          () => null
-        ),
-      ])
-      const eftMap = new Map<number, string>()
-      eft?.fittings?.forEach((item) => {
-        eftMap.set(item.id, item.eft)
-      })
+  const openEditDialog = useCallback(
+    async (config: FleetConfigItem) => {
+      setEditingConfig(config)
+      setDialogOpen(true)
+      setDialogLoading(true)
+      try {
+        const [detail, eft] = await Promise.all([
+          unwrapContract(getFleetConfig(config.id), 'fetch fleet config detail failed'),
+          unwrapContract(
+            getFittingEFT(config.id, { lang: 'en' }),
+            'fetch fleet config eft failed'
+          ).catch(() => null),
+        ])
+        const eftMap = new Map<number, string>()
+        eft?.fittings?.forEach((item) => {
+          eftMap.set(item.id, item.eft)
+        })
 
-      setForm({
-        name: detail.name,
-        description: detail.description ?? '',
-        fittings: (detail.fittings ?? []).map((fitting) => ({
-          id: fitting.id,
-          fitting_name: fitting.fitting_name,
-          eft: eftMap.get(fitting.id) ?? '',
-          srp_amount: fitting.srp_amount,
-        })),
-      })
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('fleetConfig.loadFailed')))
-      setDialogOpen(false)
-      setEditingConfig(null)
-    } finally {
-      setDialogLoading(false)
-    }
-  }, [t])
+        setForm({
+          name: detail.name,
+          description: detail.description ?? '',
+          fittings: (detail.fittings ?? []).map((fitting) => ({
+            id: fitting.id,
+            fitting_name: fitting.fitting_name,
+            eft: eftMap.get(fitting.id) ?? '',
+            srp_amount: fitting.srp_amount,
+          })),
+        })
+      } catch (caughtError) {
+        setError(getErrorMessage(caughtError, t('fleetConfig.loadFailed')))
+        setDialogOpen(false)
+        setEditingConfig(null)
+      } finally {
+        setDialogLoading(false)
+      }
+    },
+    [t]
+  )
 
   const addFitting = useCallback(() => {
     setForm((current) => ({
@@ -178,7 +186,14 @@ export function OperationFleetConfigsPage() {
 
   const handleDelete = useCallback(
     async (config: FleetConfigItem) => {
-      if (!window.confirm(t('fleetConfig.deleteConfirm', { name: config.name }))) {
+      if (
+        !(await confirmAction({
+          title: t('adminActions.deleteConfig'),
+          message: t('fleetConfig.deleteConfirm', { name: config.name }),
+          confirmText: t('adminActions.deleteConfig'),
+          cancelText: t('common.cancel'),
+        }))
+      ) {
         return
       }
 
@@ -199,7 +214,12 @@ export function OperationFleetConfigsPage() {
         header: t('fleetConfig.fields.name'),
         cell: ({ row }) =>
           canManage ? (
-            <Button type="button" variant="link" className="h-auto p-0 font-medium" onClick={() => void openEditDialog(row.original)}>
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 font-medium"
+              onClick={() => void openEditDialog(row.original)}
+            >
               {row.original.name}
             </Button>
           ) : (
@@ -209,7 +229,9 @@ export function OperationFleetConfigsPage() {
       {
         accessorKey: 'description',
         header: t('fleetConfig.fields.description'),
-        cell: ({ row }) => <div className="line-clamp-2 text-sm">{row.original.description || '-'}</div>,
+        cell: ({ row }) => (
+          <div className="line-clamp-2 text-sm">{row.original.description || '-'}</div>
+        ),
       },
       {
         id: 'fittings',
@@ -226,10 +248,22 @@ export function OperationFleetConfigsPage() {
         header: t('common.operation'),
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => void openEditDialog(row.original)} isDisabled={!canManage}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void openEditDialog(row.original)}
+              isDisabled={!canManage}
+            >
               {t('common.edit')}
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => void handleDelete(row.original)} isDisabled={!canManage}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleDelete(row.original)}
+              isDisabled={!canManage}
+            >
               {t('common.delete')}
             </Button>
           </div>
@@ -248,7 +282,11 @@ export function OperationFleetConfigsPage() {
             <p className="mt-1 text-sm text-muted-foreground">{t('fleetConfig.subtitle')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="outline" onClick={() => setRefreshSeed((current) => current + 1)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRefreshSeed((current) => current + 1)}
+            >
               {t('common.refresh')}
             </Button>
             <Button type="button" onClick={openCreateDialog} isDisabled={!canManage}>
@@ -259,14 +297,15 @@ export function OperationFleetConfigsPage() {
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? <p className="text-sm text-muted-foreground">{t('fleetConfig.loading')}</p> : null}
 
       <DataTable
+        ariaLabel={t('fleetConfig.title')}
+        onRetry={loadData}
         columns={columns}
         data={configs}
         getRowId={(config) => String(config.id)}
         loading={loading}
-        error={error}
+        error={listError}
         loadingText={t('fleetConfig.loading')}
         emptyText={t('fleetConfig.empty')}
         pagination={{
@@ -285,7 +324,7 @@ export function OperationFleetConfigsPage() {
         }}
       />
 
-      <ShopDialog
+      <FormDialog
         open={dialogOpen}
         title={editingConfig ? t('fleetConfig.edit') : t('fleetConfig.create')}
         onClose={() => {
@@ -309,24 +348,37 @@ export function OperationFleetConfigsPage() {
             >
               {t('common.cancel')}
             </Button>
-            <Button type="button" onClick={() => void submit()} isDisabled={saving || dialogLoading}>
+            <Button
+              type="button"
+              onClick={() => void submit()}
+              isDisabled={saving || dialogLoading}
+            >
               {saving ? t('fleetConfig.saving') : t('common.confirm')}
             </Button>
           </>
         }
       >
-        {dialogLoading ? <p className="text-sm text-muted-foreground">{t('fleetConfig.loadingDetail')}</p> : null}
+        {dialogLoading ? (
+          <p className="text-sm text-muted-foreground">{t('fleetConfig.loadingDetail')}</p>
+        ) : null}
         <div className="grid gap-4">
           <label className="space-y-2">
             <span className="text-sm text-muted-foreground">{t('fleetConfig.fields.name')}</span>
-            <Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
+            <Input
+              value={form.name}
+              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+            />
           </label>
           <label className="space-y-2">
-            <span className="text-sm text-muted-foreground">{t('fleetConfig.fields.description')}</span>
+            <span className="text-sm text-muted-foreground">
+              {t('fleetConfig.fields.description')}
+            </span>
             <Textarea
               className="min-h-24"
               value={form.description}
-              onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, description: event.target.value }))
+              }
             />
           </label>
 
@@ -341,28 +393,41 @@ export function OperationFleetConfigsPage() {
             {form.fittings.map((fitting, index) => (
               <div key={fitting.id ?? index} className="rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="font-medium">{fitting.fitting_name || `${t('fleetConfig.newFitting')} ${index + 1}`}</div>
-                  <Button type="button" variant="outline" size="sm" onClick={() => removeFitting(index)}>
+                  <div className="font-medium">
+                    {fitting.fitting_name || `${t('fleetConfig.newFitting')} ${index + 1}`}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => removeFitting(index)}
+                  >
                     {t('common.delete')}
                   </Button>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-3">
                   <label className="space-y-2 md:col-span-1">
-                    <span className="text-sm text-muted-foreground">{t('fleetConfig.fields.fittingName')}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('fleetConfig.fields.fittingName')}
+                    </span>
                     <Input
                       value={fitting.fitting_name}
                       onChange={(event) =>
                         setForm((current) => ({
                           ...current,
                           fittings: current.fittings.map((item, currentIndex) =>
-                            currentIndex === index ? { ...item, fitting_name: event.target.value } : item
+                            currentIndex === index
+                              ? { ...item, fitting_name: event.target.value }
+                              : item
                           ),
                         }))
                       }
                     />
                   </label>
                   <label className="space-y-2 md:col-span-1">
-                    <span className="text-sm text-muted-foreground">{t('fleetConfig.fields.srpAmount')}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('fleetConfig.fields.srpAmount')}
+                    </span>
                     <Input
                       type="number"
                       min={0}
@@ -371,14 +436,18 @@ export function OperationFleetConfigsPage() {
                         setForm((current) => ({
                           ...current,
                           fittings: current.fittings.map((item, currentIndex) =>
-                            currentIndex === index ? { ...item, srp_amount: Number(event.target.value) } : item
+                            currentIndex === index
+                              ? { ...item, srp_amount: Number(event.target.value) }
+                              : item
                           ),
                         }))
                       }
                     />
                   </label>
                   <label className="space-y-2 md:col-span-1">
-                    <span className="text-sm text-muted-foreground">{t('fleetConfig.fields.eft')}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('fleetConfig.fields.eft')}
+                    </span>
                     <Textarea
                       className="min-h-28 font-mono"
                       value={fitting.eft}
@@ -397,7 +466,7 @@ export function OperationFleetConfigsPage() {
             ))}
           </div>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

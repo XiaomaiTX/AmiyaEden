@@ -49,7 +49,7 @@ describe('info contracts page', () => {
               ],
               total: 1,
               page: 1,
-              pageSize: 20,
+              pageSize: 200,
             },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -109,7 +109,7 @@ describe('info contracts page', () => {
     expect(detailCall).toBeDefined()
     expect(JSON.parse(String(detailCall?.[1]?.body))).toMatchObject({
       character_id: 1001,
-      contract_id: 2001,
+      contract_id: 2001, language:'zh',
     })
   })
 })

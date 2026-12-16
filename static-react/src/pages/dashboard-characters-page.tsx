@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { fetchGetUserInfo, getEveBindURL } from '@/api/auth'
@@ -59,7 +60,6 @@ export function DashboardCharactersPage() {
     needs_profile_qq: false,
   })
   const [directReferrerQQ, setDirectReferrerQQ] = useState('')
-  const [checkedDirectReferrerQQ, setCheckedDirectReferrerQQ] = useState('')
   const [directReferrerCandidate, setDirectReferrerCandidate] =
     useState<NewbroDirectReferrer | null>(null)
   const [directReferralChecking, setDirectReferralChecking] = useState(false)
@@ -148,13 +148,11 @@ export function DashboardCharactersPage() {
       setDirectReferralStatus(status)
       if (!status.show_card || status.needs_profile_qq) {
         setDirectReferrerCandidate(null)
-        setCheckedDirectReferrerQQ('')
         setDirectReferrerQQ('')
       }
     } catch {
       setDirectReferralStatus({ show_card: false, needs_profile_qq: false })
       setDirectReferrerCandidate(null)
-      setCheckedDirectReferrerQQ('')
       setDirectReferrerQQ('')
     } finally {
       setDirectReferralLoading(false)
@@ -194,17 +192,6 @@ export function DashboardCharactersPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [loadDirectReferralStatus])
-
-  useEffect(() => {
-    if (directReferrerQQ.trim() === checkedDirectReferrerQQ) {
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setDirectReferrerCandidate(null)
-      setCheckedDirectReferrerQQ('')
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [checkedDirectReferrerQQ, directReferrerQQ])
 
   const handleRefresh = async () => {
     setNotice(null)
@@ -287,9 +274,12 @@ export function DashboardCharactersPage() {
   }
 
   const handleUnbind = async (character: EveCharacter) => {
-    const confirmed = window.confirm(
-      t('characters.unbindConfirm', { name: character.character_name })
-    )
+    const confirmed = await confirmAction({
+      title: t('characters.unbind'),
+      message: t('characters.unbindConfirm', { name: character.character_name }),
+      confirmText: t('characters.unbind'),
+      cancelText: t('common.cancel'),
+    })
     if (!confirmed) {
       return
     }
@@ -319,7 +309,6 @@ export function DashboardCharactersPage() {
 
     setDirectReferralChecking(true)
     setDirectReferrerCandidate(null)
-    setCheckedDirectReferrerQQ('')
     setNotice(null)
     try {
       const candidate = await unwrapContract(
@@ -327,7 +316,6 @@ export function DashboardCharactersPage() {
         'check direct referrer failed'
       )
       setDirectReferrerCandidate(candidate)
-      setCheckedDirectReferrerQQ(qq)
       setNotice({ kind: 'success', text: t('characters.directReferral.checkSuccess') })
     } catch (error) {
       setNotice({
@@ -353,7 +341,6 @@ export function DashboardCharactersPage() {
       )
       setDirectReferrerQQ('')
       setDirectReferrerCandidate(null)
-      setCheckedDirectReferrerQQ('')
       await loadDirectReferralStatus()
       setNotice({ kind: 'success', text: t('characters.directReferral.confirmSuccess') })
     } catch (error) {
@@ -378,7 +365,9 @@ export function DashboardCharactersPage() {
             <span
               className={[
                 'rounded-full px-3 py-1 text-xs font-medium',
-                profileComplete ? 'bg-success/10 text-success-foreground' : 'bg-warning/10 text-warning',
+                profileComplete
+                  ? 'bg-success/10 text-success-foreground'
+                  : 'bg-warning/10 text-warning',
               ].join(' ')}
             >
               {profileComplete
@@ -508,7 +497,11 @@ export function DashboardCharactersPage() {
                   <Input
                     value={directReferrerQQ}
                     maxLength={MAX_TEXT_LENGTH}
-                    onChange={(event) => setDirectReferrerQQ(event.target.value)}
+                    disabled={directReferralChecking || directReferralConfirming}
+                    onChange={(event) => {
+                      setDirectReferrerQQ(event.target.value)
+                      setDirectReferrerCandidate(null)
+                    }}
                     placeholder={t('characters.directReferral.referrerQQPlaceholder')}
                   />
                 </label>
@@ -517,7 +510,7 @@ export function DashboardCharactersPage() {
                   type="button"
                   variant="outline"
                   onClick={() => void handleCheckDirectReferrer()}
-                  isDisabled={directReferralChecking}
+                  isDisabled={directReferralChecking || directReferralConfirming}
                 >
                   {directReferralChecking
                     ? t('characters.directReferral.checking')
@@ -532,26 +525,25 @@ export function DashboardCharactersPage() {
               {directReferrerCandidate ? (
                 <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
                   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div className="flex items-center gap-4">
+                    <div className="flex min-w-0 items-center gap-4 [overflow-wrap:anywhere]">
                       <img
                         src={buildEveCharacterPortraitUrl(
                           directReferrerCandidate.primary_character_id,
                           64
                         )}
-                        alt={directReferrerCandidate.nickname}
-                        className="size-14 rounded-full border object-cover"
+                        alt=""
+                        className="size-14 shrink-0 rounded-full border object-cover"
                       />
                       <div className="min-w-0">
-                        <div className="truncate text-base font-medium">
+                        <div className="text-base font-medium">
                           {directReferrerCandidate.nickname}
                         </div>
-                        <div className="mt-1 truncate text-sm text-muted-foreground">
+                        <div className="mt-1 text-sm text-muted-foreground">
                           {t('characters.directReferral.mainCharacter')}:{' '}
                           {directReferrerCandidate.primary_character_name}
                         </div>
-                        <div className="mt-1 truncate text-sm text-muted-foreground">
-                          {t('characters.directReferral.nickname')}:{' '}
-                          {directReferrerCandidate.nickname}
+                        <div className="mt-1 text-sm text-muted-foreground">
+                          {t('common.characterId')}: {directReferrerCandidate.primary_character_id}
                         </div>
                       </div>
                     </div>

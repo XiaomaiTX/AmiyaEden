@@ -3,7 +3,7 @@
     <!-- 人物切换器 -->
     <ElCard shadow="never" class="mb-2">
       <div class="flex items-center justify-between flex-wrap gap-4">
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
           <span class="text-sm text-gray-500">{{ $t('info.selectCharacter') }}</span>
           <ElSelect
             v-model="selectedCharacterId"
@@ -23,7 +23,7 @@
               </div>
             </ElOption>
           </ElSelect>
-          <ElButton :loading="loading" size="small" @click="loadData">
+          <ElButton :loading="loading" size="small" @click="retry">
             <el-icon class="mr-1"><Refresh /></el-icon>
             {{ $t('common.refresh') }}
           </ElButton>
@@ -95,25 +95,40 @@
       <div v-if="groupedShips.length > 0" class="ships-groups">
         <div v-for="grp in groupedShips" :key="grp.groupName" class="market-group-section">
           <!-- 舰船组标题 -->
-          <div class="market-group-header" @click="toggleMarketGroup(grp.groupName)">
-            <span class="mg-arrow" :class="{ expanded: !collapsedGroups.has(grp.groupName) }"
-              >▶</span
-            >
+          <button
+            type="button"
+            :aria-expanded="!collapsedGroups.has(grp.groupName)"
+            :aria-controls="`group-${encodeURIComponent(grp.groupName)}`"
+            class="market-group-header"
+            @click="toggleMarketGroup(grp.groupName)"
+          >
+            <ElIcon
+              aria-hidden="true"
+              :size="14"
+              class="mg-arrow"
+              :class="{ expanded: !collapsedGroups.has(grp.groupName) }"
+              ><ArrowRight
+            /></ElIcon>
             <span class="mg-title">{{ grp.groupName }}</span>
             <span class="mg-count">{{ grp.flyable }}/{{ grp.total }}</span>
-          </div>
+          </button>
 
           <!-- 舰船网格（所有种族平铺） -->
-          <div v-if="!collapsedGroups.has(grp.groupName)" class="ship-grid">
+          <div
+            :id="`group-${encodeURIComponent(grp.groupName)}`"
+            v-show="!collapsedGroups.has(grp.groupName)"
+            class="ship-grid"
+          >
             <ElPopover
               v-for="ship in grp.ships"
               :key="ship.type_id"
               placement="bottom"
               :width="280"
-              trigger="hover"
+              trigger="click"
             >
               <template #reference>
-                <div
+                <button
+                  type="button"
                   class="ship-card"
                   :class="{ flyable: ship.can_fly, 'not-flyable': !ship.can_fly }"
                 >
@@ -125,7 +140,8 @@
                   />
                   <span class="ship-label">{{ ship.type_name }}</span>
                   <span v-if="ship.race_name" class="race-badge">{{ ship.race_name }}</span>
-                </div>
+                  <span class="text-xs">{{ $t('common.view') }}</span></button
+                >
               </template>
               <!-- Popover 内容：技能需求 -->
               <div class="ship-popover">
@@ -155,13 +171,30 @@
         </div>
       </div>
 
+      <ElAlert
+        v-else-if="failed"
+        type="error"
+        :closable="false"
+        :title="$t('httpMsg.requestFailed')"
+        ><ElButton @click="retry">{{ $t('common.retry') }}</ElButton></ElAlert
+      >
+      <ElEmpty
+        v-else-if="!loading && !characters.length"
+        :description="$t('info.esiCheckNoCharacters')"
+        ><RouterLink to="/characters">{{ $t('common.bind') }}</RouterLink></ElEmpty
+      >
+      <ElEmpty v-else-if="shipData?.ships.length" :description="$t('common.noMatches')"
+        ><ElButton @click="resetFilters">{{ $t('common.reset') }}</ElButton></ElEmpty
+      >
       <ElEmpty v-else-if="!loading" :description="$t('info.noShipData')" :image-size="60" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import type { InfoShipItem, InfoShipResponse } from '@/api/generated/client'
+  import { ArrowRight } from '@element-plus/icons-vue'
+  import { useShipData } from './useShipData'
+  import type { InfoShipItem } from '@/api/generated/client'
   import { Refresh, Search } from '@element-plus/icons-vue'
   import {
     ElCard,
@@ -187,8 +220,11 @@
   // ---- 数据 ----
   const characters = ref<Api.Auth.EveCharacter[]>([])
   const selectedCharacterId = ref<number>()
-  const shipData = ref<InfoShipResponse | null>(null)
-  const loading = ref(false)
+  const { shipData, loading, failed, loadShips } = useShipData((character_id) =>
+    unwrapContract(getCharacterShips({ character_id, language: userStore.language }))
+  )
+  const loadData = () => selectedCharacterId.value && loadShips(selectedCharacterId.value)
+  const retry = () => (selectedCharacterId.value ? loadData() : loadCharacters())
   const searchKeyword = ref('')
   const selectedRace = ref<number | string>('')
   const selectedGroup = ref('')
@@ -297,39 +333,30 @@
   }
 
   const loadCharacters = async () => {
+    loading.value = true
+    failed.value = false
     try {
       characters.value = await unwrapContract(listMyEveCharacters())
       if (characters.value.length > 0 && !selectedCharacterId.value) {
         selectedCharacterId.value = characters.value[0].character_id
-        loadData()
+        return loadData()
       }
+      loading.value = false
     } catch {
-      characters.value = []
-    }
-  }
-
-  const loadData = async () => {
-    if (!selectedCharacterId.value) return
-    loading.value = true
-    try {
-      shipData.value = await unwrapContract(
-        getCharacterShips({
-          character_id: selectedCharacterId.value,
-          language: userStore.language
-        })
-      )
-    } catch {
-      shipData.value = null
-    } finally {
+      failed.value = true
       loading.value = false
     }
   }
 
-  const onCharacterChange = () => {
+  const resetFilters = () => {
+    collapsedGroups.value.clear()
     selectedRace.value = ''
     selectedGroup.value = ''
     searchKeyword.value = ''
     onlyFlyable.value = false
+  }
+  const onCharacterChange = () => {
+    resetFilters()
     loadData()
   }
 
@@ -391,6 +418,8 @@
   }
 
   .market-group-header {
+    width: 100%;
+    text-align: start;
     display: flex;
     align-items: center;
     gap: 8px;

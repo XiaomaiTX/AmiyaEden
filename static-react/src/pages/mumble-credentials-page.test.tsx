@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { useFeedbackStore } from '@/feedback/store'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { appRoutes } from '@/app/router'
 import { useSessionStore } from '@/stores'
@@ -65,7 +66,12 @@ describe('mumble credentials page', () => {
           created: true,
           enabled: true,
           servers: [
-            { name: '香港-1', description: '香港节点', address: 'hk.mumble.example.com', port: 64738 },
+            {
+              name: '香港-1',
+              description: '香港节点',
+              address: 'hk.mumble.example.com',
+              port: 64738,
+            },
             { name: '法兰克福', description: '', address: 'fra.mumble.example.com', port: 64739 },
           ],
         })
@@ -87,6 +93,15 @@ describe('mumble credentials page', () => {
       expect(screen.getAllByRole('button', { name: '复制' }).length).toBe(3)
     })
     expect(screen.queryByText('稳定用户 ID')).not.toBeInTheDocument()
+    for (const action of ['轮换密码', '吊销凭据']) {
+      fireEvent.click(await screen.findByRole('button', { name: action }))
+      expect(useFeedbackStore.getState().confirm).toMatchObject({
+        open: true,
+        confirmText: action,
+        message: expect.stringContaining('Amiya'),
+      })
+      await act(async () => useFeedbackStore.getState().resolveConfirm(false))
+    }
   })
 
   test('shows placeholder when no server nodes are configured', async () => {

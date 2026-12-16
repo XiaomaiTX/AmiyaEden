@@ -28,7 +28,7 @@ import type {
   WelfareEligibleItem as EligibleWelfare,
   WelfareMyApplication as MyApplication,
 } from '@/api/generated/client'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
 type EligibleRow = {
   welfareId: number
@@ -320,7 +320,7 @@ export function WelfareMyPage() {
       </div>
 
       {selectedRow ? (
-        <ShopDialog
+        <FormDialog
           open={selectedRow !== null}
           title={t('welfareMy.applyDialogTitle')}
           onClose={() => setSelectedRow(null)}
@@ -369,7 +369,7 @@ export function WelfareMyPage() {
               </Button>
             </div>
           </div>
-        </ShopDialog>
+        </FormDialog>
       ) : null}
     </section>
   )

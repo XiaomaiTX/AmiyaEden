@@ -1,3 +1,5 @@
+import { confirmAction } from '@/feedback'
+vi.mock('@/feedback', () => ({ confirmAction: vi.fn() }))
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -171,17 +173,20 @@ beforeEach(() => {
   mocks.evidence.mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }))
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:admissions-test')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
 })
 afterEach(() => vi.restoreAllMocks())
 
 test('new submission requires confirming the in-game application first', () => {
-  const confirm = vi.mocked(window.confirm).mockReturnValue(false)
+  const confirm = vi.mocked(confirmAction).mockResolvedValue(false)
   open('/admissions/new')
   fireEvent.click(screen.getAllByRole('checkbox')[0])
   fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
   expect(confirm).toHaveBeenCalledWith(
-    '请先在游戏内向目标军团提交入团申请，再提交本申请。\n\n确认你已经在游戏内向 Aurora Corps 提交入团申请？'
+    expect.objectContaining({
+      message:
+        '请先在游戏内向目标军团提交入团申请，再提交本申请。\n\n确认你已经在游戏内向 Aurora Corps 提交入团申请？',
+    })
   )
   expect(mocks.save).not.toHaveBeenCalled()
 })
@@ -336,15 +341,17 @@ test('review has only Invited and Reject; wallet failure preserves pending and r
   mocks.invite
     .mockRejectedValueOnce(new Error('admissions.errors.walletDisabled'))
     .mockResolvedValueOnce(success({ ...pending.application, status: 'invited' }))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   open('/admissions/applications/17')
   const invited = await screen.findByRole('button', { name: '已邀请' })
   expect(screen.getByRole('button', { name: '拒绝' })).toBeDisabled()
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   fireEvent.click(invited)
   await waitFor(() =>
-    expect(window.confirm).toHaveBeenCalledWith(
-      expect.stringContaining('确认本单全部人物都已在游戏内邀请？')
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('确认本单全部人物都已在游戏内邀请？'),
+      })
     )
   )
   expect(await screen.findByRole('alert')).toHaveTextContent('请联系超管调整配置后重试')
@@ -382,10 +389,11 @@ test('processed rows identify application kind and processing result without ope
   }
   mocks.reviews.mockResolvedValue(success({ list: [app], total: 1, page: 1, pageSize: 20 }))
   open('/admissions/review')
-  fireEvent.click(await screen.findByRole('tab', { name: 'Processed' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Status/ }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Processed' }))
   expect(await screen.findByText('Handled by: Reviewer Seven')).toBeInTheDocument()
   expect(screen.getByText('Bind missing pilot')).toBeInTheDocument()
-  expect(screen.getByRole('cell', { name: 'Apply for alts' })).toBeInTheDocument()
+  expect(screen.getByRole('gridcell', { name: 'Apply for alts' })).toBeInTheDocument()
   expect(document.querySelector('time')).toHaveAttribute('dateTime', app.closed_at)
   await waitFor(() =>
     expect(mocks.reviews).toHaveBeenLastCalledWith({
@@ -506,7 +514,7 @@ test('review list invites pending alt applications directly, except the reviewer
       pageSize: 20,
     })
   )
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const confirm = vi.mocked(confirmAction).mockResolvedValue(true)
   open('/admissions/review')
   const invite = await screen.findAllByRole('button', { name: '已邀请' })
   expect(invite).toHaveLength(1)
@@ -515,7 +523,9 @@ test('review list invites pending alt applications directly, except the reviewer
   await waitFor(() =>
     expect(mocks.invite).toHaveBeenCalledWith(18, { expected_version: 4, reason: '' })
   )
-  expect(confirm).toHaveBeenCalledWith(expect.not.stringContaining('工资'))
+  expect(confirm).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.not.stringContaining('工资') })
+  )
   expect(operationRates).not.toHaveBeenCalled()
   await waitFor(() => expect(mocks.reviews).toHaveBeenCalledTimes(2))
 })
@@ -528,11 +538,13 @@ test.each([false, true])(
       msg: 'ok',
       data: { ...detail(), can_review: true, is_owner: false },
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(consent)
+    const confirm = vi.mocked(confirmAction).mockResolvedValue(consent)
     open('/admissions/applications/17')
     fireEvent.click(await screen.findByRole('button', { name: '已邀请' }))
     await waitFor(() =>
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('4.25 余额工资'))
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('4.25 余额工资') })
+      )
     )
     if (consent)
       await waitFor(() =>
@@ -550,13 +562,15 @@ test('alt invitation confirmation shows no recruitment salary', async () => {
     msg: 'ok',
     data: { ...value, can_review: true, is_owner: false },
   })
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const confirm = vi.mocked(confirmAction).mockResolvedValue(true)
   open('/admissions/applications/17')
   fireEvent.click(await screen.findByRole('button', { name: '已邀请' }))
   await waitFor(() =>
     expect(mocks.invite).toHaveBeenCalledWith(17, { expected_version: 3, reason: '' })
   )
-  expect(confirm).toHaveBeenCalledWith(expect.not.stringContaining('工资'))
+  expect(confirm).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.not.stringContaining('工资') })
+  )
   expect(operationRates).not.toHaveBeenCalled()
 })
 
@@ -584,7 +598,7 @@ test('blacklist hits warn the reviewer and disable only Invited', async () => {
   })
   const reject = screen.getByRole('button', { name: '拒绝' })
   expect(reject).toBeEnabled()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   fireEvent.click(reject)
   await waitFor(() =>
     expect(mocks.reject).toHaveBeenCalledWith(17, { expected_version: 3, reason: 'No' })
@@ -636,7 +650,7 @@ test('Invited refused for a newly blacklisted applicant reloads the detail', asy
     data: { ...clean, blacklist_hits: blacklistHits },
   })
   mocks.invite.mockRejectedValue(new Error('admissions.errors.blacklisted'))
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   open('/admissions/applications/17')
   fireEvent.click(await screen.findByRole('button', { name: '已邀请' }))
   expect(
@@ -650,10 +664,24 @@ test('Invited refused for a newly blacklisted applicant reloads the detail', asy
 test('recruitment cannot submit when current salary cannot be read', async () => {
   mocks.detail.mockResolvedValue({ code: 200, msg: 'ok', data: { ...detail(), can_review: true } })
   vi.mocked(operationRates).mockRejectedValueOnce(new Error('offline'))
-  const confirm = vi.spyOn(window, 'confirm')
+  const confirm = vi.mocked(confirmAction)
   open('/admissions/applications/17')
   fireEvent.click(await screen.findByRole('button', { name: '已邀请' }))
   await screen.findByRole('alert')
   expect(confirm).not.toHaveBeenCalled()
   expect(mocks.invite).not.toHaveBeenCalled()
+})
+
+test('evidence picker replaces and removes the selected image', async () => {
+  open('/admissions/new')
+  const picker = document.querySelector('input[type=file]')!
+  for (const name of ['first.png', 'second.png']) {
+    fireEvent.change(picker, {
+      target: { files: [new File(['image'], name, { type: 'image/png' })] },
+    })
+    expect(await screen.findByText(`已选：${name}`)).toBeInTheDocument()
+  }
+  expect(screen.queryByText('已选：first.png')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /移除所选图片/ }))
+  expect(screen.queryByText('已选：second.png')).toBeNull()
 })

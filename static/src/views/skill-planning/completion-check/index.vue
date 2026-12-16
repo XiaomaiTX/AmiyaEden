@@ -8,7 +8,7 @@
         </div>
 
         <div class="toolbar__actions">
-          <ElButton @click="openPlanDialog">
+          <ElButton :loading="plansLoading" :disabled="plansFailed" @click="openPlanDialog">
             {{ $t('skillPlanCheck.selectPlans') }}
           </ElButton>
           <ElButton @click="openCharacterDialog">
@@ -48,14 +48,26 @@
 
       <div class="selected-plans">
         <span class="selected-plans__label">{{ $t('skillPlanCheck.selectedPlans') }}</span>
-        <template v-if="selectedPlanItems.length">
+        <ElAlert
+          v-if="plansFailed"
+          :closable="false"
+          type="error"
+          :title="$t('httpMsg.requestFailed')"
+          ><ElButton @click="loadAllPlans">{{ $t('common.retry') }}</ElButton></ElAlert
+        >
+        <template v-else-if="!plansLoading && selectedPlanIds.length">
+          <ElTag v-for="id in unavailableIds" :key="id" type="warning">{{
+            $t('common.unavailable', { id })
+          }}</ElTag>
           <div class="selected-plans__list">
             <ElTag v-for="plan in selectedPlanItems" :key="plan.id" effect="light" round>
               {{ formatPlanLabel(plan) }}
             </ElTag>
           </div>
         </template>
-        <span v-else class="selected-plans__empty">{{ $t('skillPlanCheck.noPlansSelected') }}</span>
+        <span v-else-if="!plansLoading" class="selected-plans__empty">{{
+          $t('skillPlanCheck.noPlansSelected')
+        }}</span>
       </div>
     </ElCard>
 
@@ -292,9 +304,13 @@
       destroy-on-close
     >
       <div class="character-dialog">
+        <ElInput v-model="planQuery" clearable :placeholder="$t('common.search')" />
         <ElCheckboxGroup v-model="draftPlanIds" class="character-dialog__list">
+          <ElCheckbox v-for="id in unavailableIds" :key="id" :value="id">{{
+            $t('common.unavailable', { id })
+          }}</ElCheckbox>
           <ElCheckbox
-            v-for="plan in allPlans"
+            v-for="plan in matchingPlans"
             :key="plan.id"
             :label="plan.id"
             class="character-option"
@@ -314,7 +330,12 @@
 
       <template #footer>
         <ElButton @click="planDialogVisible = false">{{ $t('common.cancel') }}</ElButton>
-        <ElButton type="primary" :loading="savingPlanSelection" @click="savePlanSelection">
+        <ElButton
+          type="primary"
+          :disabled="unavailableIds.some((id) => draftPlanIds.includes(id))"
+          :loading="savingPlanSelection"
+          @click="savePlanSelection"
+        >
           {{ $t('common.confirm') }}
         </ElButton>
       </template>
@@ -323,6 +344,7 @@
 </template>
 
 <script setup lang="ts">
+  import { loadOptionPages } from '@/hooks/loadOptionPages'
   import type {
     SkillPlanCheckResult,
     SkillPlanCompletionPlan,
@@ -473,33 +495,50 @@
     }
   }
 
+  const plansLoading = ref(true)
+  const plansFailed = ref(false)
+  const planQuery = ref('')
+  const matchingPlans = computed(() =>
+    allPlans.value.filter((plan) =>
+      formatPlanLabel(plan).toLowerCase().includes(planQuery.value.trim().toLowerCase())
+    )
+  )
+  const unavailableIds = computed(() =>
+    selectedPlanIds.value.filter((id) => !planLabelMap.value.has(id))
+  )
   async function loadAllPlans() {
+    plansLoading.value = true
+    plansFailed.value = false
     try {
-      const [corpRes, personalRes] = await Promise.all([
-        unwrapContract(listSkillPlans({ current: 1, size: 200 })),
-        unwrapContract(listPersonalSkillPlans({ current: 1, size: 200 }))
+      const [corp, personal, saved] = await Promise.all([
+        loadOptionPages((current) => unwrapContract(listSkillPlans({ current, size: 200 }))),
+        loadOptionPages((current) =>
+          unwrapContract(listPersonalSkillPlans({ current, size: 200 }))
+        ),
+        unwrapContract(getSkillPlanCheckPlanSelection())
       ])
-      allPlans.value = [...(corpRes?.list ?? []), ...(personalRes?.list ?? [])].filter(
-        (plan) => !plan.disabled
-      )
+      allPlans.value = [...corp, ...personal].filter((plan) => !plan.disabled)
+      selectedPlanIds.value = saved.plan_ids ?? []
     } catch {
-      allPlans.value = []
+      plansFailed.value = true
+    } finally {
+      plansLoading.value = false
     }
   }
 
-  async function loadSavedPlanSelection() {
-    const saved = await unwrapContract(getSkillPlanCheckPlanSelection())
-    const availableIDs = new Set(allPlans.value.map((plan) => plan.id))
-    selectedPlanIds.value = (saved.plan_ids ?? []).filter((id) => availableIDs.has(id))
-    draftPlanIds.value = [...selectedPlanIds.value]
-  }
-
   function openPlanDialog() {
+    planQuery.value = ''
     draftPlanIds.value = [...selectedPlanIds.value]
     planDialogVisible.value = true
   }
 
   async function savePlanSelection() {
+    if (
+      plansLoading.value ||
+      plansFailed.value ||
+      draftPlanIds.value.some((id) => !planLabelMap.value.has(id))
+    )
+      return
     savingPlanSelection.value = true
     try {
       const saved = await unwrapContract(
@@ -548,12 +587,8 @@
     }
   }
 
-  // Each saved selection is filtered against its own source list, so the two chains run in parallel.
   onMounted(async () => {
-    await Promise.all([
-      loadCharacters().then(loadSavedSelection),
-      loadAllPlans().then(loadSavedPlanSelection)
-    ])
+    await Promise.all([loadCharacters().then(loadSavedSelection), loadAllPlans()])
   })
 </script>
 

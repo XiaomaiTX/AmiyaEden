@@ -53,6 +53,7 @@
       </ElScrollbar>
 
       <ArtIconButton
+        :label="$t('common.menu')"
         class="switch-btn size-10"
         icon="ri:arrow-left-right-fill"
         @click="toggleDualMenuMode"

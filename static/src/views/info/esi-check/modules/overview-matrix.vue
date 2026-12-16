@@ -4,7 +4,9 @@
       <ElIcon class="is-loading" :size="24"><Loading /></ElIcon>
     </div>
     <template v-else-if="characters.length === 0">
-      <ElEmpty :description="$t('info.esiCheckNoCharacters')" />
+      <ElEmpty :description="$t('info.esiCheckNoCharacters')"
+        ><RouterLink to="/characters">{{ $t('common.bind') }}</RouterLink></ElEmpty
+      >
     </template>
     <template v-else>
       <div class="flex items-center gap-3 flex-wrap">
@@ -18,16 +20,15 @@
           <ElTag type="danger" effect="dark">
             {{ $t('info.esiCheckInvalidCount', { count: invalidCharacters.length }) }}
           </ElTag>
-          <ElTag
+          <ElButton
             v-for="char in invalidCharacters"
             :key="char.character_id"
             type="warning"
-            effect="plain"
-            class="cursor-pointer"
+            plain
             @click="$emit('select-character', char.character_id)"
           >
             {{ char.character_name }}
-          </ElTag>
+          </ElButton>
         </template>
       </div>
     </template>

@@ -1,3 +1,5 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { walletReason } from '@/lib/wallet-reason'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -16,14 +18,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   adminAdjustSystemWallet,
   adminGetSystemWalletAnalytics,
@@ -44,13 +39,8 @@ import type {
   SystemWalletLog,
   ShopWalletTransaction,
 } from '@/api/generated/client'
-import {
-  formatCoin,
-  formatDateTime,
-  formatSignedCoin,
-  getErrorMessage,
-  ShopDialog,
-} from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatCoin, formatDateTime, formatSignedCoin, getErrorMessage } from './shop-page-utils'
 
 type WalletTab = 'wallets' | 'transactions' | 'logs' | 'analysis'
 type AdjustAction = 'add' | 'deduct' | 'set'
@@ -169,52 +159,53 @@ export function SystemWalletPage() {
             <h1 className="text-xl font-semibold">{t('walletAdmin.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('walletAdmin.subtitle')}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['wallets', t('walletAdmin.tabs.wallets')],
-                ['transactions', t('walletAdmin.tabs.transactions')],
-                ['logs', t('walletAdmin.tabs.logs')],
-                ['analysis', t('walletAdmin.tabs.analysis')],
-              ] as const
-            ).map(([key, label]) => (
-              <Button
-                key={key}
-                type="button"
-                variant={activeTab === key ? 'default' : 'outline'}
-                onClick={() => setActiveTab(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('walletAdmin.title')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="wallets">{t('walletAdmin.tabs.wallets')}</TabsTrigger>
+          <TabsTrigger id="transactions">{t('walletAdmin.tabs.transactions')}</TabsTrigger>
+          <TabsTrigger id="logs">{t('walletAdmin.tabs.logs')}</TabsTrigger>
+          <TabsTrigger id="analysis">{t('walletAdmin.tabs.analysis')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      {activeTab === 'wallets' ? (
-        <WalletListPanel
-          t={t}
-          refreshSeed={refreshSeed}
-          onAdjust={openAdjustDialog}
-          onViewTransactions={(userId) => {
-            setTransactionsUserId(userId)
-            setActiveTab('transactions')
-          }}
-        />
-      ) : null}
-      {activeTab === 'transactions' ? (
-        <WalletTransactionsPanel
-          t={t}
-          initialUserId={transactionsUserId}
-          refreshSeed={refreshSeed}
-        />
-      ) : null}
-      {activeTab === 'logs' ? <WalletLogsPanel t={t} refreshSeed={refreshSeed} /> : null}
-      {activeTab === 'analysis' ? <WalletAnalysisPanel t={t} refreshSeed={refreshSeed} /> : null}
+          {activeTab === 'wallets' ? (
+            <WalletListPanel
+              t={t}
+              refreshSeed={refreshSeed}
+              onAdjust={openAdjustDialog}
+              onViewTransactions={(userId) => {
+                setTransactionsUserId(userId)
+                setActiveTab('transactions')
+              }}
+            />
+          ) : null}
+          {activeTab === 'transactions' ? (
+            <WalletTransactionsPanel
+              t={t}
+              initialUserId={transactionsUserId}
+              refreshSeed={refreshSeed}
+            />
+          ) : null}
+          {activeTab === 'logs' ? <WalletLogsPanel t={t} refreshSeed={refreshSeed} /> : null}
+          {activeTab === 'analysis' ? (
+            <WalletAnalysisPanel t={t} refreshSeed={refreshSeed} />
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
-      <ShopDialog
+      <FormDialog
         open={adjustOpen}
         title={t('walletAdmin.adjustTitle')}
         onClose={() => setAdjustOpen(false)}
@@ -265,7 +256,7 @@ export function SystemWalletPage() {
                 )
               }
             >
-              <SelectTrigger className="h-10">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -299,7 +290,7 @@ export function SystemWalletPage() {
             />
           </label>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }
@@ -323,8 +314,6 @@ function WalletListPanel({
   const [pageSize, setPageSize] = useState(20)
   const [userKeyword, setUserKeyword] = useState('')
   const [searchState, setSearchState] = useState('')
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -358,6 +347,12 @@ function WalletListPanel({
     return () => window.clearTimeout(timer)
   }, [loadData, refreshSeed])
 
+  const clearFilters = () => {
+    setUserKeyword('')
+    setSearchState('')
+    setPage(1)
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4">
@@ -378,99 +373,96 @@ function WalletListPanel({
           >
             {t('common.search')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setUserKeyword('')
-              setSearchState('')
-              setPage(1)
-            }}
-          >
+          <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">
-          {t('walletAdmin.tabs.wallets')}
-        </div>
-        <div className="overflow-x-auto">
-          {error ? <p className="px-4 py-3 text-sm text-destructive">{error}</p> : null}
-          {loading ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">{t('walletAdmin.loading')}</p>
-          ) : null}
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">#</TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.transactions.userId')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('walletAdmin.transactions.characterName')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.wallets.balance')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.updatedAt')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((wallet, index) => (
-                <TableRow key={wallet.id} className="border-b align-top">
-                  <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                  <TableCell className="px-3 py-2">{wallet.user_id}</TableCell>
-                  <TableCell className="px-3 py-2">{wallet.character_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2 font-medium">
-                    <span
-                      className={
-                        wallet.balance >= 0 ? 'text-success' : 'text-destructive'
-                      }
-                    >
-                      {formatCoin(wallet.balance)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(wallet.updated_at)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onAdjust(wallet.user_id, 'add')}
-                      >
-                        {t('walletAdmin.actions.add')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onAdjust(wallet.user_id, 'deduct')}
-                      >
-                        {t('walletAdmin.actions.deduct')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onViewTransactions(wallet.user_id)}
-                      >
-                        {t('walletAdmin.actions.transactions')}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <Pager
-        page={page}
-        pageCount={pageCount}
-        pageSize={pageSize}
-        setPage={setPage}
-        setPageSize={setPageSize}
+      <DataTable
+        ariaLabel={t('walletAdmin.tabs.wallets')}
+        data={users}
+        getRowId={(row) => String(row.id)}
+        loading={loading}
+        error={error}
+        loadingText={t('walletAdmin.loading')}
+        emptyText={t('common.empty')}
+        onRetry={loadData}
+        onClearFilters={searchState ? clearFilters : undefined}
+        columns={[
+          { id: 'index', header: '#', cell: ({ row }) => (page - 1) * pageSize + row.index + 1 },
+          {
+            id: 'userId',
+            header: t('walletAdmin.transactions.userId'),
+            cell: ({ row: { original: wallet } }) => wallet.user_id,
+          },
+          {
+            id: 'characterName',
+            header: t('walletAdmin.transactions.characterName'),
+            cell: ({ row: { original: wallet } }) => wallet.character_name || '-',
+          },
+          {
+            id: 'balance',
+            header: () => <div className="text-right">{t('walletAdmin.wallets.balance')}</div>,
+            cell: ({ row: { original: wallet } }) => (
+              <div className="font-medium text-right tabular-nums">
+                <span className={wallet.balance >= 0 ? 'text-success' : 'text-destructive'}>
+                  {formatCoin(wallet.balance)}
+                </span>
+              </div>
+            ),
+          },
+          {
+            id: 'updatedAt',
+            header: t('common.updatedAt'),
+            cell: ({ row: { original: wallet } }) => formatDateTime(wallet.updated_at),
+          },
+          {
+            id: 'operation',
+            header: t('common.operation'),
+            cell: ({ row: { original: wallet } }) => (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onAdjust(wallet.user_id, 'add')}
+                >
+                  {t('walletAdmin.actions.add')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onAdjust(wallet.user_id, 'deduct')}
+                >
+                  {t('walletAdmin.actions.deduct')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onViewTransactions(wallet.user_id)}
+                >
+                  {t('walletAdmin.actions.transactions')}
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
       />
     </div>
   )
@@ -490,7 +482,7 @@ function WalletTransactionsPanel({
   const [rows, setRows] = useState<ShopWalletTransaction[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [userId, setUserId] = useState<number | ''>(initialUserId)
   const [userKeyword, setUserKeyword] = useState('')
   const [refType, setRefType] = useState('')
@@ -499,17 +491,6 @@ function WalletTransactionsPanel({
     userKeyword: '',
     refType: '',
   })
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setUserId(initialUserId)
-      setSearchState((current) => ({ ...current, userId: initialUserId }))
-      setPage(1)
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [initialUserId])
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -545,6 +526,14 @@ function WalletTransactionsPanel({
     return () => window.clearTimeout(timer)
   }, [loadData, refreshSeed])
 
+  const clearFilters = () => {
+    setUserKeyword('')
+    setUserId('')
+    setRefType('')
+    setSearchState({ userId: '', userKeyword: '', refType: '' })
+    setPage(1)
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4">
@@ -567,7 +556,7 @@ function WalletTransactionsPanel({
             selectedKey={String(refType ?? '')}
             onSelectionChange={(key) => ((value) => setRefType(value))(String(key))}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -599,103 +588,109 @@ function WalletTransactionsPanel({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
+            onClick={() => {
+              setPage(1)
               setSearchState({
                 userId,
                 userKeyword,
                 refType,
               })
-            }
+            }}
           >
             {t('common.search')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setUserKeyword('')
-              setUserId(initialUserId)
-              setRefType('')
-              setSearchState({ userId: initialUserId, userKeyword: '', refType: '' })
-              setPage(1)
-            }}
-          >
+          <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">
-          {t('walletAdmin.tabs.transactions')}
-        </div>
-        <div className="overflow-x-auto">
-          {error ? <p className="px-4 py-3 text-sm text-destructive">{error}</p> : null}
-          {loading ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">{t('walletAdmin.loading')}</p>
-          ) : null}
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">#</TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.transactions.userId')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('walletAdmin.transactions.characterName')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.transactions.amount')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('walletAdmin.transactions.balanceAfter')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('common.reason')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.type')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('walletAdmin.transactions.operator')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={row.id} className="border-b align-top">
-                  <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                  <TableCell className="px-3 py-2">{row.user_id}</TableCell>
-                  <TableCell className="px-3 py-2">{row.character_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2 font-medium">
-                    <span
-                      className={
-                        row.amount >= 0 ? 'text-success' : 'text-destructive'
-                      }
-                    >
-                      {formatSignedCoin(row.amount)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatCoin(row.balance_after)}</TableCell>
-                  <TableCell className="px-3 py-2">{walletReason(row, t)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge className={refTypeTone(row.ref_type)}>
-                      {refTypeLabel(t, row.ref_type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    {row.operator_name ||
-                      (row.operator_id === 0
-                        ? t('walletAdmin.actions.system')
-                        : `#${row.operator_id}`)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <Pager
-        page={page}
-        pageCount={pageCount}
-        pageSize={pageSize}
-        setPage={setPage}
-        setPageSize={setPageSize}
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('walletAdmin.tabs.transactions')}
+        data={rows}
+        getRowId={(row) => String(row.id)}
+        loading={loading}
+        error={error}
+        loadingText={t('walletAdmin.loading')}
+        emptyText={t('common.empty')}
+        onRetry={loadData}
+        onClearFilters={
+          Object.values(searchState).some((value) => value !== '') ? clearFilters : undefined
+        }
+        columns={[
+          { id: 'index', header: '#', cell: ({ row }) => (page - 1) * pageSize + row.index + 1 },
+          {
+            id: 'userId',
+            header: t('walletAdmin.transactions.userId'),
+            cell: ({ row: { original: row } }) => row.user_id,
+          },
+          {
+            id: 'characterName',
+            header: t('walletAdmin.transactions.characterName'),
+            cell: ({ row: { original: row } }) => row.character_name || '-',
+          },
+          {
+            id: 'amount',
+            header: () => <div className="text-right">{t('walletAdmin.transactions.amount')}</div>,
+            cell: ({ row: { original: row } }) => (
+              <div className="font-medium text-right tabular-nums">
+                <span className={row.amount >= 0 ? 'text-success' : 'text-destructive'}>
+                  {formatSignedCoin(row.amount)}
+                </span>
+              </div>
+            ),
+          },
+          {
+            id: 'balanceAfter',
+            header: () => (
+              <div className="text-right">{t('walletAdmin.transactions.balanceAfter')}</div>
+            ),
+            cell: ({ row: { original: row } }) => (
+              <div className="text-right tabular-nums">{formatCoin(row.balance_after)}</div>
+            ),
+          },
+          {
+            id: 'reason',
+            header: t('common.reason'),
+            cell: ({ row: { original: row } }) => walletReason(row, t),
+          },
+          {
+            id: 'type',
+            header: t('common.type'),
+            cell: ({ row: { original: row } }) => (
+              <Badge className={refTypeTone(row.ref_type)}>{refTypeLabel(t, row.ref_type)}</Badge>
+            ),
+          },
+          {
+            id: 'operator',
+            header: t('walletAdmin.transactions.operator'),
+            cell: ({ row: { original: row } }) => (
+              <>
+                {row.operator_name ||
+                  (row.operator_id === 0 ? t('walletAdmin.actions.system') : `#${row.operator_id}`)}
+              </>
+            ),
+          },
+          {
+            id: 'createdAt',
+            header: t('common.createdAt'),
+            cell: ({ row: { original: row } }) => formatDateTime(row.created_at),
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
       />
     </div>
   )
@@ -713,13 +708,11 @@ function WalletLogsPanel({
   const [rows, setRows] = useState<SystemWalletLog[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [operatorId, setOperatorId] = useState('')
   const [targetUid, setTargetUid] = useState('')
   const [action, setAction] = useState('')
   const [searchState, setSearchState] = useState({ operatorId: '', targetUid: '', action: '' })
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -755,6 +748,14 @@ function WalletLogsPanel({
     return () => window.clearTimeout(timer)
   }, [loadData, refreshSeed])
 
+  const clearFilters = () => {
+    setOperatorId('')
+    setTargetUid('')
+    setAction('')
+    setSearchState({ operatorId: '', targetUid: '', action: '' })
+    setPage(1)
+  }
+
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4">
@@ -777,7 +778,7 @@ function WalletLogsPanel({
             selectedKey={String(action ?? '')}
             onSelectionChange={(key) => ((value) => setAction(value))(String(key))}
           >
-            <SelectTrigger className="h-10">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -790,88 +791,107 @@ function WalletLogsPanel({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
+            onClick={() => {
+              setPage(1)
               setSearchState({
                 operatorId,
                 targetUid,
                 action,
               })
-            }
+            }}
           >
             {t('common.search')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setOperatorId('')
-              setTargetUid('')
-              setAction('')
-              setSearchState({ operatorId: '', targetUid: '', action: '' })
-              setPage(1)
-            }}
-          >
+          <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="border-b px-4 py-3 text-sm font-medium">{t('walletAdmin.tabs.logs')}</div>
-        <div className="overflow-x-auto">
-          {error ? <p className="px-4 py-3 text-sm text-destructive">{error}</p> : null}
-          {loading ? (
-            <p className="px-4 py-3 text-sm text-muted-foreground">{t('walletAdmin.loading')}</p>
-          ) : null}
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">#</TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.logs.targetUser')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('walletAdmin.transactions.characterName')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.logs.operator')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.type')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.amount')}</TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.logs.before')}</TableHead>
-                <TableHead className="px-3 py-2">{t('walletAdmin.logs.after')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.reason')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.createdAt')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={row.id} className="border-b align-top">
-                  <TableCell className="px-3 py-2">{index + 1}</TableCell>
-                  <TableCell className="px-3 py-2">{row.target_uid}</TableCell>
-                  <TableCell className="px-3 py-2">{row.target_character_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    {row.operator_character_name || row.operator_id}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge className={adjustActionTone(row.action)}>
-                      {t(`walletAdmin.actions.${row.action}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{formatCoin(row.amount)}</TableCell>
-                  <TableCell className="px-3 py-2">{formatCoin(row.before)}</TableCell>
-                  <TableCell className="px-3 py-2">{formatCoin(row.after)}</TableCell>
-                  <TableCell className="px-3 py-2">{walletReason(row, t)}</TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(row.created_at)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <Pager
-        page={page}
-        pageCount={pageCount}
-        pageSize={pageSize}
-        setPage={setPage}
-        setPageSize={setPageSize}
+      <DataTable
+        variant="ledger"
+        ariaLabel={t('walletAdmin.tabs.logs')}
+        data={rows}
+        getRowId={(row) => String(row.id)}
+        loading={loading}
+        error={error}
+        loadingText={t('walletAdmin.loading')}
+        emptyText={t('common.empty')}
+        onRetry={loadData}
+        onClearFilters={
+          Object.values(searchState).some((value) => value !== '') ? clearFilters : undefined
+        }
+        columns={[
+          { id: 'index', header: '#', cell: ({ row }) => (page - 1) * pageSize + row.index + 1 },
+          {
+            id: 'targetUser',
+            header: t('walletAdmin.logs.targetUser'),
+            cell: ({ row: { original: row } }) => row.target_uid,
+          },
+          {
+            id: 'characterName',
+            header: t('walletAdmin.transactions.characterName'),
+            cell: ({ row: { original: row } }) => row.target_character_name || '-',
+          },
+          {
+            id: 'operator',
+            header: t('walletAdmin.logs.operator'),
+            cell: ({ row: { original: row } }) => row.operator_character_name || row.operator_id,
+          },
+          {
+            id: 'type',
+            header: t('common.type'),
+            cell: ({ row: { original: row } }) => (
+              <Badge className={adjustActionTone(row.action)}>
+                {t(`walletAdmin.actions.${row.action}`)}
+              </Badge>
+            ),
+          },
+          {
+            id: 'amount',
+            header: () => <div className="text-right">{t('common.amount')}</div>,
+            cell: ({ row: { original: row } }) => (
+              <div className="text-right tabular-nums">{formatCoin(row.amount)}</div>
+            ),
+          },
+          {
+            id: 'before',
+            header: () => <div className="text-right">{t('walletAdmin.logs.before')}</div>,
+            cell: ({ row: { original: row } }) => (
+              <div className="text-right tabular-nums">{formatCoin(row.before)}</div>
+            ),
+          },
+          {
+            id: 'after',
+            header: () => <div className="text-right">{t('walletAdmin.logs.after')}</div>,
+            cell: ({ row: { original: row } }) => (
+              <div className="text-right tabular-nums">{formatCoin(row.after)}</div>
+            ),
+          },
+          {
+            id: 'reason',
+            header: t('common.reason'),
+            cell: ({ row: { original: row } }) => walletReason(row, t),
+          },
+          {
+            id: 'createdAt',
+            header: t('common.createdAt'),
+            cell: ({ row: { original: row } }) => formatDateTime(row.created_at),
+          },
+        ]}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: setPage,
+          onPageSizeChange: (size) => {
+            setPageSize(size)
+            setPage(1)
+          },
+          previousLabel: t('welfareMy.pagination.prev'),
+          nextLabel: t('welfareMy.pagination.next'),
+          pageSizeLabel: t('welfareMy.pageSize'),
+        }}
       />
     </div>
   )
@@ -991,13 +1011,11 @@ function WalletAnalysisPanel({
       <div className="rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-center gap-3">
           <Input
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             type="date"
             value={dateRange[0]}
             onChange={(event) => setDateRange((current) => [event.target.value, current[1]])}
           />
           <Input
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             type="date"
             value={dateRange[1]}
             onChange={(event) => setDateRange((current) => [current[0], event.target.value])}
@@ -1018,7 +1036,7 @@ function WalletAnalysisPanel({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
+            onClick={() => {
               setSearchState({
                 start_date: dateRange[0],
                 end_date: dateRange[1],
@@ -1026,7 +1044,7 @@ function WalletAnalysisPanel({
                 user_keyword: userKeyword,
                 top_n: 10,
               })
-            }
+            }}
           >
             {t('common.search')}
           </Button>
@@ -1154,71 +1172,6 @@ function SimpleTableCard<T extends object>({
           </TableBody>
         </Table>
       </div>
-    </div>
-  )
-}
-
-function Pager({
-  page,
-  pageCount,
-  pageSize,
-  setPage,
-  setPageSize,
-}: {
-  page: number
-  pageCount: number
-  pageSize: number
-  setPage: Dispatch<SetStateAction<number>>
-  setPageSize: Dispatch<SetStateAction<number>>
-}) {
-  const { t } = useI18n()
-
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <span>
-        {page}/{pageCount}
-      </span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => setPage((current) => Math.max(1, current - 1))}
-        isDisabled={page <= 1}
-      >
-        {t('welfareMy.pagination.prev')}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => setPage((current) => current + 1)}
-        isDisabled={page >= pageCount}
-      >
-        {t('welfareMy.pagination.next')}
-      </Button>
-      <label className="flex items-center gap-2">
-        <span>{t('welfareMy.pageSize')}</span>
-        <Select
-          selectedKey={String(pageSize ?? '')}
-          onSelectionChange={(key) =>
-            ((value) => {
-              setPageSize(Number(value))
-              setPage(1)
-            })(String(key))
-          }
-        >
-          <SelectTrigger className="h-8">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[10, 20, 50].map((size) => (
-              <SelectItem key={size} id={String(size ?? '')}>
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </label>
     </div>
   )
 }

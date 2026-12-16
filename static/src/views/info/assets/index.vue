@@ -9,7 +9,7 @@
             {{ $t('common.refresh') }}
           </ElButton>
         </div>
-        <div v-if="locationsData" class="flex items-center gap-4 text-sm text-gray-500">
+        <div v-if="locationsData" class="flex flex-wrap items-center gap-4 text-sm text-gray-500">
           <span>
             {{ $t('info.assetCount') }}:
             <strong class="text-[var(--el-color-primary)]">{{ locationsData.total_items }}</strong>
@@ -32,7 +32,7 @@
           v-model="searchKeyword"
           :placeholder="$t('info.searchAsset')"
           clearable
-          style="width: 280px"
+          style="width: min(100%, 280px)"
           size="small"
           :prefix-icon="Search"
           @change="onSearchChange"
@@ -58,17 +58,31 @@
       <div v-else-if="locationsData && locationsData.locations.length > 0" class="assets-groups">
         <div v-for="loc in locationsData.locations" :key="loc.location_id" class="location-section">
           <!-- 位置标题 -->
-          <div class="location-header" @click="toggleLocation(loc)">
-            <span class="mg-arrow" :class="{ expanded: expandedLocations.has(loc.location_id) }"
-              >▶</span
-            >
+          <button
+            type="button"
+            :aria-expanded="expandedLocations.has(loc.location_id)"
+            :aria-controls="`location-${loc.location_id}`"
+            class="location-header"
+            @click="toggleLocation(loc)"
+          >
+            <ElIcon
+              aria-hidden="true"
+              :size="14"
+              class="mg-arrow"
+              :class="{ expanded: expandedLocations.has(loc.location_id) }"
+              ><ArrowRight
+            /></ElIcon>
             <span class="mg-title">{{ loc.location_name }}</span>
             <span class="mg-count">{{ loc.top_level_count }}</span>
             <span class="mg-char-count">{{ loc.character_count }} {{ $t('info.owner') }}</span>
-          </div>
+          </button>
 
           <!-- 位置物品列表 -->
-          <div v-if="expandedLocations.has(loc.location_id)" class="asset-items">
+          <div
+            :id="`location-${loc.location_id}`"
+            v-show="expandedLocations.has(loc.location_id)"
+            class="asset-items"
+          >
             <div v-if="locationErrors[loc.location_id]" class="section-error">
               <ElAlert
                 :title="locationErrors[loc.location_id]"
@@ -81,17 +95,23 @@
 
             <div v-loading="locationLoadingMap[loc.location_id]" class="min-h-40">
               <template v-for="item in locationItemsMap[loc.location_id]" :key="item.item_id">
-                <div
+                <component
+                  :is="item.has_children ? 'button' : 'div'"
+                  :type="item.has_children ? 'button' : undefined"
+                  :aria-expanded="item.has_children ? expandedItems.has(item.item_id) : undefined"
+                  :aria-controls="item.has_children ? `children-${item.item_id}` : undefined"
                   class="asset-item"
                   :class="{ clickable: item.has_children }"
                   @click="item.has_children ? toggleChildren(item) : undefined"
                 >
-                  <span
+                  <ElIcon
+                    aria-hidden="true"
+                    :size="14"
                     v-if="item.has_children"
                     class="mg-arrow child-toggle"
                     :class="{ expanded: expandedItems.has(item.item_id) }"
-                    >▶</span
-                  >
+                    ><ArrowRight
+                  /></ElIcon>
                   <span v-else class="mg-arrow-placeholder"></span>
                   <img
                     :src="getItemIcon(item)"
@@ -111,10 +131,12 @@
                     {{ item.quantity > 1 ? `x${item.quantity}` : '' }}
                   </span>
                   <span class="asset-owner">{{ item.character_name }}</span>
-                </div>
+                </component>
                 <!-- 子物品 -->
                 <div
-                  v-if="item.has_children && expandedItems.has(item.item_id)"
+                  v-if="item.has_children"
+                  v-show="expandedItems.has(item.item_id)"
+                  :id="`children-${item.item_id}`"
                   class="child-items"
                 >
                   <div v-if="childrenErrors[item.item_id]" class="section-error">
@@ -168,7 +190,9 @@
             >
               <ElPagination
                 small
+                :pager-count="5"
                 layout="prev, pager, next"
+                :disabled="locationLoadingMap[loc.location_id]"
                 :total="locationPaginationMap[loc.location_id].total"
                 :page-size="locationPaginationMap[loc.location_id].pageSize"
                 :current-page="locationPaginationMap[loc.location_id].page"
@@ -188,11 +212,35 @@
           </div>
         </div>
       </div>
+      <div
+        v-if="locationsData?.total_locations"
+        class="flex flex-wrap justify-center items-center gap-2"
+      >
+        <span>{{
+          $t('common.shown', {
+            count: locationsData.locations.length,
+            total: locationsData.total_locations
+          })
+        }}</span>
+        <ElPagination
+          v-if="locationsData.total_locations > locationSize"
+          small
+          layout="prev, slot, next"
+          :total="locationsData.total_locations"
+          :page-size="locationSize"
+          :current-page="locationPage"
+          :disabled="loading"
+          @current-change="changeLocationPage"
+        >
+          {{ locationPage }} / {{ Math.ceil(locationsData.total_locations / locationSize) }}
+        </ElPagination>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { ArrowRight } from '@element-plus/icons-vue'
   import type {
     InfoAssetListItem,
     InfoAssetLocations,
@@ -251,23 +299,38 @@
     return `https://images.evetech.net/types/${item.type_id}/icon?size=32`
   }
 
+  const locationPage = ref(1)
+  const locationSize = 20
+  let generation = 0
+  const changeLocationPage = (page: number) => {
+    locationPage.value = page
+    loadLocations()
+  }
   const onSearchChange = () => {
+    locationPage.value = 1
     loadLocations()
   }
 
   /** 加载位置摘要 */
   const loadLocations = async () => {
+    const request = ++generation
     loading.value = true
     errorMessage.value = ''
     try {
-      locationsData.value = await unwrapContract(
+      const data = await unwrapContract(
         getAssetLocations({
           language: userStore.language,
-          page: 1,
-          page_size: 20,
+          page: locationPage.value,
+          page_size: locationSize,
           keyword: searchKeyword.value || undefined
         })
       )
+      if (request !== generation) return
+      if (locationPage.value > 1 && !data.locations.length) {
+        changeLocationPage(1)
+        return
+      }
+      locationsData.value = data
       // 清除所有展开缓存
       expandedLocations.value = new Set()
       Object.keys(locationItemsMap).forEach((k) => delete locationItemsMap[Number(k)])
@@ -280,10 +343,11 @@
       Object.keys(childrenLoadingMap).forEach((k) => delete childrenLoadingMap[Number(k)])
       Object.keys(childrenErrors).forEach((k) => delete childrenErrors[Number(k)])
     } catch (err: any) {
+      if (request !== generation) return
       locationsData.value = null
       errorMessage.value = err?.message || t('info.assetLoadFailed')
     } finally {
-      loading.value = false
+      if (request === generation) loading.value = false
     }
   }
 
@@ -304,6 +368,8 @@
 
   /** 加载指定位置的根物品 */
   const loadLocationItems = async (loc: InfoAssetLocationSummary, page: number) => {
+    if (locationLoadingMap[loc.location_id]) return
+    const request = generation
     locationLoadingMap[loc.location_id] = true
     locationErrors[loc.location_id] = ''
     try {
@@ -315,6 +381,7 @@
           page_size: 50
         })
       )
+      if (request !== generation) return
       locationItemsMap[loc.location_id] = result.items
       locationPaginationMap[loc.location_id] = {
         page,
@@ -322,9 +389,10 @@
         total: result.total_root_items
       }
     } catch (err: any) {
+      if (request !== generation) return
       locationErrors[loc.location_id] = err?.message || t('info.assetLocationLoadFailed')
     } finally {
-      locationLoadingMap[loc.location_id] = false
+      if (request === generation) locationLoadingMap[loc.location_id] = false
     }
   }
 
@@ -339,6 +407,8 @@
     expandedItems.value = new Set(expandedItems.value)
 
     if (!childrenMap[item.item_id]) {
+      if (childrenLoadingMap[item.item_id]) return
+      const request = generation
       childrenLoadingMap[item.item_id] = true
       childrenErrors[item.item_id] = ''
       try {
@@ -348,11 +418,13 @@
             parent_item_id: item.item_id
           })
         )
+        if (request !== generation) return
         childrenMap[item.item_id] = result.items
       } catch (err: any) {
+        if (request !== generation) return
         childrenErrors[item.item_id] = err?.message || t('info.assetChildrenLoadFailed')
       } finally {
-        childrenLoadingMap[item.item_id] = false
+        if (request === generation) childrenLoadingMap[item.item_id] = false
       }
     }
   }
@@ -464,7 +536,7 @@
 
   .mg-char-count {
     font-size: 11px;
-    color: var(--el-text-color-disabled);
+    color: var(--el-text-color-secondary);
     font-weight: 400;
     margin-left: 8px;
   }
@@ -504,7 +576,7 @@
     cursor: pointer;
   }
 
-  .asset-item:hover {
+  .asset-item.clickable:hover {
     background: var(--el-fill-color-light);
   }
 
@@ -594,5 +666,63 @@
 
   .asset-item.child {
     padding-left: 8px;
+  }
+  .assets-main {
+    container-type: inline-size;
+  }
+  .mg-title,
+  .asset-type-name,
+  .asset-name-tag,
+  .asset-owner,
+  .asset-group {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .asset-info {
+    flex-wrap: wrap;
+  }
+  .location-header,
+  .asset-item {
+    width: 100%;
+    text-align: start;
+  }
+  @container (max-width: 560px) {
+    .asset-item {
+      display: grid;
+      grid-template-columns: 14px 28px minmax(0, 1fr) auto;
+      padding-inline: 2px;
+      gap: 4px;
+    }
+    .asset-icon {
+      grid-area: 1/2;
+    }
+    .asset-info {
+      grid-area: 1/3;
+    }
+    .asset-qty {
+      grid-area: 1/4;
+      width: auto;
+    }
+    .asset-group,
+    .asset-owner {
+      width: auto;
+      text-align: start;
+    }
+    .asset-group {
+      grid-area: 2/2/3/4;
+    }
+    .asset-owner {
+      grid-area: 2/4;
+      max-width: 25cqi;
+    }
+    .child-items {
+      padding-left: 4px;
+      margin-left: 4px;
+    }
+    .location-header {
+      flex-wrap: wrap;
+      padding-inline: 4px;
+    }
   }
 </style>

@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import {
   Table,
   TableHeader,
@@ -24,7 +25,7 @@ import type {
   SrpConfig,
   SrpShipPriceInput as UpsertShipPriceParams,
 } from '@/api/generated/client'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -122,8 +123,16 @@ export function SrpPricesPage() {
     }
   }
 
-  const remove = async (id: number) => {
-    if (!window.confirm(t('srpPrices.deleteConfirm'))) return
+  const remove = async (id: number, name: string) => {
+    if (
+      !(await confirmAction({
+        title: t('common.delete'),
+        message: `${name} #${id} · ${t('srpPrices.deleteConfirm')}`,
+        confirmText: t('common.delete'),
+        cancelText: t('common.cancel'),
+      }))
+    )
+      return
     try {
       await unwrapContract(deleteSrpShipPrice(id), 'delete ship price failed')
       await loadData()
@@ -212,7 +221,7 @@ export function SrpPricesPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => void remove(price.id)}
+                          onClick={() => void remove(price.id, price.ship_name)}
                         >
                           {t('common.delete')}
                         </Button>
@@ -257,7 +266,7 @@ export function SrpPricesPage() {
       </div>
 
       {dialogVisible ? (
-        <ShopDialog
+        <FormDialog
           open={dialogVisible}
           title={editingId > 0 ? t('srpPrices.editDialog') : t('srpPrices.addDialog')}
           onClose={() => setDialogVisible(false)}
@@ -302,7 +311,7 @@ export function SrpPricesPage() {
               </Button>
             </div>
           </div>
-        </ShopDialog>
+        </FormDialog>
       ) : null}
     </section>
   )

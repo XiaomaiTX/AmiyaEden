@@ -158,6 +158,8 @@ export function FleetQQPingPanel({ fleetId }: { fleetId: string }) {
         </p>
       ) : null}
       <DataTable
+        ariaLabel={t('fleet.qqPing.results')}
+        onRetry={() => setQuery((previous) => ({ ...previous }))}
         columns={columns}
         data={history?.data?.list ?? []}
         getRowId={(row) => row.id}

@@ -215,7 +215,11 @@
           width: 80,
           fixed: 'right',
           formatter: (row: ContractItem) =>
-            h(ArtButtonTable, { type: 'view', onClick: () => openDetail(row) })
+            h(ArtButtonTable, {
+              target: row.contract_id,
+              type: 'view',
+              onClick: () => openDetail(row)
+            })
         }
       ]
     }

@@ -85,7 +85,13 @@
                 {{ t('table.searchBar.search') }}
               </ElButton>
             </div>
-            <div v-if="shouldShowExpandToggle" class="filter-toggle" @click="toggleExpand">
+            <button
+              type="button"
+              :aria-expanded="isExpanded"
+              v-if="shouldShowExpandToggle"
+              class="filter-toggle"
+              @click="toggleExpand"
+            >
               <span>{{ expandToggleText }}</span>
               <div class="icon-wrapper">
                 <ElIcon>
@@ -93,7 +99,7 @@
                   <ArrowDownBold v-else />
                 </ElIcon>
               </div>
-            </div>
+            </button>
           </div>
         </ElCol>
       </ElRow>

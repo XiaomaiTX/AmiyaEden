@@ -16,15 +16,15 @@ import { useI18n } from '@/i18n'
 import { groupToolBookmarks } from '@/lib/tool-bookmark-groups'
 import { useSessionStore } from '@/stores'
 import type { ToolBookmark, ToolBookmarkCreateInput } from '@/api/generated/client'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
-const emptyForm: ToolBookmarkCreateInput = {
+const emptyForm: Omit<ToolBookmarkCreateInput, 'sort_order'> & { sort_order: string } = {
   group_name: '',
   name: '',
   url: '',
   description: '',
   is_enabled: true,
-  sort_order: 0,
+  sort_order: '',
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -41,7 +41,7 @@ export function InfoToolBookmarksPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editingBookmark, setEditingBookmark] = useState<ToolBookmark | null>(null)
-  const [form, setForm] = useState<ToolBookmarkCreateInput>(emptyForm)
+  const [form, setForm] = useState(emptyForm)
   const groups = groupToolBookmarks(bookmarks)
 
   const loadBookmarks = useCallback(async () => {
@@ -50,8 +50,8 @@ export function InfoToolBookmarksPage() {
     try {
       setBookmarks(
         await (isAdmin
-          ? unwrapContract(listToolBookmarks(), 'fetch admin tool bookmarks failed')
-          : unwrapContract(listVisible(), 'fetch visible tool bookmarks failed'))
+          ? unwrapContract(listToolBookmarks(), t('infoToolBookmarks.loadFailed'))
+          : unwrapContract(listVisible(), t('infoToolBookmarks.loadFailed')))
       )
     } catch (caughtError) {
       setBookmarks([])
@@ -71,7 +71,7 @@ export function InfoToolBookmarksPage() {
 
   const openCreateDialog = () => {
     setEditingBookmark(null)
-    setForm({ ...emptyForm, sort_order: bookmarks.length + 1 })
+    setForm({ ...emptyForm, sort_order: String(bookmarks.length + 1) })
     setDialogOpen(true)
   }
 
@@ -83,14 +83,20 @@ export function InfoToolBookmarksPage() {
       url: bookmark.url,
       description: bookmark.description,
       is_enabled: bookmark.is_enabled,
-      sort_order: bookmark.sort_order,
+      sort_order: String(bookmark.sort_order),
     })
     setDialogOpen(true)
   }
 
   const submitForm = async () => {
+    const order = form.sort_order === '' ? undefined : Number(form.sort_order)
+    if (order !== undefined && (!Number.isSafeInteger(order) || order < 0)) {
+      notifyWarning(t('infoToolBookmarks.invalidSort'))
+      return
+    }
     const data: ToolBookmarkCreateInput = {
       ...form,
+      sort_order: order,
       group_name: form.group_name?.trim() ?? '',
       name: form.name.trim(),
       url: form.url.trim(),
@@ -167,9 +173,18 @@ export function InfoToolBookmarksPage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <div role="alert" className="flex flex-wrap gap-2 items-center text-sm text-destructive">
+          {error}
+          <Button variant="outline" onPress={() => void loadBookmarks()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : null}
       {loading ? (
-        <p className="text-sm text-muted-foreground">{t('infoToolBookmarks.loading')}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('infoToolBookmarks.loading')}
+        </p>
       ) : null}
 
       {!loading && !error && bookmarks.length === 0 ? (
@@ -260,13 +275,12 @@ export function InfoToolBookmarksPage() {
       ) : null}
 
       {dialogOpen ? (
-        <ShopDialog
+        <FormDialog
           open={dialogOpen}
           title={editingBookmark ? t('infoToolBookmarks.edit') : t('infoToolBookmarks.add')}
           onClose={() => setDialogOpen(false)}
           closeLabel={t('common.close')}
           widthClass="w-full max-w-sm"
-          scrollable={false}
         >
           <div className="space-y-4">
             <label className="block space-y-2">
@@ -331,11 +345,11 @@ export function InfoToolBookmarksPage() {
               <Input
                 type="number"
                 min={0}
-                value={String(form.sort_order ?? 0)}
+                value={form.sort_order}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    sort_order: Number(event.target.value) || 0,
+                    sort_order: event.target.value,
                   }))
                 }
               />
@@ -363,7 +377,7 @@ export function InfoToolBookmarksPage() {
               </Button>
             </div>
           </div>
-        </ShopDialog>
+        </FormDialog>
       ) : null}
     </section>
   )

@@ -26,7 +26,7 @@ import {
   validateContributionOffsets,
   type FuxiHallCardForm,
 } from './fuxi-hall-manage-helpers'
-import { ShopDialog } from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
 
 // admin edits every field through the management API; self edits only the owner's
 // presentation fields through the profile API, which re-checks ownership server-side.
@@ -125,7 +125,7 @@ export function FuxiHallCardEditor({
     if (!saving) onClose()
   }
   return (
-    <ShopDialog
+    <FormDialog
       open
       title={t(
         admin
@@ -335,6 +335,6 @@ export function FuxiHallCardEditor({
           </Button>
         </div>
       </form>
-    </ShopDialog>
+    </FormDialog>
   )
 }

@@ -1,13 +1,9 @@
+import { confirmAction } from '@/feedback/service'
+import { Tabs, TabsContent, TabsTrigger, TabsList } from '@/components/ui/tabs'
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { useBusinessPage } from '@/hooks/use-business-page'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   adminDeleteWelfareApplication,
   adminListWelfareApplications,
@@ -31,64 +27,60 @@ function formatTime(value: string | null) {
 
 export function WelfareApprovalPage() {
   const { t } = useI18n()
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'pending' | 'history'>('pending')
-  const [keyword, setKeyword] = useState('')
-  const [pending, setPending] = useState<AdminApplication[]>([])
-  const [history, setHistory] = useState<AdminApplication[]>([])
   const [actionId, setActionId] = useState<number | null>(null)
-
-  const loadPending = useCallback(async () => {
-    const response = await unwrapContract(
-      adminListWelfareApplications({ current: 1, size: 200, status: 'requested' }),
-      'list welfare applications failed'
-    )
-    setPending(response.list ?? [])
-  }, [])
-
-  const loadHistory = useCallback(async () => {
-    const response = await unwrapContract(
-      adminListWelfareApplications({
-        current: 1,
-        size: 200,
-        status: 'delivered,rejected',
-        keyword: keyword.trim() || undefined,
-      }),
-      'list welfare applications failed'
-    )
-    setHistory(response.list ?? [])
-  }, [keyword])
-
-  const loadData = useCallback(async () => {
-    setLoading(true)
+  const [keyword, setKeyword] = useState('')
+  const [pendingPage, setPendingPage] = useState(1)
+  const [historyPage, setHistoryPage] = useState(1)
+  const pendingRequest = useCallback(
+    () =>
+      unwrapContract(
+        adminListWelfareApplications({
+          current: pendingPage,
+          size: DEFAULT_LEDGER_PAGE_SIZE,
+          status: 'requested',
+        }),
+        'list welfare applications failed'
+      ),
+    [pendingPage]
+  )
+  const historyRequest = useCallback(
+    () =>
+      unwrapContract(
+        adminListWelfareApplications({
+          current: historyPage,
+          size: DEFAULT_LEDGER_PAGE_SIZE,
+          status: 'delivered,rejected',
+          keyword: keyword.trim() || undefined,
+        }),
+        'list welfare applications failed'
+      ),
+    [historyPage, keyword]
+  )
+  const pending = useBusinessPage(pendingRequest)
+  const history = useBusinessPage(historyRequest)
+  const list = activeTab === 'pending' ? pending : history
+  const items = list.data?.list ?? []
+  const confirm = (item: AdminApplication, title: string, detail: string) =>
+    confirmAction({
+      title,
+      message: `${item.character_name} · ${item.welfare_name} #${item.id}\n${detail}`,
+      confirmText: title,
+      cancelText: t('common.cancel'),
+    })
+  const review = async (item: AdminApplication, action: 'deliver' | 'reject') => {
+    if (actionId !== null) return
+    const id = item.id
+    setActionId(id)
     setError(null)
     try {
-      await Promise.all([loadPending(), loadHistory()])
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('welfareApproval.loadFailed')))
-      setPending([])
-      setHistory([])
-    } finally {
-      setLoading(false)
-    }
-  }, [loadHistory, loadPending, t])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadData()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [loadData, keyword])
-
-  const review = async (id: number, action: 'deliver' | 'reject') => {
-    if (actionId !== null) return
-    setActionId(id)
-    try {
-      if (action === 'deliver') {
-        const salary = await operationSalaryMessage('welfare_delivery', 1, t)
-        if (!window.confirm(`${t('welfareApproval.deliverBtn')}?\n\n${salary}`)) return
-      }
+      const title = t(
+        action === 'deliver' ? 'welfareApproval.deliverBtn' : 'welfareApproval.rejectBtn'
+      )
+      const detail =
+        action === 'deliver' ? await operationSalaryMessage('welfare_delivery', 1, t) : title
+      if (!(await confirm(item, title, detail))) return
       const result = await unwrapContract(
         adminReviewWelfareApplication({ id, action }),
         'review welfare application failed'
@@ -99,7 +91,8 @@ export function WelfareApprovalPage() {
           : t('welfareApproval.eligibilityReasons.unknown')
         setError(t('welfareApproval.autoRejected', { reason }))
       }
-      await Promise.all([loadPending(), loadHistory()])
+      pending.retry()
+      history.retry()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('welfareApproval.actionFailed')))
     } finally {
@@ -107,8 +100,13 @@ export function WelfareApprovalPage() {
     }
   }
 
-  const removeHistory = async (id: number) => {
-    if (!window.confirm(t('welfareApproval.deleteConfirm'))) return
+  const removeHistory = async (item: AdminApplication) => {
+    const id = item.id
+    if (
+      actionId !== null ||
+      !(await confirm(item, t('common.delete'), t('welfareApproval.deleteConfirm')))
+    )
+      return
 
     setActionId(id)
     try {
@@ -116,7 +114,7 @@ export function WelfareApprovalPage() {
         adminDeleteWelfareApplication({ id }),
         'delete welfare application failed'
       )
-      await loadHistory()
+      history.retry()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('welfareApproval.deleteFailed')))
     } finally {
@@ -132,116 +130,143 @@ export function WelfareApprovalPage() {
             <h1 className="text-xl font-semibold">{t('welfareApproval.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('welfareApproval.subtitle')}</p>
           </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder={t('welfareApproval.keywordPlaceholder')}
-            />
-            <Button type="button" variant="outline" onClick={() => void loadData()}>
+        </div>
+      </div>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => {
+          setActiveTab(key === 'history' ? 'history' : 'pending')
+          setError(null)
+        }}
+      >
+        <TabsList aria-label={t('welfareApproval.title')}>
+          <TabsTrigger id="pending">{t('welfareApproval.pendingTab')}</TabsTrigger>
+          <TabsTrigger id="history">{t('welfareApproval.historyTab')}</TabsTrigger>
+        </TabsList>
+        <TabsContent id={activeTab} key={activeTab} className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === 'history' && (
+              <Input
+                className="sm:max-w-xs"
+                aria-label={t('welfareApproval.keywordPlaceholder')}
+                value={keyword}
+                placeholder={t('welfareApproval.keywordPlaceholder')}
+                onChange={(e) => {
+                  setKeyword(e.target.value)
+                  setHistoryPage(1)
+                }}
+              />
+            )}
+            <Button variant="outline" onPress={list.retry}>
               {t('common.refresh')}
             </Button>
           </div>
-        </div>
-      </div>
-
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('welfareApproval.loading')}</p>
-      ) : null}
-
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={activeTab === 'pending' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('pending')}
-          >
-            {t('welfareApproval.pendingTab')}
-          </Button>
-          <Button
-            type="button"
-            variant={activeTab === 'history' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('history')}
-          >
-            {t('welfareApproval.historyTab')}
-          </Button>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">
-                  {t('welfareApproval.columns.character')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('welfareApproval.columns.welfare')}</TableHead>
-                <TableHead className="px-3 py-2">{t('welfareApproval.columns.status')}</TableHead>
-                <TableHead className="px-3 py-2">{t('welfareApproval.columns.reviewer')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('welfareApproval.columns.appliedAt')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('welfareApproval.columns.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(activeTab === 'pending' ? pending : history).map((item) => (
-                <TableRow key={item.id} className="border-b">
-                  <TableCell className="px-3 py-2">{item.character_name}</TableCell>
-                  <TableCell className="px-3 py-2">
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <DataTable
+            variant="ledger"
+            ariaLabel={t('welfareApproval.title')}
+            data={items}
+            getRowId={(row) => String(row.id)}
+            loading={list.loading}
+            loadingText={t('welfareApproval.loading')}
+            emptyText={t(
+              activeTab === 'history' && keyword ? 'businessList.noMatch' : 'welfareApproval.empty'
+            )}
+            error={list.failed ? t('welfareApproval.loadFailed') : null}
+            onRetry={list.retry}
+            onClearFilters={
+              activeTab === 'history' && keyword
+                ? () => {
+                    setKeyword('')
+                    setHistoryPage(1)
+                  }
+                : undefined
+            }
+            pagination={
+              list.data
+                ? {
+                    page: activeTab === 'pending' ? pendingPage : historyPage,
+                    pageSize: DEFAULT_LEDGER_PAGE_SIZE,
+                    total: list.data.total,
+                    onPageChange: activeTab === 'pending' ? setPendingPage : setHistoryPage,
+                  }
+                : undefined
+            }
+            columns={[
+              {
+                id: 'character',
+                header: t('welfareApproval.columns.character'),
+                cell: ({ row: { original: item } }) => item.character_name,
+              },
+              {
+                id: 'welfare',
+                header: t('welfareApproval.columns.welfare'),
+                cell: ({ row: { original: item } }) => (
+                  <>
                     <div className="font-medium">{item.welfare_name}</div>
                     <div className="text-xs text-muted-foreground">{item.welfare_description}</div>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{item.status}</TableCell>
-                  <TableCell className="px-3 py-2">{item.reviewer_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">{formatTime(item.created_at)}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    {activeTab === 'pending' ? (
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => void review(item.id, 'deliver')}
-                          isDisabled={actionId === item.id}
-                        >
-                          {t('welfareApproval.deliverBtn')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void review(item.id, 'reject')}
-                          isDisabled={actionId === item.id}
-                        >
-                          {t('welfareApproval.rejectBtn')}
-                        </Button>
-                      </div>
-                    ) : (
+                  </>
+                ),
+              },
+              {
+                id: 'status',
+                header: t('welfareApproval.columns.status'),
+                cell: ({ row: { original: item } }) => item.status,
+              },
+              {
+                id: 'reviewer',
+                header: t('welfareApproval.columns.reviewer'),
+                cell: ({ row: { original: item } }) => item.reviewer_name || '-',
+              },
+              {
+                id: 'appliedAt',
+                header: t('welfareApproval.columns.appliedAt'),
+                cell: ({ row: { original: item } }) => formatTime(item.created_at),
+              },
+              {
+                id: 'actions',
+                header: t('welfareApproval.columns.actions'),
+                cell: ({ row: { original: item } }) =>
+                  activeTab === 'pending' ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void review(item, 'deliver')}
+                        isDisabled={actionId !== null}
+                      >
+                        {t('welfareApproval.deliverBtn')}
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => void removeHistory(item.id)}
-                        isDisabled={actionId === item.id}
+                        onClick={() => void review(item, 'reject')}
+                        isDisabled={actionId !== null}
                       >
-                        {t('common.delete')}
+                        {t('welfareApproval.rejectBtn')}
                       </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!loading && (activeTab === 'pending' ? pending : history).length === 0 ? (
-                <TableRow>
-                  <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={6}>
-                    {t('welfareApproval.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void removeHistory(item)}
+                      isDisabled={actionId !== null}
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  ),
+              },
+            ]}
+          />
+        </TabsContent>
+      </Tabs>
     </section>
   )
 }

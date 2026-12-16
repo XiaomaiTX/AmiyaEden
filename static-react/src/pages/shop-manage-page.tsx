@@ -1,3 +1,4 @@
+import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -28,14 +29,8 @@ import { Input } from '@/components/ui/input'
 import { usePermission } from '@/hooks/use-permission'
 import { useI18n } from '@/i18n'
 import type { ShopProduct as Product } from '@/api/generated/client'
-import {
-  formatCoin,
-  formatDateTime,
-  getErrorMessage,
-  getLimitPeriodLabel,
-  productStatusVariant,
-  ShopDialog,
-} from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatCoin, formatDateTime, getErrorMessage, getLimitPeriodLabel, productStatusVariant } from './shop-page-utils'
 
 type ProductFormState = {
   id: number
@@ -185,7 +180,14 @@ export function ShopManagePage() {
   }
 
   const remove = async (product: Product) => {
-    if (!window.confirm(t('shopManage.deleteConfirm', { name: product.name }))) {
+    if (
+      !(await confirmAction({
+        title: t('adminActions.deleteProduct'),
+        message: t('shopManage.deleteConfirm', { name: product.name }),
+        confirmText: t('adminActions.deleteProduct'),
+        cancelText: t('common.cancel'),
+      }))
+    ) {
       return
     }
 
@@ -224,7 +226,7 @@ export function ShopManagePage() {
                 selectedKey={String(statusFilter ?? '')}
                 onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -423,7 +425,7 @@ export function ShopManagePage() {
         </label>
       </div>
 
-      <ShopDialog
+      <FormDialog
         open={dialogOpen}
         title={form.id > 0 ? t('shopManage.editProduct') : t('shopManage.createProduct')}
         widthClass="w-full sm:max-w-2xl"
@@ -530,7 +532,7 @@ export function ShopManagePage() {
                   })))(String(key))
               }
             >
-              <SelectTrigger className="h-10">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -551,7 +553,7 @@ export function ShopManagePage() {
                 )
               }
             >
-              <SelectTrigger className="h-10">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -561,7 +563,7 @@ export function ShopManagePage() {
             </Select>
           </label>
         </div>
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

@@ -1,21 +1,8 @@
+import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   adminDeliverShopOrder,
   adminListShopOrders,
@@ -28,14 +15,8 @@ import { usePermission } from '@/hooks/use-permission'
 import { useI18n } from '@/i18n'
 import { operationSalaryMessage } from '@/lib/operation-salary'
 import type { ShopOrder as Order } from '@/api/generated/client'
-import {
-  formatCoin,
-  formatDateTime,
-  formatContact,
-  getErrorMessage,
-  orderStatusVariant,
-  ShopDialog,
-} from './shop-page-utils'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { formatCoin, formatDateTime, formatContact, getErrorMessage, orderStatusVariant } from './shop-page-utils'
 
 type ActiveTab = 'orders' | 'history'
 
@@ -50,118 +31,62 @@ export function ShopOrderManagePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('orders')
   const [error, setError] = useState<string | null>(null)
   const [keyword, setKeyword] = useState('')
-  const [pendingOrders, setPendingOrders] = useState<Order[]>([])
-  const [pendingTotal, setPendingTotal] = useState(0)
-  const [pendingPage, setPendingPage] = useState(1)
-  const [pendingPageSize, setPendingPageSize] = useState(20)
-  const [historyOrders, setHistoryOrders] = useState<Order[]>([])
-  const [historyTotal, setHistoryTotal] = useState(0)
-  const [historyPage, setHistoryPage] = useState(1)
-  const [historyPageSize, setHistoryPageSize] = useState(20)
+  const [currentRows, setCurrentRows] = useState<Order[]>([])
+  const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState({ orders: 1, history: 1 })
+  const page = pages[activeTab]
+  const setPage = (value: number) => setPages((previous) => ({ ...previous, [activeTab]: value }))
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
+  const [listError, setListError] = useState<string | null>(null)
+  const changeKeyword = (value: string) => {
+    setKeyword(value)
+    setPages({ orders: 1, history: 1 })
+  }
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState(false)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
   const [reviewAction, setReviewAction] = useState<'deliver' | 'reject'>('deliver')
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null)
   const [reviewRemark, setReviewRemark] = useState('')
-  const didMountRef = useRef(false)
+  const sequence = useRef(0)
 
   const canApprove = usePermission('approve_order')
 
-  const pendingPageCount = useMemo(
-    () => Math.max(1, Math.ceil(pendingTotal / pendingPageSize) || 1),
-    [pendingPageSize, pendingTotal]
-  )
-  const historyPageCount = useMemo(
-    () => Math.max(1, Math.ceil(historyTotal / historyPageSize) || 1),
-    [historyPageSize, historyTotal]
-  )
-
-  const loadPending = useCallback(
-    async (nextPage = pendingPage, nextPageSize = pendingPageSize) => {
+  const loadData = useCallback(async () => {
+    const request = ++sequence.current
+    setLoading(true)
+    setListError(null)
+    try {
       const response = await unwrapContract(
         adminListShopOrders({
-          current: nextPage,
-          size: nextPageSize,
+          current: page,
+          size: pageSize,
           keyword: keyword.trim() || undefined,
-          statuses: ['requested'],
+          statuses: activeTab === 'orders' ? ['requested'] : ['delivered', 'rejected'],
         }),
         'list shop orders failed'
       )
-      setPendingOrders(response.list ?? [])
-      setPendingTotal(response.total ?? 0)
-      setPendingPage(response.page ?? nextPage)
-      setPendingPageSize(response.pageSize ?? nextPageSize)
-    },
-    [keyword, pendingPage, pendingPageSize]
-  )
-
-  const loadHistory = useCallback(
-    async (nextPage = historyPage, nextPageSize = historyPageSize) => {
-      const response = await unwrapContract(
-        adminListShopOrders({
-          current: nextPage,
-          size: nextPageSize,
-          keyword: keyword.trim() || undefined,
-          statuses: ['delivered', 'rejected'],
-        }),
-        'list shop order history failed'
-      )
-      setHistoryOrders(response.list ?? [])
-      setHistoryTotal(response.total ?? 0)
-      setHistoryPage(response.page ?? nextPage)
-      setHistoryPageSize(response.pageSize ?? nextPageSize)
-    },
-    [historyPage, historyPageSize, keyword]
-  )
-
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      await Promise.all([loadPending(), loadHistory()])
+      if (request !== sequence.current) return
+      setCurrentRows(response.list ?? [])
+      setTotal(response.total ?? 0)
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError, t('shopAdmin.orders.messages.actionFailed')))
-      setPendingOrders([])
-      setHistoryOrders([])
-      setPendingTotal(0)
-      setHistoryTotal(0)
+      if (request !== sequence.current) return
+      setListError(getErrorMessage(caughtError, t('httpMsg.requestFailed')))
+      setCurrentRows([])
+      setTotal(0)
     } finally {
-      setLoading(false)
+      if (request === sequence.current) setLoading(false)
     }
-  }, [loadHistory, loadPending, t])
+  }, [activeTab, keyword, page, pageSize, t])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadData()
-    }, 0)
-    return () => window.clearTimeout(timer)
+    const generation = sequence
+    const timer = window.setTimeout(() => void loadData(), 0)
+    return () => {
+      window.clearTimeout(timer)
+      generation.current++
+    }
   }, [loadData])
-
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true
-      return
-    }
-
-    const timer = window.setTimeout(() => {
-      if (activeTab === 'orders') {
-        void loadPending(pendingPage, pendingPageSize)
-        return
-      }
-
-      void loadHistory(historyPage, historyPageSize)
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [
-    activeTab,
-    historyPage,
-    historyPageSize,
-    loadHistory,
-    loadPending,
-    pendingPage,
-    pendingPageSize,
-  ])
 
   const [reviewSalaryMessage, setReviewSalaryMessage] = useState('')
   const openReviewDialog = async (order: Order, action: 'deliver' | 'reject') => {
@@ -201,15 +126,13 @@ export function ShopOrderManagePage() {
       }
 
       setReviewDialogOpen(false)
-      await Promise.all([loadPending(), loadHistory()])
+      await loadData()
     } catch (caughtError) {
       setError(getErrorMessage(caughtError, t('shopAdmin.orders.messages.actionFailed')))
     } finally {
       setReviewing(false)
     }
   }
-
-  const currentRows = activeTab === 'orders' ? pendingOrders : historyOrders
 
   return (
     <section className="space-y-4">
@@ -221,12 +144,32 @@ export function ShopOrderManagePage() {
               {t('shopAdmin.tabs.ordersSubtitle')}
             </p>
           </div>
+        </div>
+      </div>
+
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) => {
+          setLoading(true)
+          setActiveTab(key as typeof activeTab)
+        }}
+        className="min-w-0 gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label={t('shopAdmin.tabs.orders')}
+          className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
+        >
+          <TabsTrigger id="orders">{t('shopAdmin.tabs.orders')}</TabsTrigger>
+          <TabsTrigger id="history">{t('shopAdmin.tabs.orderHistory')}</TabsTrigger>
+        </TabsList>
+        <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-end gap-3">
             <label className="space-y-1">
               <span className="text-sm text-muted-foreground">
                 {t('shopAdmin.orders.keywordPlaceholder')}
               </span>
-              <Input value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+              <Input value={keyword} onChange={(event) => changeKeyword(event.target.value)} />
             </label>
             <Button
               type="button"
@@ -237,85 +180,99 @@ export function ShopOrderManagePage() {
               {t('common.refresh')}
             </Button>
           </div>
-        </div>
-      </div>
-
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading ? (
-        <p className="text-sm text-muted-foreground">{t('shopAdmin.tabs.orders')}</p>
-      ) : null}
-
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={activeTab === 'orders' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('orders')}
-          >
-            {t('shopAdmin.tabs.orders')}
-          </Button>
-          <Button
-            type="button"
-            variant={activeTab === 'history' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('history')}
-          >
-            {t('shopAdmin.tabs.orderHistory')}
-          </Button>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <Table className="min-w-full text-sm">
-            <TableHeader>
-              <TableRow className="border-b bg-muted/40 text-left">
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.orderNo')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('shopAdmin.orders.table.mainCharacter')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.nickname')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.contact')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.product')}</TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.quantity')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('shopAdmin.orders.table.totalPrice')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.status')}</TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('shopAdmin.orders.table.reviewerName')}
-                </TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('shopAdmin.orders.table.userRemark')}
-                </TableHead>
-                <TableHead className="px-3 py-2">
-                  {t('shopAdmin.orders.fields.deliverRemark')}
-                </TableHead>
-                <TableHead className="px-3 py-2">{t('shopAdmin.orders.table.createdAt')}</TableHead>
-                <TableHead className="px-3 py-2">{t('common.operation')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {currentRows.map((order) => (
-                <TableRow key={order.id} className="border-b">
-                  <TableCell className="px-3 py-2 font-medium">{order.order_no}</TableCell>
-                  <TableCell className="px-3 py-2">{order.main_character_name}</TableCell>
-                  <TableCell className="px-3 py-2">{order.nickname || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    {formatContact(t, order.qq, order.discord_id)}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{order.product_name}</TableCell>
-                  <TableCell className="px-3 py-2">{order.quantity}</TableCell>
-                  <TableCell className="px-3 py-2 font-medium text-destructive">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <DataTable
+            variant="ledger"
+            ariaLabel={t(
+              activeTab === 'orders' ? 'shopAdmin.tabs.orders' : 'shopAdmin.tabs.orderHistory'
+            )}
+            data={currentRows}
+            getRowId={(row) => String(row.id)}
+            loading={loading}
+            error={listError}
+            loadingText={t('common.loading')}
+            emptyText={t('shopAdmin.orders.empty')}
+            onRetry={loadData}
+            onClearFilters={keyword ? () => changeKeyword('') : undefined}
+            columns={[
+              {
+                id: 'orderNo',
+                header: t('shopAdmin.orders.table.orderNo'),
+                cell: ({ row: { original: order } }) => (
+                  <div className="font-medium">{order.order_no}</div>
+                ),
+              },
+              {
+                id: 'mainCharacter',
+                header: t('shopAdmin.orders.table.mainCharacter'),
+                cell: ({ row: { original: order } }) => order.main_character_name,
+              },
+              {
+                id: 'nickname',
+                header: t('shopAdmin.orders.table.nickname'),
+                cell: ({ row: { original: order } }) => order.nickname || '-',
+              },
+              {
+                id: 'contact',
+                header: t('shopAdmin.orders.table.contact'),
+                cell: ({ row: { original: order } }) =>
+                  formatContact(t, order.qq, order.discord_id),
+              },
+              {
+                id: 'product',
+                header: t('shopAdmin.orders.table.product'),
+                cell: ({ row: { original: order } }) => order.product_name,
+              },
+              {
+                id: 'quantity',
+                header: t('shopAdmin.orders.table.quantity'),
+                cell: ({ row: { original: order } }) => order.quantity,
+              },
+              {
+                id: 'totalPrice',
+                header: () => (
+                  <div className="text-right">{t('shopAdmin.orders.table.totalPrice')}</div>
+                ),
+                cell: ({ row: { original: order } }) => (
+                  <div className="font-medium text-destructive text-right tabular-nums">
                     {formatCoin(order.total_price)} {t('shop.currency')}
-                  </TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge variant={orderStatusVariant(order.status)}>
-                      {orderStatusLabel(t, order.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2">{order.reviewer_name || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">{order.remark || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">{order.review_remark || '-'}</TableCell>
-                  <TableCell className="px-3 py-2">{formatDateTime(order.created_at)}</TableCell>
-                  <TableCell className="px-3 py-2">
+                  </div>
+                ),
+              },
+              {
+                id: 'status',
+                header: t('shopAdmin.orders.table.status'),
+                cell: ({ row: { original: order } }) => (
+                  <Badge variant={orderStatusVariant(order.status)}>
+                    {orderStatusLabel(t, order.status)}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'reviewerName',
+                header: t('shopAdmin.orders.table.reviewerName'),
+                cell: ({ row: { original: order } }) => order.reviewer_name || '-',
+              },
+              {
+                id: 'userRemark',
+                header: t('shopAdmin.orders.table.userRemark'),
+                cell: ({ row: { original: order } }) => order.remark || '-',
+              },
+              {
+                id: 'deliverRemark',
+                header: t('shopAdmin.orders.fields.deliverRemark'),
+                cell: ({ row: { original: order } }) => order.review_remark || '-',
+              },
+              {
+                id: 'createdAt',
+                header: t('shopAdmin.orders.table.createdAt'),
+                cell: ({ row: { original: order } }) => formatDateTime(order.created_at),
+              },
+              {
+                id: 'operation',
+                header: t('common.operation'),
+                cell: ({ row: { original: order } }) => (
+                  <>
                     {activeTab === 'orders' ? (
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -341,101 +298,28 @@ export function ShopOrderManagePage() {
                         {orderStatusLabel(t, order.status)}
                       </Badge>
                     )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!loading && currentRows.length === 0 ? (
-                <TableRow>
-                  <TableCell className="px-3 py-6 text-center text-muted-foreground" colSpan={13}>
-                    {t('shopAdmin.orders.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+                  </>
+                ),
+              },
+            ]}
+            pagination={{
+              page,
+              pageSize,
+              total,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+              previousLabel: t('welfareMy.pagination.prev'),
+              nextLabel: t('welfareMy.pagination.next'),
+              pageSizeLabel: t('welfareMy.pageSize'),
+            }}
+          />
+        </TabsContent>
+      </Tabs>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {activeTab === 'orders' ? pendingPage : historyPage}/
-          {activeTab === 'orders' ? pendingPageCount : historyPageCount}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (activeTab === 'orders') {
-              const next = Math.max(1, pendingPage - 1)
-              setPendingPage(next)
-              return
-            }
-
-            const next = Math.max(1, historyPage - 1)
-            setHistoryPage(next)
-          }}
-          isDisabled={activeTab === 'orders' ? pendingPage <= 1 : historyPage <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (activeTab === 'orders') {
-              const next = pendingPage + 1
-              setPendingPage(next)
-              return
-            }
-
-            const next = historyPage + 1
-            setHistoryPage(next)
-          }}
-          isDisabled={
-            activeTab === 'orders'
-              ? pendingOrders.length < pendingPageSize ||
-                pendingPage * pendingPageSize >= pendingTotal
-              : historyOrders.length < historyPageSize ||
-                historyPage * historyPageSize >= historyTotal
-          }
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(activeTab === 'orders' ? pendingPageSize : (historyPageSize ?? ''))}
-            onSelectionChange={(key) =>
-              ((value) => {
-                const nextSize = Number(value)
-                if (activeTab === 'orders') {
-                  setPendingPageSize(nextSize)
-                  setPendingPage(1)
-                  return
-                }
-
-                setHistoryPageSize(nextSize)
-                setHistoryPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
-
-      <ShopDialog
+      <FormDialog
         open={reviewDialogOpen}
         title={
           reviewAction === 'deliver'
@@ -498,7 +382,7 @@ export function ShopOrderManagePage() {
             </label>
           </div>
         ) : null}
-      </ShopDialog>
+      </FormDialog>
     </section>
   )
 }

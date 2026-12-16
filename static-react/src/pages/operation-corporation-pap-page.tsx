@@ -194,7 +194,7 @@ export function OperationCorporationPapPage() {
                   })(String(key))
                 }
               >
-                <SelectTrigger className="h-10">
+                <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

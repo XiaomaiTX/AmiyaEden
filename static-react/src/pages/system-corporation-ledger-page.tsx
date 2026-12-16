@@ -369,6 +369,7 @@ export function SystemCorporationLedgerPage() {
         </CardHeader>
         <CardContent>
           <DataTable
+            ariaLabel={t('corporationLedger.managers')}
             {...tableLabels}
             variant="ledger"
             columns={managerColumns}
@@ -401,6 +402,8 @@ export function SystemCorporationLedgerPage() {
         </CardHeader>
         <CardContent>
           <DataTable
+            ariaLabel={t('corporationLedger.debts')}
+            onClearFilters={user ? () => setParams({}) : undefined}
             {...tableLabels}
             variant="ledger"
             columns={debtColumns}
@@ -418,7 +421,7 @@ export function SystemCorporationLedgerPage() {
         onOpenChange={(value) => {
           if (!value) setSelectedId(undefined)
         }}
-        className="sm:max-w-6xl max-h-[90vh] overflow-y-auto"
+        className="sm:max-w-6xl"
       >
         <DialogHeader>
           <DialogTitle>{t('corporationLedger.details')}</DialogTitle>
@@ -426,7 +429,12 @@ export function SystemCorporationLedgerPage() {
         {detailLoading ? (
           <p role="status">{t('corporationLedger.loading')}</p>
         ) : detailResult?.error ? (
-          <p role="alert">{t(detailResult.error)}</p>
+          <div role="alert" className="space-y-2 text-destructive">
+            <p>{t(detailResult.error)}</p>
+            <Button variant="outline" onPress={() => setRevision((value) => value + 1)}>
+              {t('common.retry')}
+            </Button>
+          </div>
         ) : (
           detail && (
             <>
@@ -467,6 +475,7 @@ export function SystemCorporationLedgerPage() {
               )}
               <h3 className="font-medium">{t('corporationLedger.repayments')}</h3>
               <DataTable
+                ariaLabel={t('corporationLedger.repayments')}
                 {...tableLabels}
                 variant="ledger"
                 columns={historyColumns}

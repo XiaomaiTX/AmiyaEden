@@ -14,7 +14,7 @@
         show-icon
       />
 
-      <ElForm label-width="180px" style="max-width: 680px" v-loading="loading">
+      <ElForm label-position="top" style="max-width: 680px" v-loading="loading">
         <ElFormItem :label="t('papExchange.multicharFullCount')">
           <div class="field-block">
             <div class="field-row">

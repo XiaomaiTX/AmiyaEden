@@ -42,11 +42,14 @@
             <div class="price">
               {{ formatFuxiCoinAmount(item.price) }} {{ $t('shop.currency') }}
             </div>
-            <div class="stock text-xs text-gray-400">
+            <div class="stock text-xs text-[var(--el-text-color-regular)]">
               <template v-if="item.stock < 0">{{ $t('shop.unlimitedStock') }}</template>
               <template v-else>{{ $t('shop.stockRemaining', { n: item.stock }) }}</template>
             </div>
-            <div v-if="item.max_per_user > 0" class="limit text-xs text-gray-400">
+            <div
+              v-if="item.max_per_user > 0"
+              class="limit text-xs text-[var(--el-text-color-regular)]"
+            >
               {{ $t('shop.limitPerUser', { n: item.max_per_user }) }}
               <span v-if="item.limit_period && item.limit_period !== 'forever'">
                 ({{ $t('shop.period.' + item.limit_period) }})

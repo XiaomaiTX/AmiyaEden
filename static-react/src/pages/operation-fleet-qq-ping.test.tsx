@@ -122,8 +122,8 @@ async function fillCreateDialog() {
   })
   fireEvent.click(dialog.getByRole('button', { name: /FC/ }))
   fireEvent.click(await screen.findByRole('option', { name: 'Test Pilot' }))
-  fireEvent.change(dialog.getByLabelText('Start At'), { target: { value: '2026-11-26T19:00' } })
-  fireEvent.change(dialog.getByLabelText('End At'), { target: { value: '2026-11-26T20:00' } })
+  fireEvent.change(dialog.getByLabelText(/Start At/), { target: { value: '2026-11-26T19:00' } })
+  fireEvent.change(dialog.getByLabelText(/End At/), { target: { value: '2026-11-26T20:00' } })
   return {
     dialog,
     existingPing: dialog.getByRole('checkbox', { name: 'Send ping after create' }),
@@ -168,6 +168,28 @@ test('fleet creation leaves QQ off, preserves Webhook and defaults a selected do
   ])
   expect(fetch.mock.calls.some(([url]) => String(url).includes('qq-ping'))).toBe(false)
   expect(requests[0].auto_srp_mode).toBe('auto_approve')
+})
+
+test('fleet configurations can load beyond the first page and retry without losing earlier choices', async () => {
+  let attempts = 0
+  mockFleetApi((url) => {
+    if (url.pathname !== '/api/v1/operation/fleet-configs') return
+    if (url.searchParams.get('current') === '1') {
+      return json({ ...empty, list: [doctrine], total: 2 })
+    }
+    attempts += 1
+    if (attempts === 1) return rejected(500, 'server_error')
+    return json({ ...empty, page: 2, list: [{ ...doctrine, id: 8, name: 'Second doctrine' }], total: 2 })
+  })
+  openPage()
+  fireEvent.click(await screen.findByRole('button', { name: 'Create Fleet' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(await dialog.findByRole('button', { name: 'Load more fleet configurations' }))
+  fireEvent.click(await dialog.findByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(attempts).toBe(2))
+  fireEvent.click(dialog.getByRole('button', { name: /Fleet Config/ }))
+  expect(await screen.findByRole('option', { name: 'Second doctrine' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: doctrine.name })).toBeInTheDocument()
 })
 
 test('fleet creation keeps an Auto-SRP mode chosen before the doctrine', async () => {
