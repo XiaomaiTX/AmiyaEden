@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Tabs, TabsContent, TabsTrigger, TabsList } from '@/components/ui/tabs'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
@@ -14,10 +16,6 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { operationSalaryMessage } from '@/lib/operation-salary'
 import type { WelfareAdminApplication as AdminApplication } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function formatTime(value: string | null) {
   if (!value) return '-'
@@ -124,14 +122,7 @@ export function WelfareApprovalPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('welfareApproval.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('welfareApproval.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title={t('welfareApproval.title')} description={t('welfareApproval.subtitle')} />
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) => {
@@ -157,9 +148,6 @@ export function WelfareApprovalPage() {
                 }}
               />
             )}
-            <Button variant="outline" onPress={list.retry}>
-              {t('common.refresh')}
-            </Button>
           </div>
           {error && (
             <p role="alert" className="text-destructive">
@@ -167,6 +155,8 @@ export function WelfareApprovalPage() {
             </p>
           )}
           <DataTable
+            enableColumnSettings
+            onRefresh={list.retry}
             variant="ledger"
             ariaLabel={t('welfareApproval.title')}
             data={items}
@@ -232,7 +222,7 @@ export function WelfareApprovalPage() {
                 header: t('welfareApproval.columns.actions'),
                 cell: ({ row: { original: item } }) =>
                   activeTab === 'pending' ? (
-                    <div className="flex flex-wrap gap-2">
+                    <FilterActions className="gap-2">
                       <Button
                         type="button"
                         size="sm"
@@ -250,7 +240,7 @@ export function WelfareApprovalPage() {
                       >
                         {t('welfareApproval.rejectBtn')}
                       </Button>
-                    </div>
+                    </FilterActions>
                   ) : (
                     <Button
                       type="button"

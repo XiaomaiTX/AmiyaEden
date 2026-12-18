@@ -86,22 +86,26 @@ export function AuthRegistrationForm({
       }}
     >
       <div className="registration-language" role="group" aria-label={t('registration.language')}>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           lang="zh-CN"
           aria-pressed={locale === 'zh-CN'}
           onClick={() => setLocale('zh-CN')}
         >
           {t('registration.chinese')}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           lang="en"
           aria-pressed={locale === 'en-US'}
           onClick={() => setLocale('en-US')}
         >
           {t('registration.english')}
-        </button>
+        </Button>
       </div>
       <header className="registration-heading">
         <h1 id="registration-title">{t('registration.title')}</h1>

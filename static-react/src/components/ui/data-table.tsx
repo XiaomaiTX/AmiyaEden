@@ -9,13 +9,9 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { TablePagination, type DataTablePagination } from '@/components/ui/table-pagination'
+import { TableToolbar } from '@/components/ui/table-toolbar'
+import { EmptyState } from '@/components/ui/page-layout'
 import {
   Table,
   TableBody,
@@ -25,18 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-export interface DataTablePagination {
-  page: number
-  pageSize: number
-  total: number
-  onPageChange: (page: number) => void
-  onPageSizeChange?: (pageSize: number) => void
-  pageSizeOptions?: number[]
-  previousLabel?: string
-  nextLabel?: string
-  pageSizeLabel?: string
-}
-
+export type { DataTablePagination } from '@/components/ui/table-pagination'
 export const DEFAULT_LEDGER_PAGE_SIZE = 200
 
 interface DataTableProps<TData> {
@@ -44,6 +29,8 @@ interface DataTableProps<TData> {
   data: TData[]
   getRowId?: (row: TData) => string
   ariaLabel?: string
+  enableColumnSettings?: boolean
+  onRefresh?: () => void
   onRetry?: () => void
   onClearFilters?: () => void
   loading?: boolean
@@ -64,6 +51,8 @@ export function DataTable<TData>({
   getRowId,
   ariaLabel,
   onRetry,
+  enableColumnSettings,
+  onRefresh,
   onClearFilters,
   loading = false,
   error,
@@ -77,6 +66,7 @@ export function DataTable<TData>({
   variant = 'default',
 }: DataTableProps<TData>) {
   const { t } = useI18n()
+  const showColumnSettings = enableColumnSettings ?? Boolean(pagination)
   // TanStack Table intentionally exposes mutable callback APIs; React Compiler skips this hook.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -95,14 +85,17 @@ export function DataTable<TData>({
     },
   })
 
-  const pageCount = pagination ? Math.max(1, Math.ceil(pagination.total / pagination.pageSize)) : 1
-  const pageSizeOptions =
-    pagination?.pageSizeOptions ??
-    (variant === 'ledger' ? [DEFAULT_LEDGER_PAGE_SIZE] : [10, 20, 50, 100, 200])
-
   return (
-    <div className={variant === 'ledger' ? 'space-y-3' : 'space-y-4'}>
-      <div className="rounded-md border">
+    <div className={variant === 'ledger' ? 'min-w-0 space-y-3' : 'min-w-0 space-y-4'}>
+      {(showColumnSettings || onRefresh) && (
+        <TableToolbar
+          table={table}
+          enableColumnSettings={showColumnSettings}
+          onRefresh={onRefresh}
+          loading={loading}
+        />
+      )}
+      <div className="min-w-0 border">
         <Table aria-label={ariaLabel ?? t('common.dataTable')}>
           <TableHeader className="bg-muted/50">
             {table.getHeaderGroups().flatMap((headerGroup) =>
@@ -160,14 +153,14 @@ export function DataTable<TData>({
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center justify-center gap-2">
+                    <EmptyState className="p-0">
                       {emptyText}
                       {onClearFilters && (
                         <Button variant="outline" onPress={onClearFilters}>
                           {t('common.clearFilters')}
                         </Button>
                       )}
-                    </div>
+                    </EmptyState>
                   )}
                 </TableCell>
               </TableRow>
@@ -186,57 +179,17 @@ export function DataTable<TData>({
         </Table>
       </div>
 
-      {pagination ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>{t('common.recordCount', { count: pagination.total })}</span>
-            {pagination.onPageSizeChange && pageSizeOptions.length > 1 && (
-              <>
-                <span>{pagination.pageSizeLabel ?? t('common.pageSize')}</span>
-                <Select
-                  selectedKey={String(pagination.pageSize ?? '')}
-                  onSelectionChange={(key) => pagination.onPageSizeChange?.(Number(key))}
-                  aria-label={pagination.pageSizeLabel ?? t('common.pageSize')}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pageSizeOptions.map((size) => (
-                      <SelectItem key={size} id={String(size ?? '')}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              isDisabled={pagination.page <= 1 || loading}
-              onClick={() => pagination.onPageChange(pagination.page - 1)}
-            >
-              {pagination.previousLabel ?? t('common.previous')}
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {pagination.page} / {pageCount}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              isDisabled={pagination.page >= pageCount || loading}
-              onClick={() => pagination.onPageChange(pagination.page + 1)}
-            >
-              {pagination.nextLabel ?? t('common.next')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {pagination && (
+        <TablePagination
+          {...pagination}
+          loading={loading}
+          ariaLabel={ariaLabel}
+          pageSizeOptions={
+            pagination.pageSizeOptions ??
+            (variant === 'ledger' ? [DEFAULT_LEDGER_PAGE_SIZE] : undefined)
+          }
+        />
+      )}
     </div>
   )
 }

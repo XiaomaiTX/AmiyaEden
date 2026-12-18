@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterBar, FilterActions } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { walletReason } from '@/lib/wallet-reason'
@@ -153,14 +154,7 @@ export function SystemWalletPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('walletAdmin.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('walletAdmin.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title={t('walletAdmin.title')} description={t('walletAdmin.subtitle')} />
 
       <Tabs
         selectedKey={activeTab}
@@ -355,8 +349,8 @@ function WalletListPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <Input
             className="w-60"
             value={userKeyword}
@@ -376,8 +370,8 @@ function WalletListPanel({
           <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
         ariaLabel={t('walletAdmin.tabs.wallets')}
@@ -421,7 +415,7 @@ function WalletListPanel({
             id: 'operation',
             header: t('common.operation'),
             cell: ({ row: { original: wallet } }) => (
-              <div className="flex flex-wrap gap-2">
+              <FilterActions className="gap-2">
                 <Button
                   type="button"
                   size="sm"
@@ -446,7 +440,7 @@ function WalletListPanel({
                 >
                   {t('walletAdmin.actions.transactions')}
                 </Button>
-              </div>
+              </FilterActions>
             ),
           },
         ]}
@@ -536,8 +530,8 @@ function WalletTransactionsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <Input
             className="w-60"
             value={userKeyword}
@@ -602,8 +596,8 @@ function WalletTransactionsPanel({
           <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
         variant="ledger"
@@ -758,8 +752,8 @@ function WalletLogsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <Input
             className="w-40"
             type="number"
@@ -805,8 +799,8 @@ function WalletLogsPanel({
           <Button type="button" variant="outline" onClick={clearFilters}>
             {t('common.reset')}
           </Button>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
         variant="ledger"
@@ -1008,8 +1002,8 @@ function WalletAnalysisPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <Input
             type="date"
             value={dateRange[0]}
@@ -1048,18 +1042,18 @@ function WalletAnalysisPanel({
           >
             {t('common.search')}
           </Button>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">{t('walletAdmin.loading')}</p> : null}
 
       <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {summaryCards.map((card) => (
-          <div key={card.key} className="rounded-lg border bg-card p-4">
+          <PageSection key={card.key}>
             <div className="text-sm text-muted-foreground">{card.label}</div>
             <div className="mt-2 text-xl font-semibold">{card.value}</div>
-          </div>
+          </PageSection>
         ))}
       </div>
 

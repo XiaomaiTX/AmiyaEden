@@ -1,3 +1,4 @@
+import { PageSection } from '@/components/ui/page-layout'
 import { useCallback, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
@@ -56,7 +57,6 @@ import {
 type Actions = ReturnType<typeof useQQOfficialActions>
 type OpenTask = (id: string) => void
 type T = ReturnType<typeof useI18n>['t']
-const panelClass = 'space-y-3 rounded-lg border bg-card p-4'
 const toolbarClass = 'flex flex-wrap items-center justify-between gap-2'
 
 function tableText(t: T, read: { error: boolean; loading: boolean }) {
@@ -401,7 +401,7 @@ export function QQGroupPanel({
     },
   ]
   return (
-    <div className={panelClass}>
+    <PageSection className="space-y-3">
       <div className={toolbarClass}>
         <h2 className="font-semibold">{t('qqOfficial.groups')}</h2>
         <div className="flex flex-wrap gap-2">
@@ -469,7 +469,7 @@ export function QQGroupPanel({
           </Button>
         </DialogFooter>
       </Dialog>
-    </div>
+    </PageSection>
   )
 }
 
@@ -520,7 +520,7 @@ export function QQTasksPanel({ openTask }: { openTask: OpenTask }) {
     },
   ]
   return (
-    <div className={panelClass}>
+    <PageSection className="space-y-3">
       <div className={toolbarClass}>
         <div className="flex flex-wrap gap-2">
           <QQFilter
@@ -565,7 +565,7 @@ export function QQTasksPanel({ openTask }: { openTask: OpenTask }) {
         variant="ledger"
         pagination={pager(t, page, DEFAULT_LEDGER_PAGE_SIZE, read.data?.total ?? 0, setPage)}
       />
-    </div>
+    </PageSection>
   )
 }
 
@@ -798,7 +798,7 @@ export function QQRequestsPanel({
     },
   ]
   return (
-    <div className={panelClass}>
+    <PageSection className="space-y-3">
       <div className={toolbarClass}>
         <h2 className="font-semibold">
           {t('qqOfficial.requests')} · {group.alias || group.id}
@@ -851,6 +851,6 @@ export function QQRequestsPanel({
           confirm={() => void submitDecision()}
         />
       )}
-    </div>
+    </PageSection>
   )
 }

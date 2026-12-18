@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import {
   Table,
   TableHeader,
@@ -80,19 +81,17 @@ export function SystemPAPExchangePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('papExchange.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('papExchange.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('papExchange.title')}
+        description={t('papExchange.subtitle')}
+        actions={
           <PermissionGate permission="edit_exchange_rate">
             <Button type="button" onClick={() => void saveConfig()} isDisabled={saving || loading}>
               {saving ? t('papExchange.messages.saving') : t('common.save')}
             </Button>
           </PermissionGate>
-        </div>
-      </div>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -251,10 +250,10 @@ function ConfigCard({
   children: ReactNode
 }) {
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <PageSection>
       <h2 className="text-base font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-4 space-y-4">{children}</div>
-    </div>
+    </PageSection>
   )
 }

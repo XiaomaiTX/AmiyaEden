@@ -1,3 +1,6 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { FilterBar, PageHeader, PageSection } from '@/components/ui/page-layout'
 import {
   Select,
   SelectContent,
@@ -13,7 +16,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listMyTickets } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
@@ -21,10 +24,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import type { TicketRecord as TicketItem, TicketStatus } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function formatTime(value: string) {
   const parsed = new Date(value)
@@ -105,8 +104,6 @@ export function TicketMyTicketsPage() {
     }
   }, [appliedStatusFilter, page, pageSize, t])
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
-
   const handleSearch = () => {
     setAppliedStatusFilter(statusFilter)
     setPage(1)
@@ -117,43 +114,42 @@ export function TicketMyTicketsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('ticketMyTickets.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('ticketMyTickets.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('ticketMyTickets.title')}
+        description={t('ticketMyTickets.subtitle')}
+        actions={
+          <Button type="button" onClick={goCreate}>
+            {t('ticketMyTickets.createTicket')}
+          </Button>
+        }
+      />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">
+              {t('ticketMyTickets.filters.status')}
+            </span>
+            <Select
+              selectedKey={String(statusFilter ?? '')}
+              onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('ticketMyTickets.allStatuses')}</SelectItem>
+                <SelectItem id="pending">{statusLabel(t, 'pending')}</SelectItem>
+                <SelectItem id="in_progress">{statusLabel(t, 'in_progress')}</SelectItem>
+                <SelectItem id="completed">{statusLabel(t, 'completed')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
 
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">
-                {t('ticketMyTickets.filters.status')}
-              </span>
-              <Select
-                selectedKey={String(statusFilter ?? '')}
-                onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('ticketMyTickets.allStatuses')}</SelectItem>
-                  <SelectItem id="pending">{statusLabel(t, 'pending')}</SelectItem>
-                  <SelectItem id="in_progress">{statusLabel(t, 'in_progress')}</SelectItem>
-                  <SelectItem id="completed">{statusLabel(t, 'completed')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-
-            <Button type="button" onClick={handleSearch}>
-              {t('common.search')}
-            </Button>
-            <Button type="button" variant="outline" onClick={goCreate}>
-              {t('ticketMyTickets.createTicket')}
-            </Button>
-          </div>
-        </div>
-      </div>
+          <Button type="button" onClick={handleSearch}>
+            {t('common.search')}
+          </Button>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -217,52 +213,19 @@ export function TicketMyTicketsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('ticketMyTickets.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={tickets.length < pageSize || page * pageSize >= total}
-        >
-          {t('ticketMyTickets.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('ticketMyTickets.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        loading={loading}
+        hasNextPage={tickets.length >= pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[10, 20, 50]}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+      />
     </section>
   )
 }

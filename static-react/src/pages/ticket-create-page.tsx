@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -20,10 +22,6 @@ import type {
   TicketCategory,
 } from '@/api/generated/client'
 import { getCategoryName } from '@/pages/ticket-category'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 export function TicketCreatePage() {
   const { locale, t } = useI18n()
@@ -128,14 +126,11 @@ export function TicketCreatePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('ticketCreate.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('ticketCreate.subtitle')}</p>
-      </div>
+      <PageHeader title={t('ticketCreate.title')} description={t('ticketCreate.subtitle')} />
 
       {loadError ? <p className="text-sm text-destructive">{loadError}</p> : null}
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -219,7 +214,7 @@ export function TicketCreatePage() {
             <span className="text-sm text-muted-foreground">{t('ticketCreate.submitHint')}</span>
           </div>
         </div>
-      </div>
+      </PageSection>
     </section>
   )
 }

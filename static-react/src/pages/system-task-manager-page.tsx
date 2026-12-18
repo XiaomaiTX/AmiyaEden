@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, FilterActions, PageSection, FilterBar } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { confirmAction } from '@/feedback/service'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -16,7 +18,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   listEsiRefreshStatuses,
   listEsiRefreshTasks,
@@ -200,14 +202,7 @@ export function SystemTaskManagerPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('taskManager.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('taskManager.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title={t('taskManager.title')} description={t('taskManager.subtitle')} />
 
       <Tabs
         selectedKey={activeTab}
@@ -469,7 +464,7 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
             <span className="text-muted-foreground">{t('taskManager.fields.defaultCron')}: </span>
             <span className="font-mono">{scheduleForm.defaultCron || '-'}</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <FilterActions className="gap-2">
             <Button
               type="button"
               variant={scheduleForm.mode === 'cron' ? 'default' : 'outline'}
@@ -484,7 +479,7 @@ function TasksPanel({ t, roles }: { t: ReturnType<typeof useI18n>['t']; roles: s
             >
               {t('taskManager.mode.every')}
             </Button>
-          </div>
+          </FilterActions>
           {scheduleForm.mode === 'every' ? (
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2">
@@ -618,8 +613,6 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
     return () => window.clearTimeout(timer)
   }, [loadStatuses, refreshSeed])
 
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
-
   const handleRunTaskByName = async (task: EsiRefreshTask) => {
     if (
       !(await confirmAction({
@@ -720,8 +713,8 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
         </div>
       </div>
 
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <span className="text-sm font-medium">{t('taskManager.esi.sections.statuses')}</span>
           <Input
             className="w-60"
@@ -767,8 +760,8 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
               <SelectItem id="skipped">{t('taskManager.esi.status.skipped')}</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <div className="overflow-hidden rounded-lg border bg-card">
         <div className="border-b px-4 py-3 text-sm font-medium">
@@ -847,52 +840,19 @@ function EsiStatusesPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={statusRows.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        loading={loadingStatuses}
+        hasNextPage={statusRows.length >= pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[10, 20, 50]}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+      />
     </div>
   )
 }
@@ -962,8 +922,8 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <span className="text-sm font-medium">{t('taskManager.tabs.history')}</span>
           <Select
             selectedKey={String(taskName ?? '')}
@@ -1001,8 +961,8 @@ function HistoryPanel({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
               <SelectItem id="failed">{t('taskManager.status.failed')}</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
         variant="ledger"

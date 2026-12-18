@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { FilterBar, PageHeader, PageSection } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
@@ -38,10 +40,6 @@ import type {
 type ContractDetailState = {
   items: InfoContractItemDetail[]
   bids: InfoContractBid[]
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 function formatTime(value: string | undefined) {
@@ -213,91 +211,69 @@ export function InfoContractsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('infoContracts.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('infoContracts.subtitle')}</p>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">
-                {t('infoContracts.filters.type')}
-              </span>
-              <Select
-                aria-label={t('infoContracts.filters.type')}
-                selectedKey={String(filterType ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    setFilterType(value)
-                    setPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('infoContracts.allTypes')}</SelectItem>
-                  <SelectItem id="item_exchange">
-                    {t('infoContracts.types.item_exchange')}
-                  </SelectItem>
-                  <SelectItem id="auction">{t('infoContracts.types.auction')}</SelectItem>
-                  <SelectItem id="courier">{t('infoContracts.types.courier')}</SelectItem>
-                  <SelectItem id="loan">{t('infoContracts.types.loan')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">
-                {t('infoContracts.filters.status')}
-              </span>
-              <Select
-                aria-label={t('infoContracts.filters.status')}
-                selectedKey={String(filterStatus ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    setFilterStatus(value)
-                    setPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('infoContracts.allStatuses')}</SelectItem>
-                  <SelectItem id="outstanding">
-                    {t('infoContracts.statuses.outstanding')}
-                  </SelectItem>
-                  <SelectItem id="in_progress">
-                    {t('infoContracts.statuses.in_progress')}
-                  </SelectItem>
-                  <SelectItem id="finished">{t('infoContracts.statuses.finished')}</SelectItem>
-                  <SelectItem id="cancelled">{t('infoContracts.statuses.cancelled')}</SelectItem>
-                  <SelectItem id="rejected">{t('infoContracts.statuses.rejected')}</SelectItem>
-                  <SelectItem id="failed">{t('infoContracts.statuses.failed')}</SelectItem>
-                  <SelectItem id="deleted">{t('infoContracts.statuses.deleted')}</SelectItem>
-                  <SelectItem id="reversed">{t('infoContracts.statuses.reversed')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRefreshToken((current) => current + 1)}
-              isDisabled={loading}
+      <PageHeader title={t('infoContracts.title')} description={t('infoContracts.subtitle')} />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('infoContracts.filters.type')}</span>
+            <Select
+              aria-label={t('infoContracts.filters.type')}
+              selectedKey={String(filterType ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => {
+                  setFilterType(value)
+                  setPage(1)
+                })(String(key))
+              }
             >
-              {t('common.refresh')}
-            </Button>
-          </div>
-        </div>
-      </div>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('infoContracts.allTypes')}</SelectItem>
+                <SelectItem id="item_exchange">{t('infoContracts.types.item_exchange')}</SelectItem>
+                <SelectItem id="auction">{t('infoContracts.types.auction')}</SelectItem>
+                <SelectItem id="courier">{t('infoContracts.types.courier')}</SelectItem>
+                <SelectItem id="loan">{t('infoContracts.types.loan')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">
+              {t('infoContracts.filters.status')}
+            </span>
+            <Select
+              aria-label={t('infoContracts.filters.status')}
+              selectedKey={String(filterStatus ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => {
+                  setFilterStatus(value)
+                  setPage(1)
+                })(String(key))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('infoContracts.allStatuses')}</SelectItem>
+                <SelectItem id="outstanding">{t('infoContracts.statuses.outstanding')}</SelectItem>
+                <SelectItem id="in_progress">{t('infoContracts.statuses.in_progress')}</SelectItem>
+                <SelectItem id="finished">{t('infoContracts.statuses.finished')}</SelectItem>
+                <SelectItem id="cancelled">{t('infoContracts.statuses.cancelled')}</SelectItem>
+                <SelectItem id="rejected">{t('infoContracts.statuses.rejected')}</SelectItem>
+                <SelectItem id="failed">{t('infoContracts.statuses.failed')}</SelectItem>
+                <SelectItem id="deleted">{t('infoContracts.statuses.deleted')}</SelectItem>
+                <SelectItem id="reversed">{t('infoContracts.statuses.reversed')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
+        onRefresh={() => setRefreshToken((current) => current + 1)}
         variant="ledger"
         ariaLabel={t('infoContracts.title')}
         data={contracts}

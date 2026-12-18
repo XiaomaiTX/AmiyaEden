@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { DataTable } from '@/components/ui/data-table'
 import { useBusinessPage } from '@/hooks/use-business-page'
 import {
@@ -102,12 +103,10 @@ export function NewbroMentorPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('newbroMentor.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('newbroMentor.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('newbroMentor.title')}
+        description={t('newbroMentor.subtitle')}
+        actions={
           <Button
             type="button"
             variant="outline"
@@ -118,8 +117,8 @@ export function NewbroMentorPage() {
           >
             {t('common.refresh')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -127,7 +126,7 @@ export function NewbroMentorPage() {
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <h2 className="text-base font-semibold">{t('newbroMentor.statusSection')}</h2>
           <div className="mt-4 rounded-md border p-4">
             <div className="text-sm text-muted-foreground">{t('newbroMentor.eligibility')}</div>
@@ -166,9 +165,9 @@ export function NewbroMentorPage() {
               </div>
             )}
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{t('newbroMentor.applicationsSection')}</h2>
             <span className="text-sm text-muted-foreground">
@@ -188,7 +187,7 @@ export function NewbroMentorPage() {
                       {t('newbroMentor.appliedAt')}: {formatDateTime(application.applied_at)}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <FilterActions className="gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -208,7 +207,7 @@ export function NewbroMentorPage() {
                     >
                       {t('newbroMentor.accept')}
                     </Button>
-                  </div>
+                  </FilterActions>
                 </div>
               </div>
             ))}
@@ -218,11 +217,11 @@ export function NewbroMentorPage() {
               </p>
             ) : null}
           </div>
-        </div>
+        </PageSection>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{t('newbroMentor.menteesSection')}</h2>
             <Select
@@ -297,9 +296,9 @@ export function NewbroMentorPage() {
               },
             ]}
           />
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">{t('newbroMentor.rewardStagesSection')}</h2>
             <span className="text-sm text-muted-foreground">
@@ -328,7 +327,7 @@ export function NewbroMentorPage() {
               </p>
             ) : null}
           </div>
-        </div>
+        </PageSection>
       </div>
     </section>
   )

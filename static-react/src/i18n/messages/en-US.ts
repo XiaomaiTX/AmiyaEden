@@ -431,6 +431,10 @@ const enUS = {
     breadcrumb: 'Breadcrumb',
     dataTable: 'Data table',
     recordCount: '{count} records',
+    columnSettings: 'Columns',
+    operationFailed: 'Operation failed. Please try again.',
+    advancedFilters: 'Advanced filters',
+    restoreColumns: 'Reset columns',
     invalidUrl: 'Enter a valid HTTP or HTTPS URL',
     backHome: 'Back Home',
     back: 'Back',
@@ -2786,7 +2790,6 @@ const enUS = {
     },
   },
   shell: {
-    runtime: 'React Shell',
     subtitle: 'Legion Management System',
     unnamedPage: 'Untitled Page',
     guest: 'Guest',

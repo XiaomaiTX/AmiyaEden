@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import {
   Table,
@@ -23,10 +25,6 @@ import { useI18n } from '@/i18n'
 import type { UpsertCategoryParams } from '@/types/api/ticket'
 import type { TicketCategory } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 export function TicketCategoriesPage() {
   const { t } = useI18n()
@@ -149,19 +147,17 @@ export function TicketCategoriesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold">{t('ticketCategories.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('ticketCategories.subtitle')}</p>
-          </div>
-          {canManageCategories ? (
+      <PageHeader
+        title={t('ticketCategories.title')}
+        description={t('ticketCategories.subtitle')}
+        actions={
+          canManageCategories ? (
             <Button type="button" onClick={openCreate}>
               {t('ticketCategories.create')}
             </Button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -200,7 +196,7 @@ export function TicketCategoriesPage() {
                   </TableCell>
                   <TableCell className="px-3 py-2">
                     {canManageCategories ? (
-                      <div className="flex flex-wrap gap-2">
+                      <FilterActions className="gap-2">
                         <Button
                           type="button"
                           size="sm"
@@ -218,7 +214,7 @@ export function TicketCategoriesPage() {
                         >
                           {t('common.delete')}
                         </Button>
-                      </div>
+                      </FilterActions>
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -302,14 +298,14 @@ export function TicketCategoriesPage() {
                 </span>
               </label>
             </div>
-            <div className="flex justify-end gap-3">
+            <FilterActions className="justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setVisible(false)}>
                 {t('common.cancel')}
               </Button>
               <Button type="button" onClick={() => void save()} isDisabled={saving}>
                 {saving ? t('ticketCategories.saving') : t('common.confirm')}
               </Button>
-            </div>
+            </FilterActions>
           </div>
         </FormDialog>
       ) : null}

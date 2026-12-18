@@ -1,4 +1,4 @@
-﻿---
+---
 status: draft
 doc_type: draft
 owner: engineering
@@ -60,7 +60,7 @@ Zustand 侧当前仅有 `session` 与 `preference` 两个 store，业务 store �
 
 - [~] Element Plus 基础组件（Button/Input/Dialog/Form/Table/Tabs/Dropdown）-> shadcn/ui 等价组件已覆盖各迁移页面常见用法，剩余高耦合控件（日期范围、富文本、图表、拖拽）按需补齐
 - [x] 消息与确认框（`ElMessage`/`ElMessageBox`）-> React 反馈层（toast + confirm）已落地
-- [x] 表格与分页基座 -> `DataTable` + TanStack Table（页面可渐进迁移，复杂列显隐偏好仍按需求补充）
+- [x] 表格与分页基座 -> `DataTable` + TanStack Table（分页表格支持当前视图的文本列显隐与重置，跨会话偏好不持久化）
 - [ ] 日期、上传、富文本、图表、拖拽等高耦合组件 -> 按页面需要逐项补齐，暂无统一方案
 
 ## shadcn/ui 收敛基元（2026-07-30）

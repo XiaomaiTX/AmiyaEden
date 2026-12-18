@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "aria-nova",
+  "style": "aria-lyra",
   "rsc": false,
   "tsx": true,
   "tailwind": {

@@ -1,6 +1,16 @@
 import { appRouteSpecs } from '@/app/migration-routes'
-import { buildShellMenuSections, type ShellMenuEntry } from '@/layout/menu-config'
+import {
+  buildShellMenuSections,
+  getMenuGroupLabel,
+  type ShellMenuEntry,
+} from '@/layout/menu-config'
 import type { AdmissionContext } from '@/api/generated/client'
+
+test('uses the closest navigation group and does not invent a group for hidden routes', () => {
+  expect(getMenuGroupLabel('dashboard/npc-kills')).toBe('nav.group.corpData')
+  expect(getMenuGroupLabel('system/user')).toBe('nav.group.system')
+  expect(getMenuGroupLabel('characters')).toBeUndefined()
+})
 
 function buildMenuEntries(...args: Parameters<typeof buildShellMenuSections>) {
   return buildShellMenuSections(...args).flatMap((section) => section.entries)
@@ -106,9 +116,15 @@ describe('menu config', () => {
       isCurrentlyNewbro: false,
       isMentorMenteeEligible: false,
     }
-    expect(menuItems(buildMenuEntries(session)).some(({ to }) => to === '/system/qq-official')).toBe(false)
+    expect(
+      menuItems(buildMenuEntries(session)).some(({ to }) => to === '/system/qq-official')
+    ).toBe(false)
     expect(buildMenuEntries({ ...session, roles: ['super_admin'] })).toContainEqual(
-      expect.objectContaining({ kind: 'link', to: '/system/qq-official', labelKey: 'nav.system.qqOfficial' })
+      expect.objectContaining({
+        kind: 'link',
+        to: '/system/qq-official',
+        labelKey: 'nav.system.qqOfficial',
+      })
     )
   })
 

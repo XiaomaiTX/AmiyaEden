@@ -1,3 +1,4 @@
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -19,7 +20,7 @@ import {
 import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DataTable, type ColumnDef } from '@/components/ui/data-table'
+import { DEFAULT_LEDGER_PAGE_SIZE, DataTable, type ColumnDef } from '@/components/ui/data-table'
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -93,7 +94,13 @@ export function SystemCorporationLedgerPage() {
     let active = true
     void Promise.all([
       unwrapContract(getCorporationLedgerSummary()),
-      unwrapContract(listCorporationDebts({ page, page_size: 200, user_id: user || undefined })),
+      unwrapContract(
+        listCorporationDebts({
+          page,
+          page_size: DEFAULT_LEDGER_PAGE_SIZE,
+          user_id: user || undefined,
+        })
+      ),
     ])
       .then(([summary, debts]) => {
         if (active) setResult({ request, summary, debts })
@@ -108,7 +115,9 @@ export function SystemCorporationLedgerPage() {
   useEffect(() => {
     if (!selectedId) return
     let active = true
-    void unwrapContract(getCorporationDebt(selectedId, { page: detailPage, page_size: 200 }))
+    void unwrapContract(
+      getCorporationDebt(selectedId, { page: detailPage, page_size: DEFAULT_LEDGER_PAGE_SIZE })
+    )
       .then((data) => {
         if (active) setDetailResult({ request: detailRequest, data })
       })
@@ -310,7 +319,7 @@ export function SystemCorporationLedgerPage() {
   ]
   const pagination = (current: number, total: number, change: (value: number) => void) => ({
     page: current,
-    pageSize: 200,
+    pageSize: DEFAULT_LEDGER_PAGE_SIZE,
     total,
     onPageChange: change,
     onPageSizeChange: () => change(1),
@@ -325,24 +334,24 @@ export function SystemCorporationLedgerPage() {
   const reversing = form?.mode === 'reverseDebt' || form?.mode === 'reverseRepayment'
   return (
     <section className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{t('corporationLedger.title')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('corporationLedger.description')}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            isDisabled={loading || saving}
-            onClick={() => setRevision((v) => v + 1)}
-          >
-            {t('corporationLedger.refresh')}
-          </Button>
-          <Button onClick={() => open('debt')} isDisabled={saving}>
-            {t('corporationLedger.newDebt')}
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title={t('corporationLedger.title')}
+        description={t('corporationLedger.description')}
+        actions={
+          <FilterActions className="gap-2">
+            <Button
+              variant="outline"
+              isDisabled={loading || saving}
+              onClick={() => setRevision((v) => v + 1)}
+            >
+              {t('corporationLedger.refresh')}
+            </Button>
+            <Button onClick={() => open('debt')} isDisabled={saving}>
+              {t('corporationLedger.newDebt')}
+            </Button>
+          </FilterActions>
+        }
+      />
       {result?.error && (
         <p role="alert" className="text-destructive">
           {t(result.error)}
@@ -457,7 +466,7 @@ export function SystemCorporationLedgerPage() {
                   {formatTime(detail.debt.reversed_at)}
                 </p>
               ) : (
-                <div className="flex gap-2">
+                <FilterActions className="gap-2">
                   <Button
                     isDisabled={detail.debt.outstanding <= 0 || saving}
                     onClick={() => open('repayment', detail.debt.id)}
@@ -471,7 +480,7 @@ export function SystemCorporationLedgerPage() {
                   >
                     {t('corporationLedger.reverse')}
                   </Button>
-                </div>
+                </FilterActions>
               )}
               <h3 className="font-medium">{t('corporationLedger.repayments')}</h3>
               <DataTable
@@ -592,14 +601,14 @@ export function SystemCorporationLedgerPage() {
                   {t(formError)}
                 </p>
               )}
-              <div className="flex justify-end gap-2">
+              <FilterActions className="justify-end gap-2">
                 <Button variant="outline" type="button" onClick={() => setForm(undefined)}>
                   {t('corporationLedger.cancel')}
                 </Button>
                 <Button type="submit" isDisabled={saving || (form.mode === 'debt' && !form.user)}>
                   {t(saving ? 'corporationLedger.saving' : 'corporationLedger.save')}
                 </Button>
-              </div>
+              </FilterActions>
             </fieldset>
           </form>
         )}

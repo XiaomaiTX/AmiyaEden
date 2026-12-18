@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
   Select,
@@ -108,9 +109,9 @@ export function InfoShipsPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoShips.title')}</h1>
+      <PageHeader title={t('infoShips.title')} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+      <PageSection className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-muted-foreground" htmlFor="ships-character">
           {t('infoShips.selectCharacter')}
         </label>
@@ -155,7 +156,7 @@ export function InfoShipsPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </PageSection>
 
       {loading ? <p className="text-sm">{t('infoShips.loading')}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -163,14 +164,14 @@ export function InfoShipsPage() {
       {ships ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border bg-card p-4">
+            <PageSection>
               <p className="text-sm text-muted-foreground">{t('infoShips.totalShips')}</p>
               <p className="mt-1 text-2xl font-semibold">{ships.total_ships}</p>
-            </div>
-            <div className="rounded-lg border bg-card p-4">
+            </PageSection>
+            <PageSection>
               <p className="text-sm text-muted-foreground">{t('infoShips.flyableShips')}</p>
               <p className="mt-1 text-2xl font-semibold">{ships.flyable_ships}</p>
-            </div>
+            </PageSection>
           </div>
 
           {!loading && visibleShips.length === 0 ? (

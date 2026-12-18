@@ -1,4 +1,5 @@
-import { BusinessPager } from './info-business-pager'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
+import { BusinessPager } from '@/components/ui/business-pager'
 import { useBusinessPage, useInfoLanguage } from '@/hooks/use-business-page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -70,17 +71,18 @@ function AssetRow({ item, depth = 0 }: { item: InfoAssetListItem; depth?: number
   if (!item.has_children) return <div className={row}>{content}</div>
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
         type="button"
         aria-expanded={expanded}
-        className={`${row} cursor-pointer rounded hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring`}
+        className={`${row} h-auto whitespace-normal cursor-pointer rounded hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring`}
         onClick={() => {
           setRequested(true)
           setExpanded(!expanded)
         }}
       >
         {content}
-      </button>
+      </Button>
       {expanded && (
         <div className={depth < 3 ? 'ml-3 border-l' : ''}>
           {children.failed && (
@@ -112,10 +114,11 @@ function AssetLocation({ loc }: { loc: InfoAssetLocationSummary }) {
   const items = useBusinessPage(page ? request : null)
   return (
     <div className="rounded-lg border bg-card">
-      <button
+      <Button
+        variant="ghost"
         type="button"
         aria-expanded={expanded}
-        className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-auto w-full cursor-pointer whitespace-normal flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => {
           setExpanded(!expanded)
           if (!page) setPage(1)
@@ -126,7 +129,7 @@ function AssetLocation({ loc }: { loc: InfoAssetLocationSummary }) {
           <span>{t('info.assetItemSummary', { count: loc.top_level_count })}</span>
           <span>{t('info.assetCharacterSummary', { count: loc.character_count })}</span>
         </span>
-      </button>
+      </Button>
       {expanded && (
         <div className="space-y-1 pb-2">
           {items.failed && (
@@ -170,8 +173,8 @@ export function InfoAssetsPage() {
   const { data, loading, failed, retry } = useBusinessPage(request)
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoAssets.title')}</h1>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-4">
+      <PageHeader title={t('infoAssets.title')} />
+      <PageSection className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={t('infoAssets.search')}
           value={keyword}
@@ -187,7 +190,7 @@ export function InfoAssetsPage() {
             {data.total_locations}
           </span>
         )}
-      </div>
+      </PageSection>
       {loading && <p>{t('infoAssets.loading')}</p>}
       {failed && <Retry message={t('infoAssets.locationsFailed')} retry={retry} />}
       {data && (

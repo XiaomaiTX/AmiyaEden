@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { FilterActions, FilterBar, PageHeader, PageSection } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import {
   Select,
@@ -15,7 +17,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { fetchGetUserInfo } from '@/api/auth'
 import { toSessionSnapshot } from '@/auth'
 import {
@@ -152,8 +154,6 @@ export function SystemUserPage() {
   const [editingUser, setEditingUser] = useState<SystemUserListItem | null>(null)
   const [userRolesLoading, setUserRolesLoading] = useState(false)
   const [dialogForm, setDialogForm] = useState<EditFormState>(defaultEditForm)
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadRoleDefinitions = useCallback(async () => {
     try {
@@ -417,79 +417,74 @@ export function SystemUserPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('userAdmin.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('userAdmin.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('userAdmin.search.keyword')}</span>
-              <Input
-                className="w-60"
-                value={searchDraft.keyword}
-                onChange={(event) =>
-                  setSearchDraft((current) => ({ ...current, keyword: event.target.value }))
-                }
-                placeholder={t('userAdmin.search.keywordPlaceholder')}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('common.status')}</span>
-              <Select
-                selectedKey={String(searchDraft.status ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => setSearchDraft((current) => ({ ...current, status: value })))(
-                    String(key)
-                  )
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('userAdmin.search.statusPlaceholder')}</SelectItem>
-                  <SelectItem id="1">{t('userAdmin.status.active')}</SelectItem>
-                  <SelectItem id="0">{t('userAdmin.status.disabled')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('common.role')}</span>
-              <Select
-                selectedKey={String(searchDraft.role ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => setSearchDraft((current) => ({ ...current, role: value })))(
-                    String(key)
-                  )
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('userAdmin.search.rolePlaceholder')}</SelectItem>
-                  {roleDefinitions.map((role) => (
-                    <SelectItem key={role.code} id={String(role.code ?? '')}>
-                      {getRoleLabel(t, role.code)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <Button type="button" variant="outline" onClick={applySearch}>
-              {t('common.search')}
-            </Button>
+      <PageHeader title={t('userAdmin.title')} description={t('userAdmin.subtitle')} />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('userAdmin.search.keyword')}</span>
+            <Input
+              className="w-60"
+              value={searchDraft.keyword}
+              onChange={(event) =>
+                setSearchDraft((current) => ({ ...current, keyword: event.target.value }))
+              }
+              placeholder={t('userAdmin.search.keywordPlaceholder')}
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('common.status')}</span>
+            <Select
+              selectedKey={String(searchDraft.status ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => setSearchDraft((current) => ({ ...current, status: value })))(
+                  String(key)
+                )
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('userAdmin.search.statusPlaceholder')}</SelectItem>
+                <SelectItem id="1">{t('userAdmin.status.active')}</SelectItem>
+                <SelectItem id="0">{t('userAdmin.status.disabled')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('common.role')}</span>
+            <Select
+              selectedKey={String(searchDraft.role ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => setSearchDraft((current) => ({ ...current, role: value })))(String(key))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('userAdmin.search.rolePlaceholder')}</SelectItem>
+                {roleDefinitions.map((role) => (
+                  <SelectItem key={role.code} id={String(role.code ?? '')}>
+                    {getRoleLabel(t, role.code)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <FilterActions>
             <Button type="button" variant="outline" onClick={resetSearch}>
               {t('common.reset')}
             </Button>
-          </div>
-        </div>
-      </div>
+            <Button type="button" onClick={applySearch}>
+              {t('common.search')}
+            </Button>
+          </FilterActions>
+        </FilterBar>
+      </PageSection>
 
       {isSuperAdmin ? (
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="text-base font-semibold">
@@ -518,7 +513,7 @@ export function SystemUserPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </PageSection>
       ) : null}
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -763,52 +758,19 @@ export function SystemUserPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={users.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        loading={loading}
+        hasNextPage={users.length >= pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[10, 20, 50]}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+      />
 
       <FormDialog
         open={dialogOpen}
@@ -944,7 +906,10 @@ export function SystemUserPage() {
                             }))
                           }
                         />
-                        <span className="truncate whitespace-nowrap">
+                        <span
+                          title={getRoleLabel(t, role.code)}
+                          className="truncate whitespace-nowrap"
+                        >
                           {getRoleLabel(t, role.code)}
                         </span>
                       </label>

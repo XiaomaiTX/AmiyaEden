@@ -1,3 +1,4 @@
+import { PageHeader, FormSection } from '@/components/ui/page-layout'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -98,17 +99,14 @@ export function SystemWebhookPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('webhook.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('webhook.subtitle')}</p>
-      </div>
+      <PageHeader title={t('webhook.title')} description={t('webhook.subtitle')} />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
         <p className="text-sm text-muted-foreground">{t('webhook.messages.loading')}</p>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-5">
+      <FormSection>
         <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-base font-semibold">{t('webhook.config.title')}</h2>
@@ -133,7 +131,9 @@ export function SystemWebhookPage() {
             <span className="text-sm text-muted-foreground">{t('webhook.fields.type')}</span>
             <Select
               selectedKey={String(config.type ?? '')}
-              onSelectionChange={(key) => ((value) => setConfig((current) => ({ ...current, type: value })))(String(key))}
+              onSelectionChange={(key) =>
+                ((value) => setConfig((current) => ({ ...current, type: value })))(String(key))
+              }
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -146,16 +146,16 @@ export function SystemWebhookPage() {
             </Select>
           </label>
 
-            <label className="space-y-2">
-              <span className="text-sm text-muted-foreground">{t('webhook.fields.url')}</span>
-              <Input
-                value={config.url}
-                onChange={(event) =>
-                  setConfig((current) => ({ ...current, url: event.target.value }))
-                }
-                placeholder={t('webhook.fields.urlPlaceholder')}
-              />
-            </label>
+          <label className="space-y-2">
+            <span className="text-sm text-muted-foreground">{t('webhook.fields.url')}</span>
+            <Input
+              value={config.url}
+              onChange={(event) =>
+                setConfig((current) => ({ ...current, url: event.target.value }))
+              }
+              placeholder={t('webhook.fields.urlPlaceholder')}
+            />
+          </label>
 
           <label className="space-y-2 md:col-span-2">
             <span className="text-sm text-muted-foreground">{t('webhook.fields.template')}</span>
@@ -170,9 +170,9 @@ export function SystemWebhookPage() {
             <p className="text-xs text-muted-foreground">{t('webhook.fields.templateHint')}</p>
           </label>
         </div>
-      </div>
+      </FormSection>
 
-      <div className="rounded-lg border bg-card p-5">
+      <FormSection>
         <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-base font-semibold">{t('webhook.test.title')}</h2>
@@ -193,7 +193,9 @@ export function SystemWebhookPage() {
             <span className="text-sm text-muted-foreground">{t('webhook.test.type')}</span>
             <Select
               selectedKey={String(testForm.type ?? '')}
-              onSelectionChange={(key) => ((value) => setTestForm((current) => ({ ...current, type: value })))(String(key))}
+              onSelectionChange={(key) =>
+                ((value) => setTestForm((current) => ({ ...current, type: value })))(String(key))
+              }
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -206,16 +208,16 @@ export function SystemWebhookPage() {
             </Select>
           </label>
 
-            <label className="space-y-2">
-              <span className="text-sm text-muted-foreground">{t('webhook.test.url')}</span>
-              <Input
-                value={testForm.url ?? ''}
-                onChange={(event) =>
-                  setTestForm((current) => ({ ...current, url: event.target.value }))
-                }
-                placeholder={t('webhook.fields.urlPlaceholder')}
-              />
-            </label>
+          <label className="space-y-2">
+            <span className="text-sm text-muted-foreground">{t('webhook.test.url')}</span>
+            <Input
+              value={testForm.url ?? ''}
+              onChange={(event) =>
+                setTestForm((current) => ({ ...current, url: event.target.value }))
+              }
+              placeholder={t('webhook.fields.urlPlaceholder')}
+            />
+          </label>
 
           <label className="space-y-2 md:col-span-2">
             <span className="text-sm text-muted-foreground">{t('webhook.test.content')}</span>
@@ -228,7 +230,7 @@ export function SystemWebhookPage() {
             />
           </label>
         </div>
-      </div>
+      </FormSection>
     </section>
   )
 }

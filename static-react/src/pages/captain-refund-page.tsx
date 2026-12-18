@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { useCallback, useEffect, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
@@ -181,7 +182,7 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t(admin ? 'refund.manage' : 'refund.title')}</h1>
+      <PageHeader title={t(admin ? 'refund.manage' : 'refund.title')} />
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -190,7 +191,7 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
       {success && <p role="status">{success}</p>}
 
       {!admin && (
-        <div className="space-y-4 rounded-lg border bg-card p-5">
+        <PageSection className="space-y-4">
           <p>{t('refund.hint')}</p>
           <label className="block">
             {t('refund.captain')}
@@ -337,10 +338,10 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
               </Button>
             </>
           )}
-        </div>
+        </PageSection>
       )}
 
-      <div className="space-y-3 rounded-lg border bg-card p-5">
+      <PageSection className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{t('refund.history')}</h2>
           <Button variant="outline" isDisabled={busy || historyLoading} onClick={() => void load()}>
@@ -372,10 +373,10 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
             pageSizeLabel: t('common.pageSize'),
           }}
         />
-      </div>
+      </PageSection>
 
       {selected && (
-        <div className="space-y-3 rounded-lg border bg-card p-5">
+        <PageSection className="space-y-3">
           <h2 className="text-base font-semibold">
             #{selected.id} · {t(refundStatusKeys[selected.status])}
           </h2>
@@ -395,7 +396,7 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
                 {t('refund.rejectReason')}
                 <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
               </label>
-              <div className="flex gap-3">
+              <FilterActions className="gap-3">
                 <Button
                   isDisabled={busy}
                   onClick={() =>
@@ -431,10 +432,10 @@ export function CaptainRefundPage({ admin = false }: { admin?: boolean }) {
                 >
                   {t('refund.reject')}
                 </Button>
-              </div>
+              </FilterActions>
             </>
           )}
-        </div>
+        </PageSection>
       )}
     </section>
   )

@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { Input } from '@/components/ui/input'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import {
   createAnnouncement,
@@ -233,20 +235,15 @@ export function AnnouncementsPage() {
             })}
           </div>
           <div className="announcement-pagination">
-            <Button
-              variant="outline"
-              isDisabled={page === 1 || busy}
-              onPress={() => setPage(page - 1)}
-            >
-              {t('announcement.previous')}
-            </Button>
-            <Button
-              variant="outline"
-              isDisabled={page * 10 >= total || busy}
-              onPress={() => setPage(page + 1)}
-            >
-              {t('announcement.next')}
-            </Button>
+            <TablePagination
+              page={page}
+              pageSize={10}
+              total={total}
+              loading={busy}
+              onPageChange={setPage}
+              previousLabel={t('announcement.previous')}
+              nextLabel={t('announcement.next')}
+            />
           </div>
         </aside>
         <section aria-busy={busy} className="announcement-reader">
@@ -260,12 +257,12 @@ export function AnnouncementsPage() {
             >
               <label className="block">
                 {t('announcement.subject')}
-                <input
+                <Input
                   required
                   maxLength={200}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-2 w-full rounded border bg-background p-2"
+                  className="mt-2 w-full"
                 />
               </label>
               <p className="text-sm text-muted-foreground">{t('announcement.imageHint')}</p>

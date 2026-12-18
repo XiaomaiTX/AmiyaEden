@@ -1,3 +1,4 @@
+import { StatCard, PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   createAdminSystem,
@@ -19,7 +20,7 @@ import {
 import { unwrapContract } from '@/api/response'
 import { Button } from '@/components/ui/button'
 import { DataTable, type ColumnDef } from '@/components/ui/data-table'
-import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -324,7 +325,7 @@ export function DashboardGalaxyRegistryPage() {
           if (!canCaptain) return null
           if (entry?.is_mine)
             return (
-              <div className="flex gap-2">
+              <FilterActions className="gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -347,7 +348,7 @@ export function DashboardGalaxyRegistryPage() {
                 >
                   {t('galaxyRegistry.end')}
                 </Button>
-              </div>
+              </FilterActions>
             )
           return row.original.status === 'idle' || row.original.status === 'overdue' ? (
             <Button
@@ -384,7 +385,7 @@ export function DashboardGalaxyRegistryPage() {
         header: t('common.operation'),
         cell: ({ row }) =>
           tab === 'captain' && row.original.status === 'active' ? (
-            <div className="flex gap-2">
+            <FilterActions className="gap-2">
               <Button
                 size="sm"
                 variant="outline"
@@ -407,7 +408,7 @@ export function DashboardGalaxyRegistryPage() {
               >
                 {t('galaxyRegistry.end')}
               </Button>
-            </div>
+            </FilterActions>
           ) : tab === 'admin' ? (
             <div className="flex gap-2">
               <Button
@@ -605,10 +606,7 @@ export function DashboardGalaxyRegistryPage() {
     ?.value.replace('GMT', 'UTC')
   return (
     <section className="space-y-5">
-      <header>
-        <h1 className="text-xl font-semibold">{t('galaxyRegistry.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('galaxyRegistry.subtitle')}</p>
-      </header>
+      <PageHeader title={t('galaxyRegistry.title')} description={t('galaxyRegistry.subtitle')} />
       <span className="sr-only">{t('galaxyRegistry.adminEntries')}</span>
       <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
         <TabsList>
@@ -619,15 +617,9 @@ export function DashboardGalaxyRegistryPage() {
         <TabsContent id="current" className="space-y-4">
           {systems && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded border p-3">
-                {t('galaxyRegistry.idle')}: {systems.summary.idle_count}
-              </div>
-              <div className="rounded border p-3">
-                {t('galaxyRegistry.busy')}: {systems.summary.busy_count}
-              </div>
-              <div className="rounded border p-3">
-                {t('galaxyRegistry.overdue')}: {systems.summary.overdue_count}
-              </div>
+              <StatCard label={t('galaxyRegistry.idle')} value={systems.summary.idle_count} />
+              <StatCard label={t('galaxyRegistry.busy')} value={systems.summary.busy_count} />
+              <StatCard label={t('galaxyRegistry.overdue')} value={systems.summary.overdue_count} />
             </div>
           )}
           <DataTable
@@ -758,68 +750,47 @@ export function DashboardGalaxyRegistryPage() {
           />
         </TabsContent>
       </Tabs>
-      <Dialog isOpen={entryDialog !== null} onOpenChange={(open) => !open && setEntryDialog(null)}>
-        <div>
-          <DialogHeader>
-            <DialogTitle>{t('galaxyRegistry.expectedEnd')}</DialogTitle>
-          </DialogHeader>
-          <label htmlFor="galaxy-expected-end">
-            {t('galaxyRegistry.expectedEnd')} · {t('common.localTime')} (
-            {offset === 'UTC' ? 'UTC+00:00' : offset})
-          </label>
-          <Input
-            id="galaxy-expected-end"
-            aria-describedby="galaxy-utc"
-            type="datetime-local"
-            value={entryDialog?.expectedEnd ?? ''}
-            onChange={(event) =>
-              setEntryDialog((value) =>
-                value ? { ...value, expectedEnd: event.target.value } : null
-              )
-            }
-          />
-          <p id="galaxy-utc" className="text-sm text-muted-foreground">
-            {endTime &&
-              `${t('common.eveTime')}: ${endTime.toISOString().slice(0, 16).replace('T', ' ')}`}
-          </p>
-          <DialogFooter>
+      <FormDialog
+        open={entryDialog !== null}
+        onClose={() => setEntryDialog(null)}
+        title={t('galaxyRegistry.expectedEnd')}
+        closeLabel={t('common.close')}
+        footer={
+          <>
             <Button variant="outline" onClick={() => setEntryDialog(null)}>
               {t('common.cancel')}
             </Button>
             <Button onClick={() => void submitExpectedEnd()}>{t('common.save')}</Button>
-          </DialogFooter>
-        </div>
-      </Dialog>
-      <Dialog
-        isOpen={validationDialog !== null}
-        onOpenChange={(open) => !open && setValidationDialog(null)}
+          </>
+        }
       >
-        <div>
-          <DialogHeader>
-            <DialogTitle>{t('galaxyRegistry.validation')}</DialogTitle>
-          </DialogHeader>
-          <Select
-            selectedKey={String(validation ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => setValidation(value as 'valid' | 'violation'))(String(key))
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem id="valid">{t('galaxyRegistry.statuses.valid')}</SelectItem>
-              <SelectItem id="violation">{t('galaxyRegistry.statuses.violation')}</SelectItem>
-            </SelectContent>
-          </Select>
-          {validation === 'violation' && (
-            <Input
-              placeholder={t('galaxyRegistry.fields.violationReason')}
-              value={violationReason}
-              onChange={(event) => setViolationReason(event.target.value)}
-            />
-          )}
-          <DialogFooter>
+        <label htmlFor="galaxy-expected-end">
+          {t('galaxyRegistry.expectedEnd')} · {t('common.localTime')} (
+          {offset === 'UTC' ? 'UTC+00:00' : offset})
+        </label>
+        <Input
+          id="galaxy-expected-end"
+          aria-describedby="galaxy-utc"
+          type="datetime-local"
+          value={entryDialog?.expectedEnd ?? ''}
+          onChange={(event) =>
+            setEntryDialog((value) =>
+              value ? { ...value, expectedEnd: event.target.value } : null
+            )
+          }
+        />
+        <p id="galaxy-utc" className="text-sm text-muted-foreground">
+          {endTime &&
+            `${t('common.eveTime')}: ${endTime.toISOString().slice(0, 16).replace('T', ' ')}`}
+        </p>
+      </FormDialog>
+      <FormDialog
+        open={validationDialog !== null}
+        onClose={() => setValidationDialog(null)}
+        title={t('galaxyRegistry.validation')}
+        closeLabel={t('common.close')}
+        footer={
+          <>
             <Button variant="outline" onClick={() => setValidationDialog(null)}>
               {t('common.cancel')}
             </Button>
@@ -841,9 +812,31 @@ export function DashboardGalaxyRegistryPage() {
             >
               {t('common.save')}
             </Button>
-          </DialogFooter>
-        </div>
-      </Dialog>
+          </>
+        }
+      >
+        <Select
+          selectedKey={String(validation ?? '')}
+          onSelectionChange={(key) =>
+            ((value) => setValidation(value as 'valid' | 'violation'))(String(key))
+          }
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem id="valid">{t('galaxyRegistry.statuses.valid')}</SelectItem>
+            <SelectItem id="violation">{t('galaxyRegistry.statuses.violation')}</SelectItem>
+          </SelectContent>
+        </Select>
+        {validation === 'violation' && (
+          <Input
+            placeholder={t('galaxyRegistry.fields.violationReason')}
+            value={violationReason}
+            onChange={(event) => setViolationReason(event.target.value)}
+          />
+        )}
+      </FormDialog>
     </section>
   )
 }

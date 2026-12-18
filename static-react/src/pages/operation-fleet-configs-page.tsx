@@ -1,3 +1,4 @@
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -247,7 +248,7 @@ export function OperationFleetConfigsPage() {
         id: 'actions',
         header: t('common.operation'),
         cell: ({ row }) => (
-          <div className="flex flex-wrap gap-2">
+          <FilterActions className="gap-2">
             <Button
               type="button"
               size="sm"
@@ -266,7 +267,7 @@ export function OperationFleetConfigsPage() {
             >
               {t('common.delete')}
             </Button>
-          </div>
+          </FilterActions>
         ),
       },
     ],
@@ -275,13 +276,11 @@ export function OperationFleetConfigsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('fleetConfig.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('fleetConfig.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
+      <PageHeader
+        title={t('fleetConfig.title')}
+        description={t('fleetConfig.subtitle')}
+        actions={
+          <FilterActions className="gap-3">
             <Button
               type="button"
               variant="outline"
@@ -292,9 +291,9 @@ export function OperationFleetConfigsPage() {
             <Button type="button" onClick={openCreateDialog} isDisabled={!canManage}>
               {t('fleetConfig.create')}
             </Button>
-          </div>
-        </div>
-      </div>
+          </FilterActions>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 

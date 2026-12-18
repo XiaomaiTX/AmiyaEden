@@ -1,3 +1,4 @@
+import { PageHeader, FilterActions, PageSection, FilterBar } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { confirmAction } from '@/feedback/service'
 import { Textarea } from '@/components/ui/textarea'
@@ -162,13 +163,11 @@ export function SystemPAPPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('alliancePap.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('alliancePap.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <PageHeader
+        title={t('alliancePap.title')}
+        description={t('alliancePap.subtitle')}
+        actions={
+          <FilterActions className="gap-2">
             <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
               {t('alliancePap.actions.import')}
             </Button>
@@ -183,12 +182,12 @@ export function SystemPAPPage() {
             <Button type="button" onClick={() => void handleSettle()} isDisabled={settling}>
               {settling ? t('alliancePap.messages.settling') : t('alliancePap.actions.settle')}
             </Button>
-          </div>
-        </div>
-      </div>
+          </FilterActions>
+        }
+      />
 
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <PageSection>
+        <FilterBar>
           <label className="space-y-2">
             <span className="text-sm text-muted-foreground">{t('alliancePap.filters.month')}</span>
             <Input
@@ -200,8 +199,8 @@ export function SystemPAPPage() {
               }}
             />
           </label>
-        </div>
-      </div>
+        </FilterBar>
+      </PageSection>
 
       <DataTable
         variant="ledger"

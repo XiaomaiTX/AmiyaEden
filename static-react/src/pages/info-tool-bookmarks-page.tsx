@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { Textarea } from '@/components/ui/textarea'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -25,10 +27,6 @@ const emptyForm: Omit<ToolBookmarkCreateInput, 'sort_order'> & { sort_order: str
   description: '',
   is_enabled: true,
   sort_order: '',
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 export function InfoToolBookmarksPage() {
@@ -149,14 +147,12 @@ export function InfoToolBookmarksPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('infoToolBookmarks.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('infoToolBookmarks.subtitle')}</p>
-          </div>
-          {isAdmin ? (
-            <div className="flex gap-2">
+      <PageHeader
+        title={t('infoToolBookmarks.title')}
+        description={t('infoToolBookmarks.subtitle')}
+        actions={
+          isAdmin ? (
+            <FilterActions className="gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -168,10 +164,10 @@ export function InfoToolBookmarksPage() {
               <Button type="button" onClick={openCreateDialog}>
                 {t('infoToolBookmarks.add')}
               </Button>
-            </div>
-          ) : null}
-        </div>
-      </div>
+            </FilterActions>
+          ) : null
+        }
+      />
 
       {error ? (
         <div role="alert" className="flex flex-wrap gap-2 items-center text-sm text-destructive">
@@ -197,7 +193,7 @@ export function InfoToolBookmarksPage() {
         <div className="space-y-6">
           {groups.map((group) => (
             <section key={group.name} className="space-y-3">
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-base font-semibold">
                 {group.name || t('infoToolBookmarks.ungrouped')}{' '}
                 <span className="text-sm font-normal text-muted-foreground">
                   ({group.items.length})
@@ -207,7 +203,7 @@ export function InfoToolBookmarksPage() {
                 {group.items.map((bookmark) => (
                   <article
                     key={bookmark.id}
-                    className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+                    className="flex flex-col min-w-0 gap-4 border bg-card p-4"
                   >
                     <div className="flex min-w-0 gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-sm font-semibold text-muted-foreground">
@@ -247,7 +243,7 @@ export function InfoToolBookmarksPage() {
                       </div>
                     </div>
                     {isAdmin ? (
-                      <div className="flex justify-end gap-2">
+                      <FilterActions className="justify-end gap-2">
                         <Button
                           type="button"
                           size="sm"
@@ -264,7 +260,7 @@ export function InfoToolBookmarksPage() {
                         >
                           {t('common.delete')}
                         </Button>
-                      </div>
+                      </FilterActions>
                     ) : null}
                   </article>
                 ))}
@@ -363,7 +359,7 @@ export function InfoToolBookmarksPage() {
               />
               {t('infoToolBookmarks.fields.enabled')}
             </label>
-            <div className="flex justify-end gap-2">
+            <FilterActions className="justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -375,7 +371,7 @@ export function InfoToolBookmarksPage() {
               <Button type="button" onClick={() => void submitForm()} isDisabled={saving}>
                 {saving ? t('infoToolBookmarks.saving') : t('common.save')}
               </Button>
-            </div>
+            </FilterActions>
           </div>
         </FormDialog>
       ) : null}

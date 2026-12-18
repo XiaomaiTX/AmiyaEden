@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import {
   Select,
   SelectContent,
@@ -53,9 +54,9 @@ export function InfoWalletPage() {
   const refTypeOptions = wallet?.ref_types ?? (selectedRefType ? [selectedRefType] : [])
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoWallet.title')}</h1>
+      <PageHeader title={t('infoWallet.title')} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+      <PageSection className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-muted-foreground" htmlFor="wallet-character">
           {t('infoWallet.selectCharacter')}
         </label>
@@ -103,7 +104,7 @@ export function InfoWalletPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </PageSection>
 
       {roster.loading && <p>{t('infoWallet.loading')}</p>}
       {roster.failed && (
@@ -113,12 +114,12 @@ export function InfoWalletPage() {
         </div>
       )}
       {wallet && (
-        <div className="rounded-lg border bg-card p-4">
+        <PageSection>
           <p className="text-sm text-muted-foreground">{t('infoWallet.balance')}</p>
           <p className="mt-1 text-2xl font-semibold">
             {formatIskPlain(wallet.balance)} {t('common.isk')}
           </p>
-        </div>
+        </PageSection>
       )}
       {selectedCharacterId && (
         <>

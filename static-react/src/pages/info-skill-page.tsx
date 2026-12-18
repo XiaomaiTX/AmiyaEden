@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection, FilterBar } from '@/components/ui/page-layout'
 import { BookOpen, Check, ChevronsRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { listMyEveCharacters } from '@/api/generated/client'
@@ -35,10 +37,6 @@ function calcTimeProgress(item: InfoSkillQueueItem, nowSeconds: number) {
   if (total <= 0) return 100
   const elapsed = nowSeconds - item.start_date
   return Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)))
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 interface SkillGroup {
@@ -291,9 +289,9 @@ export function InfoSkillPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoSkill.title')}</h1>
+      <PageHeader title={t('infoSkill.title')} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+      <PageSection className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-muted-foreground" htmlFor="skill-character">
           {t('infoSkill.selectCharacter')}
         </label>
@@ -331,12 +329,12 @@ export function InfoSkillPage() {
         <Button onClick={() => void refreshESI()} isDisabled={esiRefreshing}>
           {esiRefreshing ? t('infoSkill.esiRefreshing') : t('infoSkill.esiRefresh')}
         </Button>
-      </div>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex flex-col gap-3 overflow-hidden rounded-lg border bg-card p-4">
+        <PageSection className="flex flex-col gap-3 overflow-hidden">
           <div className="flex items-baseline justify-between border-b pb-2">
             <h2 className="text-base font-semibold">{t('infoSkill.skillList')}</h2>
             <span className="text-sm text-muted-foreground">
@@ -344,7 +342,7 @@ export function InfoSkillPage() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <FilterBar>
             <Select
               aria-label={t('infoSkill.allSkills')}
               selectedKey={String(selectedGroup ?? '')}
@@ -368,16 +366,17 @@ export function InfoSkillPage() {
               onChange={(event) => setKeyword(event.target.value)}
               placeholder={t('infoSkill.searchPlaceholder')}
             />
-          </div>
+          </FilterBar>
 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1">
             {skillGroups.map((group) => (
-              <button
+              <Button
+                variant="ghost"
                 key={group.groupName}
                 type="button"
                 aria-pressed={selectedGroup === group.groupName}
                 onClick={() => toggleGroup(group.groupName)}
-                className={`relative flex items-center justify-between overflow-hidden rounded px-2.5 py-1.5 text-xs transition-colors ${
+                className={`relative flex h-auto min-h-8 items-center justify-between overflow-hidden px-2.5 py-1.5 text-sm whitespace-normal transition-colors ${
                   selectedGroup === group.groupName
                     ? 'bg-primary/10 font-medium text-primary'
                     : 'bg-muted text-foreground hover:bg-muted/70'
@@ -392,7 +391,7 @@ export function InfoSkillPage() {
                   {group.groupName}
                 </span>
                 <span className="relative shrink-0 pl-1 text-muted-foreground">{group.count}</span>
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -438,9 +437,9 @@ export function InfoSkillPage() {
               )
             })}
           </div>
-        </div>
+        </PageSection>
 
-        <div className="flex flex-col gap-3 overflow-hidden rounded-lg border bg-card p-4">
+        <PageSection className="flex flex-col gap-3 overflow-hidden">
           <div className="flex items-baseline justify-between border-b pb-2">
             <h2 className="text-base font-semibold">{t('infoSkill.queueTitle')}</h2>
             <span className="text-lg font-semibold">
@@ -510,7 +509,7 @@ export function InfoSkillPage() {
               </div>
             </div>
           ) : null}
-        </div>
+        </PageSection>
       </div>
     </section>
   )

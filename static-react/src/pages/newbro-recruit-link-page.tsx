@@ -1,4 +1,5 @@
-import { BusinessPager } from './info-business-pager'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
+import { BusinessPager } from '@/components/ui/business-pager'
 import { useBusinessPage } from '@/hooks/use-business-page'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -117,12 +118,10 @@ export function NewbroRecruitLinkPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('newbroRecruitLink.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('newbroRecruitLink.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('newbroRecruitLink.title')}
+        description={t('newbroRecruitLink.subtitle')}
+        actions={
           <Button
             type="button"
             variant="outline"
@@ -133,8 +132,8 @@ export function NewbroRecruitLinkPage() {
           >
             {t('common.refresh')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -143,7 +142,7 @@ export function NewbroRecruitLinkPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_0.9fr]">
         <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold">{t('newbroRecruitLink.myLinksTitle')}</h2>
@@ -180,10 +179,10 @@ export function NewbroRecruitLinkPage() {
                 </p>
               ) : null}
             </div>
-          </div>
+          </PageSection>
 
           {isAdmin ? (
-            <div className="rounded-lg border bg-card p-5">
+            <PageSection>
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold">
                   {t('newbroRecruitLink.adminLinksTitle')}
@@ -229,12 +228,12 @@ export function NewbroRecruitLinkPage() {
                   onPage={setAdminLinksPage}
                 />
               </div>
-            </div>
+            </PageSection>
           ) : null}
         </div>
 
         {isAdmin ? (
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <h2 className="text-base font-semibold">{t('newbroRecruitLink.settingsTitle')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {t('newbroRecruitLink.settingsHint')}
@@ -298,7 +297,7 @@ export function NewbroRecruitLinkPage() {
                   : t('newbroRecruitLink.noSettings')}
               </p>
             )}
-          </div>
+          </PageSection>
         ) : null}
       </div>
     </section>

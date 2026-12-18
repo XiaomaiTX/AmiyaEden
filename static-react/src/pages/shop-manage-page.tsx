@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { FilterBar, PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,7 +18,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   adminCreateShopProduct,
   adminDeleteShopProduct,
@@ -30,7 +32,13 @@ import { usePermission } from '@/hooks/use-permission'
 import { useI18n } from '@/i18n'
 import type { ShopProduct as Product } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-import { formatCoin, formatDateTime, getErrorMessage, getLimitPeriodLabel, productStatusVariant } from './shop-page-utils'
+import {
+  formatCoin,
+  formatDateTime,
+  getErrorMessage,
+  getLimitPeriodLabel,
+  productStatusVariant,
+} from './shop-page-utils'
 
 type ProductFormState = {
   id: number
@@ -77,8 +85,6 @@ export function ShopManagePage() {
   const canCreate = usePermission('add_product')
   const canEdit = usePermission('edit_product')
   const canDelete = usePermission('delete_product')
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -205,47 +211,42 @@ export function ShopManagePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('shopManage.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('shopManage.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('shopManage.filterName')}</span>
-              <Input
-                value={nameFilter}
-                onChange={(event) => setNameFilter(event.target.value)}
-                placeholder={t('shopManage.namePlaceholder')}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('shopManage.filterStatus')}</span>
-              <Select
-                selectedKey={String(statusFilter ?? '')}
-                onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('shopManage.filterStatus')}</SelectItem>
-                  <SelectItem id="1">{t('shopManage.statusOnSale')}</SelectItem>
-                  <SelectItem id="0">{t('shopManage.statusOffSale')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setPage(1)
-                setRefreshSeed((current) => current + 1)
-              }}
+      <PageHeader
+        title={t('shopManage.title')}
+        description={t('shopManage.subtitle')}
+        actions={
+          <Button type="button" onClick={openCreateDialog} isDisabled={!canCreate}>
+            {t('shopManage.createProduct')}
+          </Button>
+        }
+      />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('shopManage.filterName')}</span>
+            <Input
+              value={nameFilter}
+              onChange={(event) => setNameFilter(event.target.value)}
+              placeholder={t('shopManage.namePlaceholder')}
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('shopManage.filterStatus')}</span>
+            <Select
+              selectedKey={String(statusFilter ?? '')}
+              onSelectionChange={(key) => ((value) => setStatusFilter(value))(String(key))}
             >
-              {t('common.search')}
-            </Button>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('shopManage.filterStatus')}</SelectItem>
+                <SelectItem id="1">{t('shopManage.statusOnSale')}</SelectItem>
+                <SelectItem id="0">{t('shopManage.statusOffSale')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <FilterActions>
             <Button
               type="button"
               variant="outline"
@@ -258,12 +259,18 @@ export function ShopManagePage() {
             >
               {t('common.reset')}
             </Button>
-            <Button type="button" onClick={openCreateDialog} isDisabled={!canCreate}>
-              {t('shopManage.createProduct')}
+            <Button
+              type="button"
+              onClick={() => {
+                setPage(1)
+                setRefreshSeed((current) => current + 1)
+              }}
+            >
+              {t('common.search')}
             </Button>
-          </div>
-        </div>
-      </div>
+          </FilterActions>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">{t('shopManage.loading')}</p> : null}
@@ -342,7 +349,7 @@ export function ShopManagePage() {
                   <TableCell className="px-3 py-2">{product.sort_order}</TableCell>
                   <TableCell className="px-3 py-2">{formatDateTime(product.updated_at)}</TableCell>
                   <TableCell className="px-3 py-2">
-                    <div className="flex flex-wrap gap-2">
+                    <FilterActions className="gap-2">
                       <Button
                         type="button"
                         size="sm"
@@ -361,7 +368,7 @@ export function ShopManagePage() {
                       >
                         {t('common.delete')}
                       </Button>
-                    </div>
+                    </FilterActions>
                   </TableCell>
                 </TableRow>
               ))}
@@ -377,53 +384,19 @@ export function ShopManagePage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={products.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                const nextSize = Number(value)
-                setPageSize(nextSize)
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        loading={loading}
+        hasNextPage={products.length >= pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[10, 20, 50]}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+      />
 
       <FormDialog
         open={dialogOpen}

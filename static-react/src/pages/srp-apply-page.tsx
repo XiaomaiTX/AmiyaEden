@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { useBusinessPage } from '@/hooks/use-business-page'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,10 +20,6 @@ import type {
   SrpKillmail as FleetKillmailItem,
   SrpKillmailDetail as KillmailDetailResponse,
 } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function formatTime(value: string) {
   const parsed = new Date(value)
@@ -136,16 +134,13 @@ export function SrpApplyPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('srpApply.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('srpApply.subtitle')}</p>
-      </div>
+      <PageHeader title={t('srpApply.title')} description={t('srpApply.subtitle')} />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">{t('srpApply.loading')}</p> : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <h2 className="text-lg font-semibold">{t('srpApply.formTitle')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('srpApply.formHint')}</p>
 
@@ -158,7 +153,7 @@ export function SrpApplyPage() {
                   ((value) => setSelectedKillmailId(Number(value)))(String(key))
                 }
               >
-                <SelectTrigger className="h-10 w-full">
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -190,9 +185,9 @@ export function SrpApplyPage() {
               {submitting ? t('srpApply.submitting') : t('srpApply.submitBtn')}
             </Button>
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{t('srpApply.previewTitle')}</h2>
             <Button
@@ -236,10 +231,10 @@ export function SrpApplyPage() {
               <p className="text-muted-foreground">{t('srpApply.detailEmpty')}</p>
             )}
           </div>
-        </div>
+        </PageSection>
       </div>
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <h2 className="text-lg font-semibold">{t('srpApply.myApplications')}</h2>
         <DataTable
           variant="ledger"
@@ -289,7 +284,7 @@ export function SrpApplyPage() {
             },
           ]}
         />
-      </div>
+      </PageSection>
     </section>
   )
 }

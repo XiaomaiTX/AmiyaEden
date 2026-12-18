@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   refreshContributions,
@@ -237,8 +238,8 @@ export function FuxiHallManagePage() {
       {page ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="space-y-4">
-            <div className="rounded-lg border bg-card p-5">
-              <h1 className="text-xl font-semibold">{t('fuxiHall.manage.pageConfig')}</h1>
+            <PageSection>
+              <PageHeader title={t('fuxiHall.manage.pageConfig')} />
               <div className="mt-4 space-y-4">
                 <label className="block space-y-2">
                   <span className="text-sm">{t('fuxiHall.manage.pageTitle')}</span>
@@ -374,11 +375,11 @@ export function FuxiHallManagePage() {
                   {t('common.save')}
                 </Button>
               </div>
-            </div>
-            <div className="rounded-lg border bg-card p-5">
+            </PageSection>
+            <PageSection>
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold">{t('fuxiHall.manage.cardList')}</h2>
-                <div className="flex gap-2">
+                <FilterActions className="gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -394,7 +395,7 @@ export function FuxiHallManagePage() {
                   <Button type="button" onClick={openCreate}>
                     {t('fuxiHall.manage.addCard')}
                   </Button>
-                </div>
+                </FilterActions>
               </div>
               <div className="mt-4 space-y-2">
                 {cards.map((card, index) => (
@@ -447,9 +448,9 @@ export function FuxiHallManagePage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </PageSection>
           </div>
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <h2 className="font-semibold">{t('fuxiHall.manage.previewPanel')}</h2>
             <FuxiHallBanner
               preview
@@ -497,7 +498,7 @@ export function FuxiHallManagePage() {
                 {t('fuxiHall.manage.previewEmpty')}
               </p>
             )}
-          </div>
+          </PageSection>
         </div>
       ) : null}
       {dialogOpen && page ? (

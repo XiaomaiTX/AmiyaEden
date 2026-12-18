@@ -1,10 +1,7 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { getErrorMessage } from '@/lib/ui-error'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
+
 import {
   Table,
   TableHeader,
@@ -13,7 +10,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   applyForWelfare,
   getEligibleWelfares,
@@ -41,10 +38,6 @@ type EligibleRow = {
   ineligibleReason?: string
   requireEvidence: boolean
   exampleEvidence: string
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 function formatTime(value: string) {
@@ -136,11 +129,6 @@ export function WelfareMyPage() {
     return () => window.clearTimeout(timer)
   }, [loadData])
 
-  const appPageCount = useMemo(
-    () => Math.max(1, Math.ceil(appTotal / appPageSize) || 1),
-    [appPageSize, appTotal]
-  )
-
   const handleEvidenceUpload = async (file: File) => {
     setEvidenceUploading(true)
     try {
@@ -176,18 +164,17 @@ export function WelfareMyPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('welfareMy.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('welfareMy.subtitle')}</p>
-      </div>
+      <PageHeader title={t('welfareMy.title')} description={t('welfareMy.subtitle')} />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">{t('welfareMy.loading')}</p> : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border bg-card p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">{t('welfareMy.eligibleTitle')}</h2>
+        <PageSection>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold wrap-anywhere">
+              {t('welfareMy.eligibleTitle')}
+            </h2>
             <Button type="button" variant="outline" size="sm" onClick={() => void loadData()}>
               {t('common.refresh')}
             </Button>
@@ -232,10 +219,12 @@ export function WelfareMyPage() {
               <p className="text-sm text-muted-foreground">{t('welfareMy.noEligibleWelfares')}</p>
             ) : null}
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
-          <h2 className="text-lg font-semibold">{t('welfareMy.applicationsTitle')}</h2>
+        <PageSection>
+          <h2 className="text-base font-semibold wrap-anywhere">
+            {t('welfareMy.applicationsTitle')}
+          </h2>
           <div className="mt-4 overflow-x-auto">
             <Table className="min-w-full text-sm">
               <TableHeader>
@@ -270,53 +259,22 @@ export function WelfareMyPage() {
             </Table>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            <span>
-              {appPage}/{appPageCount}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setAppPage((current) => Math.max(1, current - 1))}
-              isDisabled={appPage <= 1}
-            >
-              {t('welfareMy.pagination.prev')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setAppPage((current) => current + 1)}
-              isDisabled={applications.length < appPageSize || appPage * appPageSize >= appTotal}
-            >
-              {t('welfareMy.pagination.next')}
-            </Button>
-            <label className="flex items-center gap-2">
-              <span>{t('welfareMy.pageSize')}</span>
-              <Select
-                selectedKey={String(appPageSize ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    setAppPageSize(Number(value))
-                    setAppPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[10, 20, 50].map((size) => (
-                    <SelectItem key={size} id={String(size ?? '')}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+          <div className="mt-4">
+            <TablePagination
+              page={appPage}
+              pageSize={appPageSize}
+              total={appTotal}
+              loading={loading}
+              hasNextPage={applications.length >= appPageSize}
+              onPageChange={setAppPage}
+              pageSizeOptions={[10, 20, 50]}
+              onPageSizeChange={(size) => {
+                setAppPageSize(size)
+                setAppPage(1)
+              }}
+            />
           </div>
-        </div>
+        </PageSection>
       </div>
 
       {selectedRow ? (
@@ -356,7 +314,7 @@ export function WelfareMyPage() {
                 ) : null}
               </label>
             ) : null}
-            <div className="flex justify-end gap-3">
+            <FilterActions className="justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setSelectedRow(null)}>
                 {t('common.cancel')}
               </Button>
@@ -367,7 +325,7 @@ export function WelfareMyPage() {
               >
                 {applying ? t('welfareMy.applying') : t('welfareMy.confirmApply')}
               </Button>
-            </div>
+            </FilterActions>
           </div>
         </FormDialog>
       ) : null}

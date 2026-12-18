@@ -1,11 +1,12 @@
-﻿import { Outlet } from 'react-router-dom'
+import { PageContainer } from '@/components/ui/page-layout'
+import { Outlet } from 'react-router-dom'
 
 export function PageContent() {
   return (
-    <main className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
-      <div className="mx-auto w-full max-w-6xl">
+    <main className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
+      <PageContainer>
         <Outlet />
-      </div>
+      </PageContainer>
     </main>
   )
 }

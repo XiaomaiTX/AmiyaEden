@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { FilterBar, PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import {
   Table,
@@ -26,10 +28,6 @@ import type {
   SrpShipPriceInput as UpsertShipPriceParams,
 } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 export function SrpPricesPage() {
   const { t } = useI18n()
@@ -154,34 +152,35 @@ export function SrpPricesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('srpPrices.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('srpPrices.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              className="w-full sm:w-64"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder={t('srpPrices.searchPlaceholder')}
-            />
-            <Button type="button" onClick={openCreate}>
-              {t('srpPrices.addPrice')}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => void loadData()}>
-              {t('common.refresh')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={t('srpPrices.title')}
+        description={t('srpPrices.subtitle')}
+        actions={
+          <Button type="button" onClick={openCreate}>
+            {t('srpPrices.addPrice')}
+          </Button>
+        }
+      />
+      <PageSection>
+        <FilterBar>
+          <Input
+            className="w-full sm:w-64"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder={t('srpPrices.searchPlaceholder')}
+          />
+
+          <Button type="button" variant="outline" onClick={() => void loadData()}>
+            {t('common.refresh')}
+          </Button>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">{t('srpPrices.loading')}</p> : null}
 
       <div className="grid items-start gap-4 xl:grid-cols-3">
-        <div className="rounded-lg border bg-card p-5 xl:col-span-2">
+        <PageSection className="xl:col-span-2">
           <h2 className="text-lg font-semibold">{t('srpPrices.priceListTitle')}</h2>
           <div className="mt-4 overflow-x-auto">
             <Table className="min-w-full text-sm">
@@ -208,7 +207,7 @@ export function SrpPricesPage() {
                       {formatIskSmart(price.amount)} {t('common.isk')}
                     </TableCell>
                     <TableCell className="px-3 py-2 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                      <FilterActions className="gap-2">
                         <Button
                           type="button"
                           size="sm"
@@ -225,7 +224,7 @@ export function SrpPricesPage() {
                         >
                           {t('common.delete')}
                         </Button>
-                      </div>
+                      </FilterActions>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -239,9 +238,9 @@ export function SrpPricesPage() {
               </TableBody>
             </Table>
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <h2 className="text-lg font-semibold">{t('srpPrices.configTitle')}</h2>
           <div className="mt-4 space-y-4">
             <label className="block space-y-2">
@@ -262,7 +261,7 @@ export function SrpPricesPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </PageSection>
       </div>
 
       {dialogVisible ? (
@@ -302,14 +301,14 @@ export function SrpPricesPage() {
                 }
               />
             </label>
-            <div className="flex justify-end gap-3">
+            <FilterActions className="justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setDialogVisible(false)}>
                 {t('common.cancel')}
               </Button>
               <Button type="button" onClick={() => void save()} isDisabled={saving}>
                 {saving ? t('srpPrices.saving') : t('common.confirm')}
               </Button>
-            </div>
+            </FilterActions>
           </div>
         </FormDialog>
       ) : null}

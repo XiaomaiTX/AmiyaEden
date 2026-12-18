@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { FilterBar, PageHeader, PageSection } from '@/components/ui/page-layout'
 import { Badge } from '@/components/ui/badge'
 import {
   Select,
@@ -59,8 +61,6 @@ export function OperationCorporationPapPage() {
   const [period, setPeriod] = useState<PapSummaryPeriod>('last_month')
   const [year, setYear] = useState(currentYear)
   const [tickerText, setTickerText] = useState('')
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const tickerList = useMemo(
     () =>
@@ -172,69 +172,65 @@ export function OperationCorporationPapPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('fleet.corporationPap.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('fleet.corporationPap.subtitle')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
+      <PageHeader
+        title={t('fleet.corporationPap.title')}
+        description={t('fleet.corporationPap.subtitle')}
+      />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">
+              {t('fleet.corporationPap.filters.period')}
+            </span>
+            <Select
+              selectedKey={String(period ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => {
+                  setPeriod(value as PapSummaryPeriod)
+                  setPage(1)
+                })(String(key))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="current_month">
+                  {t('fleet.corporationPap.periods.currentMonth')}
+                </SelectItem>
+                <SelectItem id="last_month">
+                  {t('fleet.corporationPap.periods.lastMonth')}
+                </SelectItem>
+                <SelectItem id="at_year">{t('fleet.corporationPap.periods.atYear')}</SelectItem>
+                <SelectItem id="all">{t('fleet.corporationPap.periods.all')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          {period === 'at_year' ? (
             <label className="space-y-1">
               <span className="text-sm text-muted-foreground">
-                {t('fleet.corporationPap.filters.period')}
+                {t('fleet.corporationPap.filters.year')}
               </span>
-              <Select
-                selectedKey={String(period ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    setPeriod(value as PapSummaryPeriod)
-                    setPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="current_month">
-                    {t('fleet.corporationPap.periods.currentMonth')}
-                  </SelectItem>
-                  <SelectItem id="last_month">
-                    {t('fleet.corporationPap.periods.lastMonth')}
-                  </SelectItem>
-                  <SelectItem id="at_year">{t('fleet.corporationPap.periods.atYear')}</SelectItem>
-                  <SelectItem id="all">{t('fleet.corporationPap.periods.all')}</SelectItem>
-                </SelectContent>
-              </Select>
+              <Input
+                type="number"
+                min={2003}
+                max={2100}
+                value={String(year)}
+                onChange={(event) => setYear(Number(event.target.value))}
+              />
             </label>
-            {period === 'at_year' ? (
-              <label className="space-y-1">
-                <span className="text-sm text-muted-foreground">
-                  {t('fleet.corporationPap.filters.year')}
-                </span>
-                <Input
-                  type="number"
-                  min={2003}
-                  max={2100}
-                  value={String(year)}
-                  onChange={(event) => setYear(Number(event.target.value))}
-                />
-              </label>
-            ) : null}
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">
-                {t('fleet.corporationPap.filters.corpTickers')}
-              </span>
-              <Input value={tickerText} onChange={(event) => setTickerText(event.target.value)} />
-            </label>
-            <Button type="button" variant="outline" onClick={() => void loadData()}>
-              {t('common.refresh')}
-            </Button>
-          </div>
-        </div>
-      </div>
+          ) : null}
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">
+              {t('fleet.corporationPap.filters.corpTickers')}
+            </span>
+            <Input value={tickerText} onChange={(event) => setTickerText(event.target.value)} />
+          </label>
+          <Button type="button" variant="outline" onClick={() => void loadData()}>
+            {t('common.refresh')}
+          </Button>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -243,10 +239,10 @@ export function OperationCorporationPapPage() {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="rounded-lg border bg-card p-4">
+          <PageSection key={stat.label}>
             <div className="text-xs text-muted-foreground">{stat.label}</div>
             <div className="mt-2 text-2xl font-semibold">{stat.value}</div>
-          </div>
+          </PageSection>
         ))}
       </div>
 
@@ -307,52 +303,19 @@ export function OperationCorporationPapPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span>
-          {page}/{pageCount}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          isDisabled={page <= 1}
-        >
-          {t('welfareMy.pagination.prev')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setPage((current) => current + 1)}
-          isDisabled={records.length < pageSize || page * pageSize >= total}
-        >
-          {t('welfareMy.pagination.next')}
-        </Button>
-        <label className="flex items-center gap-2">
-          <span>{t('welfareMy.pageSize')}</span>
-          <Select
-            selectedKey={String(pageSize ?? '')}
-            onSelectionChange={(key) =>
-              ((value) => {
-                setPageSize(Number(value))
-                setPage(1)
-              })(String(key))
-            }
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[20, 50, 100, 200].map((size) => (
-                <SelectItem key={size} id={String(size ?? '')}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        loading={loading}
+        hasNextPage={records.length >= pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[20, 50, 100, 200]}
+        onPageSizeChange={(size) => {
+          setPageSize(size)
+          setPage(1)
+        }}
+      />
     </section>
   )
 }
