@@ -522,6 +522,17 @@ func (s *SdeService) shouldRetryWithoutProxy(err error) bool {
 		strings.Contains(msg, "socks")
 }
 
+func setSDEReleaseAuth(req *http.Request, token string) {
+	req.Header.Del("Authorization")
+	token = strings.TrimSpace(token)
+	if token == "" || token == model.SysConfigDefaultSDEAPIKey || req.URL.User != nil {
+		return
+	}
+	if req.URL.Scheme == "https" && strings.EqualFold(req.URL.Host, "api.github.com") {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+}
+
 // fetchLatestRelease 获取 GitHub 最新 release 信息
 func (s *SdeService) fetchLatestRelease() (*githubRelease, error) {
 	url := s.getDownloadURL()
@@ -531,7 +542,20 @@ func (s *SdeService) fetchLatestRelease() (*githubRelease, error) {
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", sdeUserAgent)
+	token, err := s.sysConfig.Get(model.SysConfigSDEAPIKey, model.SysConfigDefaultSDEAPIKey)
+	if err != nil {
+		return nil, errors.New("读取 SDE API Key 失败")
+	}
+	setSDEReleaseAuth(req, token)
 	resp, err := s.doRequestWithProxyFallback(30*time.Second, func(client *http.Client) (*http.Response, error) {
+		// Go 默认会向子域转发认证头，重定向时重新检查目标。
+		client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("SDE Release 重定向次数过多")
+			}
+			setSDEReleaseAuth(next, token)
+			return nil
+		}
 		return client.Do(req.Clone(context.Background()))
 	})
 	if err != nil {
