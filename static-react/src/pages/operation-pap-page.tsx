@@ -1,13 +1,9 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, PageSection, FilterBar } from '@/components/ui/page-layout'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+
 import {
   Table,
   TableHeader,
@@ -73,14 +69,6 @@ export function OperationPapPage() {
   const [alliancePage, setAlliancePage] = useState(1)
   const [alliancePageSize, setAlliancePageSize] = useState(50)
 
-  const papPageCount = useMemo(
-    () => Math.max(1, Math.ceil(papLogs.length / papPageSize) || 1),
-    [papLogs.length, papPageSize]
-  )
-  const alliancePageCount = useMemo(
-    () => Math.max(1, Math.ceil(allianceFleets.length / alliancePageSize) || 1),
-    [allianceFleets.length, alliancePageSize]
-  )
   const pagedPapLogs = useMemo(
     () => papLogs.slice((papPage - 1) * papPageSize, (papPage - 1) * papPageSize + papPageSize),
     [papLogs, papPage, papPageSize]
@@ -171,23 +159,21 @@ export function OperationPapPage() {
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
           {activeTab === 'corporation' ? (
-            <div className="rounded-lg border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-xl font-semibold">{t('fleet.pap.myTitle')}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t('fleet.pap.participations')}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void loadPapLogs()}
-                  isDisabled={loading}
-                >
-                  {t('common.refresh')}
-                </Button>
-              </div>
+            <PageSection>
+              <PageHeader
+                title={t('fleet.pap.myTitle')}
+                description={t('fleet.pap.participations')}
+                actions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void loadPapLogs()}
+                    isDisabled={loading}
+                  >
+                    {t('common.refresh')}
+                  </Button>
+                }
+              />
 
               <div className="mt-4 flex gap-6">
                 <div className="text-center">
@@ -253,63 +239,33 @@ export function OperationPapPage() {
                 </Table>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-                <span>
-                  {papPage}/{papPageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPapPage((current) => Math.max(1, current - 1))}
-                  isDisabled={papPage <= 1}
-                >
-                  {t('welfareMy.pagination.prev')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPapPage((current) => current + 1)}
-                  isDisabled={
-                    pagedPapLogs.length < papPageSize || papPage * papPageSize >= papLogs.length
-                  }
-                >
-                  {t('welfareMy.pagination.next')}
-                </Button>
-                <Select
-                  selectedKey={String(papPageSize ?? '')}
-                  onSelectionChange={(key) =>
-                    ((value) => {
-                      setPapPageSize(Number(value))
-                      setPapPage(1)
-                    })(String(key))
-                  }
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[50, 100, 200].map((size) => (
-                      <SelectItem key={size} id={String(size ?? '')}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="mt-4">
+                <TablePagination
+                  page={papPage}
+                  pageSize={papPageSize}
+                  total={papLogs.length}
+                  loading={loading}
+                  hasNextPage={pagedPapLogs.length >= papPageSize}
+                  onPageChange={setPapPage}
+                  pageSizeOptions={[50, 100, 200]}
+                  onPageSizeChange={(size) => {
+                    setPapPageSize(size)
+                    setPapPage(1)
+                  }}
+                />
               </div>
-            </div>
+            </PageSection>
           ) : (
-            <div className="rounded-lg border bg-card p-4">
+            <PageSection>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="text-xl font-semibold">{t('fleet.pap.allianceCard')}</h1>
+                <FilterBar>
+                  <h2 className="text-base font-semibold">{t('fleet.pap.allianceCard')}</h2>
                   <Input
                     type="month"
                     value={allianceMonth}
                     onChange={(event) => setAllianceMonth(event.target.value)}
                   />
-                </div>
+                </FilterBar>
                 <Button
                   type="button"
                   variant="outline"
@@ -427,53 +383,22 @@ export function OperationPapPage() {
                 </Table>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-                <span>
-                  {alliancePage}/{alliancePageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAlliancePage((current) => Math.max(1, current - 1))}
-                  isDisabled={alliancePage <= 1}
-                >
-                  {t('welfareMy.pagination.prev')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAlliancePage((current) => current + 1)}
-                  isDisabled={
-                    pagedAllianceFleets.length < alliancePageSize ||
-                    alliancePage * alliancePageSize >= allianceFleets.length
-                  }
-                >
-                  {t('welfareMy.pagination.next')}
-                </Button>
-                <Select
-                  selectedKey={String(alliancePageSize ?? '')}
-                  onSelectionChange={(key) =>
-                    ((value) => {
-                      setAlliancePageSize(Number(value))
-                      setAlliancePage(1)
-                    })(String(key))
-                  }
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[50, 100, 200].map((size) => (
-                      <SelectItem key={size} id={String(size ?? '')}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="mt-4">
+                <TablePagination
+                  page={alliancePage}
+                  pageSize={alliancePageSize}
+                  total={allianceFleets.length}
+                  loading={allianceLoading}
+                  hasNextPage={pagedAllianceFleets.length >= alliancePageSize}
+                  onPageChange={setAlliancePage}
+                  pageSizeOptions={[50, 100, 200]}
+                  onPageSizeChange={(size) => {
+                    setAlliancePageSize(size)
+                    setAlliancePage(1)
+                  }}
+                />
               </div>
-            </div>
+            </PageSection>
           )}
         </TabsContent>
       </Tabs>

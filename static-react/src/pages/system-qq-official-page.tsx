@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui/page-layout'
 import { useCallback, useState } from 'react'
 import { getQQOfficialStatus, updateQQOfficialSettings } from '@/api/generated/client'
 import type { QQOfficialGroup, QQOfficialSettings, QQOfficialStatus } from '@/api/generated/client'
@@ -48,10 +49,7 @@ export function SystemQQOfficialPage() {
 
   return (
     <section className="space-y-4">
-      <header>
-        <h1 className="text-xl font-semibold">{t('qqOfficial.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('qqOfficial.subtitle')}</p>
-      </header>
+      <PageHeader title={t('qqOfficial.title')} description={t('qqOfficial.subtitle')} />
       <section className="space-y-3 rounded-lg border bg-card p-4" aria-labelledby="qq-runtime">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="qq-runtime" className="font-semibold">

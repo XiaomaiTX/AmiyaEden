@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { useInfoLanguage } from '@/hooks/use-business-page'
 import {
   Select,
@@ -95,9 +96,9 @@ export function InfoImplantsPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoImplants.title')}</h1>
+      <PageHeader title={t('infoImplants.title')} />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+      <PageSection className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-muted-foreground" htmlFor="implants-character">
           {t('infoImplants.selectCharacter')}
         </label>
@@ -119,14 +120,14 @@ export function InfoImplantsPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </PageSection>
 
       {loading ? <p className="text-sm">{t('infoImplants.loading')}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       {implants ? (
         <>
-          <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
+          <PageSection className="grid gap-3 sm:grid-cols-3">
             <div>
               <p className="text-xs text-muted-foreground">{t('infoImplants.jumpFatigue')}</p>
               <p className="mt-1 text-sm font-medium">
@@ -145,9 +146,9 @@ export function InfoImplantsPage() {
                 {formatDateTime(implants.last_clone_jump_date)}
               </p>
             </div>
-          </div>
+          </PageSection>
 
-          <div className="rounded-lg border bg-card p-4">
+          <PageSection>
             <h2 className="text-base font-semibold">{t('infoImplants.activeImplants')}</h2>
             {implants.active_implants.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">{t('infoImplants.noImplants')}</p>
@@ -160,9 +161,9 @@ export function InfoImplantsPage() {
                 ))}
               </ul>
             )}
-          </div>
+          </PageSection>
 
-          <div className="rounded-lg border bg-card p-4">
+          <PageSection>
             <h2 className="text-base font-semibold">
               {t('infoImplants.jumpClones')} ({implants.jump_clones.length})
             </h2>
@@ -194,7 +195,7 @@ export function InfoImplantsPage() {
                 ))}
               </div>
             )}
-          </div>
+          </PageSection>
         </>
       ) : null}
     </section>

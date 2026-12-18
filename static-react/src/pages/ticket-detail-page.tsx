@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { Textarea } from '@/components/ui/textarea'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -10,10 +12,6 @@ import { notifyError, notifySuccess } from '@/feedback/service'
 import { useCorpCapability } from '@/hooks/use-corp-capability'
 import { useI18n } from '@/i18n'
 import type { TicketRecord as TicketItem, TicketReply, TicketStatus } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function formatTime(value: string | undefined) {
   if (!value) {
@@ -127,10 +125,7 @@ export function TicketDetailPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('ticket.detailTitle')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('ticket.detailSubtitle')}</p>
-      </div>
+      <PageHeader title={t('ticket.detailTitle')} description={t('ticket.detailSubtitle')} />
 
       {invalidId ? (
         <p className="text-sm text-destructive">{t('ticket.messages.invalidId')}</p>
@@ -141,13 +136,13 @@ export function TicketDetailPage() {
       ) : null}
 
       {ticket ? (
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-base font-semibold wrap-anywhere">
                 #{ticket.id} {ticket.title}
               </h2>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+              <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">
                 {ticket.description}
               </p>
             </div>
@@ -170,12 +165,12 @@ export function TicketDetailPage() {
               {formatTime(ticket.updated_at)}
             </div>
           </div>
-        </div>
+        </PageSection>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{t('ticket.replies')}</h2>
+      <PageSection>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold wrap-anywhere">{t('ticket.replies')}</h2>
           <span className="text-sm text-muted-foreground">{replies.length}</span>
         </div>
 
@@ -183,13 +178,15 @@ export function TicketDetailPage() {
           {replies.length > 0 ? (
             replies.map((reply) => (
               <article key={reply.id} className="rounded-lg border bg-background p-4">
-                <div className="flex items-center justify-between gap-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                   <span className="font-medium">
                     {reply.is_internal ? t('ticket.replyInternal') : t('ticket.replyExternal')}
                   </span>
                   <span className="text-muted-foreground">{formatTime(reply.created_at)}</span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply.content}</p>
+                <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6">
+                  {reply.content}
+                </p>
               </article>
             ))
           ) : (
@@ -216,7 +213,7 @@ export function TicketDetailPage() {
             {submitting ? t('ticket.replySubmitting') : t('ticket.replySubmit')}
           </Button>
         </div>
-      </div>
+      </PageSection>
     </section>
   )
 }

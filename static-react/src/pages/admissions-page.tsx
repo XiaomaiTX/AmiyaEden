@@ -1,3 +1,4 @@
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback'
 import { Textarea } from '@/components/ui/textarea'
 import { DataTable } from '@/components/ui/data-table'
@@ -629,20 +630,22 @@ export function AdmissionsPage() {
   }
   return (
     <section className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">
+      <PageHeader
+        title={
+          <>
             {t(`admissions.${isEditing ? 'editApplication' : id ? 'detail' : mode}`)}
             {id && ` #${id}`}
-          </h1>
-        </div>
-        <Button
-          variant="outline"
-          onClick={isEditing ? () => navigate(`/admissions/applications/${id}`) : refresh}
-        >
-          {t(isEditing ? 'admissions.backToDetails' : 'admissions.refresh')}
-        </Button>
-      </header>
+          </>
+        }
+        actions={
+          <Button
+            variant="outline"
+            onClick={isEditing ? () => navigate(`/admissions/applications/${id}`) : refresh}
+          >
+            {t(isEditing ? 'admissions.backToDetails' : 'admissions.refresh')}
+          </Button>
+        }
+      />
       {(contextLoading || (loading && !showList)) && <p role="status">{t('admissions.loading')}</p>}
       {((error && (!showList || list)) || contextError) && (
         <div role="alert" className="text-destructive">
@@ -1023,7 +1026,7 @@ export function AdmissionsPage() {
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </label>
-                <div className="flex flex-wrap gap-3">
+                <FilterActions className="gap-3">
                   <Button
                     isDisabled={
                       busy ||
@@ -1041,7 +1044,7 @@ export function AdmissionsPage() {
                   >
                     {t('admissions.rejectAction')}
                   </Button>
-                </div>
+                </FilterActions>
               </CardContent>
             </Card>
           )}

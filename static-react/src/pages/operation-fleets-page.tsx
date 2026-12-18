@@ -1,3 +1,4 @@
+import { FilterBar, PageHeader, PageSection } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -487,49 +488,42 @@ export function OperationFleetsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('fleet.manage.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('fleet.manage.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('fleet.fields.importance')}</span>
-              <Select
-                aria-label={t('fleet.fields.importance')}
-                selectedKey={String(importance ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => {
-                    setImportance(value)
-                    setPage(1)
-                  })(String(key))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id="">{t('fleet.manage.allImportance')}</SelectItem>
-                  <SelectItem id="strat_op">{importanceLabel('strat_op')}</SelectItem>
-                  <SelectItem id="cta">{importanceLabel('cta')}</SelectItem>
-                  <SelectItem id="other">{importanceLabel('other')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRefreshSeed((current) => current + 1)}
+      <PageHeader
+        title={t('fleet.manage.title')}
+        description={t('fleet.manage.subtitle')}
+        actions={
+          <Button type="button" onClick={openCreateDialog} isDisabled={!canManageFleet}>
+            {t('fleet.manage.create')}
+          </Button>
+        }
+      />
+      <PageSection>
+        <FilterBar>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('fleet.fields.importance')}</span>
+            <Select
+              aria-label={t('fleet.fields.importance')}
+              selectedKey={String(importance ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => {
+                  setImportance(value)
+                  setPage(1)
+                })(String(key))
+              }
             >
-              {t('common.refresh')}
-            </Button>
-            <Button type="button" onClick={openCreateDialog} isDisabled={!canManageFleet}>
-              {t('fleet.manage.create')}
-            </Button>
-          </div>
-        </div>
-      </div>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id="">{t('fleet.manage.allImportance')}</SelectItem>
+                <SelectItem id="strat_op">{importanceLabel('strat_op')}</SelectItem>
+                <SelectItem id="cta">{importanceLabel('cta')}</SelectItem>
+                <SelectItem id="other">{importanceLabel('other')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+        </FilterBar>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {queuedCount !== null ? (
@@ -539,6 +533,7 @@ export function OperationFleetsPage() {
       ) : null}
 
       <DataTable
+        onRefresh={() => setRefreshSeed((current) => current + 1)}
         ariaLabel={t('fleet.manage.title')}
         onRetry={loadData}
         onClearFilters={

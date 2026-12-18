@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui/page-layout'
 import { useEffect, useMemo, useState } from 'react'
 import { latestRefresh, listBlacklist, refresh as refreshBlacklist } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
@@ -170,6 +171,7 @@ export function SystemBlacklistPage() {
 
   return (
     <section className="min-w-0 space-y-4">
+      <PageHeader title={t('nav.system.blacklist')} />
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>{t('blacklist.summary.title')}</CardTitle>

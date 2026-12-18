@@ -1,6 +1,4 @@
-export function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
+export { getErrorMessage } from '@/lib/ui-error'
 
 export function formatDateTime(value: string | null | undefined) {
   if (!value) {
@@ -50,9 +48,7 @@ export function getLimitPeriodLabel(
 }
 
 export function productStatusVariant(status: number): 'success' | 'destructive' {
-  return status === 1
-    ? 'success'
-    : 'destructive'
+  return status === 1 ? 'success' : 'destructive'
 }
 
 export function orderStatusVariant(status: string) {

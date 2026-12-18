@@ -36,7 +36,7 @@ export function DashboardPapChart({ title, data, className }: DashboardPapChartP
   }))
 
   return (
-    <section className={cn('flex h-128 flex-col rounded-lg border bg-card p-5', className)}>
+    <section className={cn('flex h-128 flex-col min-w-0 border bg-card p-4', className)}>
       <header className="mb-2 flex items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold">{title}</h4>

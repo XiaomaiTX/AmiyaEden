@@ -417,6 +417,10 @@ const zhCN = {
     breadcrumb: '面包屑导航',
     dataTable: '数据表',
     recordCount: '共 {count} 条',
+    columnSettings: '列设置',
+    operationFailed: '操作失败，请重试。',
+    advancedFilters: '高级筛选',
+    restoreColumns: '恢复默认列',
     invalidUrl: '请输入有效的 HTTP 或 HTTPS 地址',
     backHome: '返回首页',
     back: '返回上一页',
@@ -2758,7 +2762,6 @@ const zhCN = {
     },
   },
   shell: {
-    runtime: 'React 壳层',
     subtitle: '军团管理系统',
     unnamedPage: '未命名页面',
     guest: '访客',

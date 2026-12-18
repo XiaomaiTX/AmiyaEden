@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection, FilterBar } from '@/components/ui/page-layout'
 import {
   Select,
   SelectContent,
@@ -25,10 +27,6 @@ import { useI18n } from '@/i18n'
 import type { EveCharacter } from '@/types/api/auth'
 import type { EveSsoScope as RegisteredScope } from '@/api/generated/client'
 import { calculateScopeCoverage, findInvalidCharacters } from '@/pages/info-esi-check-logic'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function portraitUrl(characterId: number) {
   return `https://images.evetech.net/characters/${characterId}/portrait?size=64`
@@ -139,14 +137,11 @@ export function InfoEsiCheckPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('nav.info.esiCheck')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('infoEsiCheck.subtitle')}</p>
-      </div>
+      <PageHeader title={t('nav.info.esiCheck')} description={t('infoEsiCheck.subtitle')} />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="space-y-3">
           <h2 className="text-lg font-semibold">{t('infoEsiCheck.overview')}</h2>
           {loading ? (
@@ -183,16 +178,16 @@ export function InfoEsiCheckPage() {
             </div>
           )}
         </div>
-      </div>
+      </PageSection>
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">{t('infoEsiCheck.detail')}</h2>
           {characters.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('infoEsiCheck.noCharacters')}</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-3">
+              <FilterBar>
                 <label className="space-y-1">
                   <span className="text-sm text-muted-foreground">
                     {t('infoEsiCheck.selectCharacter')}
@@ -203,7 +198,7 @@ export function InfoEsiCheckPage() {
                       ((value) => setSelectedCharacterId(Number(value)))(String(key))
                     }
                   >
-                    <SelectTrigger className="h-10 min-w-[240px]">
+                    <SelectTrigger className="w-full min-w-0 sm:w-60">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -247,7 +242,7 @@ export function InfoEsiCheckPage() {
                 >
                   {t('infoEsiCheck.reauth')}
                 </Button>
-              </div>
+              </FilterBar>
 
               {selectedCharacter?.token_invalid ? (
                 <Alert variant="destructive">
@@ -321,7 +316,7 @@ export function InfoEsiCheckPage() {
             </>
           )}
         </div>
-      </div>
+      </PageSection>
     </section>
   )
 }

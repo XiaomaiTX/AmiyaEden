@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { useInfoLanguage } from '@/hooks/use-business-page'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -94,8 +95,8 @@ export function InfoFittingsPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('infoFittings.title')}</h1>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-4">
+      <PageHeader title={t('infoFittings.title')} />
+      <PageSection className="flex flex-wrap items-center gap-2">
         <Select
           aria-label={t('infoFittings.allRaces')}
           selectedKey={String(selectedRace ?? '')}
@@ -136,7 +137,7 @@ export function InfoFittingsPage() {
           onChange={(e) => setKeyword(e.target.value)}
           placeholder={t('infoFittings.search')}
         />
-      </div>
+      </PageSection>
       {loading ? <p className="text-sm">{t('infoFittings.loading')}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {!loading && grouped.length === 0 ? (
@@ -180,7 +181,7 @@ export function InfoFittingsPage() {
       </div>
 
       {selectedFitting ? (
-        <div className="rounded-lg border bg-card p-4">
+        <PageSection>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-base font-semibold">{t('infoFittings.detail')}</h2>
             <Button
@@ -207,7 +208,7 @@ export function InfoFittingsPage() {
               </div>
             ))}
           </div>
-        </div>
+        </PageSection>
       ) : null}
     </section>
   )

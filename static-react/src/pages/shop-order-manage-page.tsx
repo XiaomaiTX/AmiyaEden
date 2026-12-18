@@ -1,3 +1,4 @@
+import { PageHeader, FilterBar, FilterActions } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
@@ -16,7 +17,13 @@ import { useI18n } from '@/i18n'
 import { operationSalaryMessage } from '@/lib/operation-salary'
 import type { ShopOrder as Order } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-import { formatCoin, formatDateTime, formatContact, getErrorMessage, orderStatusVariant } from './shop-page-utils'
+import {
+  formatCoin,
+  formatDateTime,
+  formatContact,
+  getErrorMessage,
+  orderStatusVariant,
+} from './shop-page-utils'
 
 type ActiveTab = 'orders' | 'history'
 
@@ -136,16 +143,10 @@ export function ShopOrderManagePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('shopAdmin.tabs.orders')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('shopAdmin.tabs.ordersSubtitle')}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={t('shopAdmin.tabs.orders')}
+        description={t('shopAdmin.tabs.ordersSubtitle')}
+      />
 
       <Tabs
         selectedKey={activeTab}
@@ -164,7 +165,7 @@ export function ShopOrderManagePage() {
           <TabsTrigger id="history">{t('shopAdmin.tabs.orderHistory')}</TabsTrigger>
         </TabsList>
         <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <FilterBar>
             <label className="space-y-1">
               <span className="text-sm text-muted-foreground">
                 {t('shopAdmin.orders.keywordPlaceholder')}
@@ -179,7 +180,7 @@ export function ShopOrderManagePage() {
             >
               {t('common.refresh')}
             </Button>
-          </div>
+          </FilterBar>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DataTable
             variant="ledger"
@@ -274,7 +275,7 @@ export function ShopOrderManagePage() {
                 cell: ({ row: { original: order } }) => (
                   <>
                     {activeTab === 'orders' ? (
-                      <div className="flex flex-wrap gap-2">
+                      <FilterActions className="gap-2">
                         <Button
                           type="button"
                           size="sm"
@@ -292,7 +293,7 @@ export function ShopOrderManagePage() {
                         >
                           {t('shopAdmin.orders.rejectButton')}
                         </Button>
-                      </div>
+                      </FilterActions>
                     ) : (
                       <Badge variant={orderStatusVariant(order.status)}>
                         {orderStatusLabel(t, order.status)}

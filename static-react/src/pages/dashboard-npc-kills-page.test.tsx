@@ -86,21 +86,32 @@ describe('dashboard npc kills page', () => {
     expect(endDate).toHaveValue(monthPayload.end_date)
     expect(reportBodies()).toEqual([monthPayload])
 
+    const advanced = screen.getByRole('button', { name: '高级筛选' })
+    expect(advanced).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(advanced)
+    const minimum = screen.getByLabelText('最小金额')
+    fireEvent.change(minimum, { target: { value: '123' } })
+    fireEvent.click(advanced)
+    expect(advanced).toHaveTextContent('1')
     fireEvent.change(startDate, { target: { value: '2028-01-01' } })
     fireEvent.click(screen.getByRole('button', { name: '搜索' }))
     await waitFor(() => {
-      expect(reportBodies()).toEqual([monthPayload, { ...monthPayload, start_date: '2028-01-01' }])
+      expect(reportBodies()).toEqual([
+        monthPayload,
+        { ...monthPayload, start_date: '2028-01-01', min_amount: 123 },
+      ])
     })
 
     fireEvent.click(screen.getByRole('button', { name: '重置' }))
     await waitFor(() => {
       expect(reportBodies()).toEqual([
         monthPayload,
-        { ...monthPayload, start_date: '2028-01-01' },
+        { ...monthPayload, start_date: '2028-01-01', min_amount: 123 },
         monthPayload,
       ])
     })
     expect(startDate).toHaveValue(monthPayload.start_date)
     expect(endDate).toHaveValue(monthPayload.end_date)
+    expect(advanced).not.toHaveTextContent('1')
   })
 })

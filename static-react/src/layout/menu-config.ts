@@ -203,6 +203,16 @@ const sidebarSections: { labelKey: string; entries: MenuEntrySpec[] }[] = [
   },
 ]
 
+export function getMenuGroupLabel(path: string) {
+  for (const section of sidebarSections) {
+    for (const entry of section.entries) {
+      if ('path' in entry) {
+        if (entry.path === path) return section.labelKey
+      } else if (entry.paths.some((item) => item === path)) return entry.labelKey
+    }
+  }
+}
+
 const routesByPath = new Map(appRouteSpecs.map((route) => [route.path, route]))
 
 type SessionAccess = Pick<

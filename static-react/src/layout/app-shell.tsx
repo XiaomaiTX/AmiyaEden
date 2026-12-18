@@ -11,7 +11,7 @@ export function AppShell() {
   return (
     <SidebarProvider open={!collapsed} onOpenChange={(open) => setSidebarCollapsed(!open)}>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <HeaderBar />
         <PageContent />
       </SidebarInset>

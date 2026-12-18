@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Table,
@@ -21,10 +23,6 @@ import type {
   TicketReply,
   TicketStatusChange as TicketStatusHistory,
 } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 function formatTime(value: string | undefined) {
   if (!value) return '-'
@@ -134,10 +132,10 @@ export function TicketAdminDetailPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('ticketAdminDetail.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('ticketAdminDetail.subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('ticketAdminDetail.title')}
+        description={t('ticketAdminDetail.subtitle')}
+      />
 
       {invalidId ? (
         <p className="text-sm text-destructive">{t('ticketAdminDetail.invalidId')}</p>
@@ -148,13 +146,13 @@ export function TicketAdminDetailPage() {
       ) : null}
 
       {ticket ? (
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-base font-semibold wrap-anywhere">
                 #{ticket.id} {ticket.title}
               </h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
+              <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">
                 {ticket.description}
               </p>
             </div>
@@ -177,13 +175,15 @@ export function TicketAdminDetailPage() {
               {formatTime(ticket.updated_at)}
             </div>
           </div>
-        </div>
+        </PageSection>
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border bg-card p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">{t('ticketAdminDetail.replies')}</h2>
+        <PageSection>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold wrap-anywhere">
+              {t('ticketAdminDetail.replies')}
+            </h2>
             <span className="text-sm text-muted-foreground">{replies.length}</span>
           </div>
 
@@ -191,7 +191,7 @@ export function TicketAdminDetailPage() {
             {replies.length > 0 ? (
               replies.map((reply) => (
                 <article key={reply.id} className="rounded-lg border bg-background p-4">
-                  <div className="flex items-center justify-between gap-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span className="font-medium">
                       {reply.is_internal
                         ? t('ticketAdminDetail.replyInternal')
@@ -199,7 +199,9 @@ export function TicketAdminDetailPage() {
                     </span>
                     <span className="text-muted-foreground">{formatTime(reply.created_at)}</span>
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply.content}</p>
+                  <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6">
+                    {reply.content}
+                  </p>
                 </article>
               ))
             ) : (
@@ -231,10 +233,12 @@ export function TicketAdminDetailPage() {
                 : t('ticketAdminDetail.replySubmit')}
             </Button>
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
-          <h2 className="text-lg font-semibold">{t('ticketAdminDetail.statusHistory')}</h2>
+        <PageSection>
+          <h2 className="text-base font-semibold wrap-anywhere">
+            {t('ticketAdminDetail.statusHistory')}
+          </h2>
           <div className="mt-4 overflow-x-auto">
             <Table className="min-w-full text-sm">
               <TableHeader>
@@ -272,7 +276,7 @@ export function TicketAdminDetailPage() {
               </TableBody>
             </Table>
           </div>
-        </div>
+        </PageSection>
       </div>
     </section>
   )

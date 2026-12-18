@@ -1,3 +1,4 @@
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { refundEligibilityReasonKey } from '@/pages/captain-refund-text'
 import { useCallback, useEffect, useState } from 'react'
 import { applyForMentor, listMentorCandidates, getMyMentorStatus } from '@/api/generated/client'
@@ -60,17 +61,15 @@ export function NewbroSelectMentorPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('newbroSelectMentor.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('newbroSelectMentor.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('newbroSelectMentor.title')}
+        description={t('newbroSelectMentor.subtitle')}
+        actions={
           <Button type="button" variant="outline" onClick={() => setRefreshSeed((v) => v + 1)}>
             {t('common.refresh')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -78,7 +77,7 @@ export function NewbroSelectMentorPage() {
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <h2 className="text-base font-semibold">{t('newbroSelectMentor.statusSection')}</h2>
           <div className="mt-3 space-y-3 text-sm">
             <div className="rounded-md border p-4">
@@ -123,9 +122,9 @@ export function NewbroSelectMentorPage() {
               )}
             </div>
           </div>
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{t('newbroSelectMentor.mentorList')}</h2>
             <span className="text-sm text-muted-foreground">{formatNumber(mentors.length)}</span>
@@ -178,7 +177,7 @@ export function NewbroSelectMentorPage() {
               </p>
             ) : null}
           </div>
-        </div>
+        </PageSection>
       </div>
     </section>
   )

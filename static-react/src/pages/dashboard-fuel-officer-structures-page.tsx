@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader } from '@/components/ui/page-layout'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { listMyAssignedCorpStructures } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
@@ -29,7 +31,7 @@ export function DashboardFuelOfficerStructuresPage() {
             return (
               <>
                 {value}
-                <span className="ml-1.5 inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="ml-1.5 inline-flex items-center rounded-none bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                   +{monthOffset}
                 </span>
               </>
@@ -89,7 +91,7 @@ export function DashboardFuelOfficerStructuresPage() {
       setError(null)
       void unwrapContract(
         listMyAssignedCorpStructures({ page, page_size: pageSize }),
-        'fetch assigned corporation structures failed'
+        t('common.fetchFail')
       )
         .then((response) => {
           if (!cancelled) {
@@ -99,7 +101,7 @@ export function DashboardFuelOfficerStructuresPage() {
         })
         .catch((cause: unknown) => {
           if (!cancelled) {
-            setError(cause instanceof Error ? cause.message : t('common.fetchFail'))
+            setError(getErrorMessage(cause, t('common.fetchFail')))
           }
         })
         .finally(() => {
@@ -116,9 +118,7 @@ export function DashboardFuelOfficerStructuresPage() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">{t('nav.dashboard.fuelOfficerStructures')}</h1>
-      </div>
+      <PageHeader title={t('nav.dashboard.fuelOfficerStructures')} />
       <DataTable
         columns={columns}
         data={rows}

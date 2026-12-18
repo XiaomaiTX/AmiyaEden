@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
@@ -266,12 +267,10 @@ export function SystemAutoRolePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('autoRolePage.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('autoRolePage.description')}</p>
-          </div>
+      <PageHeader
+        title={t('autoRolePage.title')}
+        description={t('autoRolePage.description')}
+        actions={
           <Button
             variant="outline"
             type="button"
@@ -280,8 +279,8 @@ export function SystemAutoRolePage() {
           >
             {syncing ? t('autoRolePage.messages.syncing') : t('autoRolePage.triggerSync')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive" className="text-sm">

@@ -1,3 +1,4 @@
+import { FormSection } from '@/components/ui/page-layout'
 import { useId, useState } from 'react'
 import type { QQOfficialSettings, QQOfficialStatus } from '@/api/generated/client'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,7 @@ export function QQOfficialSettingsPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
+    <FormSection className="space-y-3">
       <h2 className="font-semibold">{t('qqOfficial.credentials')}</h2>
       <form
         className="space-y-3"
@@ -118,6 +119,6 @@ export function QQOfficialSettingsPanel({
         close={closeConfirmation}
         confirm={confirm}
       />
-    </div>
+    </FormSection>
   )
 }

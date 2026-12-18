@@ -1,3 +1,6 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { Badge } from '@/components/ui/badge'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -24,10 +27,6 @@ const MAX_TEXT_LENGTH = 20
 
 function getTextLength(value: string) {
   return Array.from(value.trim()).length
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 export function DashboardCharactersPage() {
@@ -141,10 +140,7 @@ export function DashboardCharactersPage() {
   const loadDirectReferralStatus = useCallback(async () => {
     setDirectReferralLoading(true)
     try {
-      const status = await unwrapContract(
-        getDirectReferralStatus(),
-        'fetch direct referral status failed'
-      )
+      const status = await unwrapContract(getDirectReferralStatus(), t('common.fetchFail'))
       setDirectReferralStatus(status)
       if (!status.show_card || status.needs_profile_qq) {
         setDirectReferrerCandidate(null)
@@ -157,7 +153,7 @@ export function DashboardCharactersPage() {
     } finally {
       setDirectReferralLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     let cancelled = false
@@ -217,7 +213,7 @@ export function DashboardCharactersPage() {
           qq: profileForm.qq.trim(),
           discord_id: profileForm.discordId.trim(),
         }),
-        'update my profile failed'
+        t('common.operationFailed')
       )
       await Promise.all([syncUserInfo(), loadDirectReferralStatus()])
       setNotice({ kind: 'success', text: t('characters.profile.saveSuccess') })
@@ -259,7 +255,7 @@ export function DashboardCharactersPage() {
     try {
       await unwrapContract(
         setPrimaryEveCharacter(character.character_id),
-        'set primary character failed'
+        t('common.operationFailed')
       )
       await syncUserInfo()
       setNotice({
@@ -287,7 +283,7 @@ export function DashboardCharactersPage() {
     setUnbindingId(character.character_id)
     setNotice(null)
     try {
-      await unwrapContract(unbindEveCharacter(character.character_id), 'unbind character failed')
+      await unwrapContract(unbindEveCharacter(character.character_id), t('common.operationFailed'))
       await syncUserInfo()
       setNotice({
         kind: 'success',
@@ -313,7 +309,7 @@ export function DashboardCharactersPage() {
     try {
       const candidate = await unwrapContract(
         checkDirectReferrer({ qq }),
-        'check direct referrer failed'
+        t('common.operationFailed')
       )
       setDirectReferrerCandidate(candidate)
       setNotice({ kind: 'success', text: t('characters.directReferral.checkSuccess') })
@@ -337,7 +333,7 @@ export function DashboardCharactersPage() {
     try {
       await unwrapContract(
         confirmDirectReferrer({ referrer_user_id: directReferrerCandidate.user_id }),
-        'confirm direct referrer failed'
+        t('common.operationFailed')
       )
       setDirectReferrerQQ('')
       setDirectReferrerCandidate(null)
@@ -355,30 +351,23 @@ export function DashboardCharactersPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="text-xl font-semibold">{t('nav.system.userCenter')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('characters.subTitle')}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={[
-                'rounded-full px-3 py-1 text-xs font-medium',
-                profileComplete
-                  ? 'bg-success/10 text-success-foreground'
-                  : 'bg-warning/10 text-warning',
-              ].join(' ')}
-            >
-              {profileComplete
-                ? t('characters.profile.completed')
-                : t('characters.profile.incomplete')}
-            </span>
-            <Button type="button" variant="outline" onClick={() => void handleRefresh()}>
-              {t('common.refresh')}
-            </Button>
-          </div>
-        </div>
+      <PageSection>
+        <PageHeader
+          title={t('nav.system.userCenter')}
+          description={t('characters.subTitle')}
+          actions={
+            <div className="flex items-center gap-2">
+              <Badge variant={profileComplete ? 'success' : 'warning'}>
+                {profileComplete
+                  ? t('characters.profile.completed')
+                  : t('characters.profile.incomplete')}
+              </Badge>
+              <Button type="button" variant="outline" onClick={() => void handleRefresh()}>
+                {t('common.refresh')}
+              </Button>
+            </div>
+          }
+        />
 
         {lockReasons.length > 0 ? (
           <div className="mt-4 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
@@ -461,10 +450,10 @@ export function DashboardCharactersPage() {
             {profileSaving ? t('characters.profile.saving') : t('characters.profile.save')}
           </Button>
         </div>
-      </div>
+      </PageSection>
 
       {directReferralStatus.show_card ? (
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
               <h2 className="text-lg font-semibold">{t('characters.directReferral.title')}</h2>
@@ -562,10 +551,10 @@ export function DashboardCharactersPage() {
               ) : null}
             </>
           )}
-        </div>
+        </PageSection>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold">{t('characters.listTitle')}</h2>
@@ -615,7 +604,10 @@ export function DashboardCharactersPage() {
                 />
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-base font-medium">
+                  <h3
+                    title={character.character_name}
+                    className="wrap-anywhere text-base font-medium"
+                  >
                     {character.character_name}
                     {character.token_invalid ? (
                       <span className="ml-1 text-sm text-destructive">
@@ -690,7 +682,7 @@ export function DashboardCharactersPage() {
         {!loading && characters.length === 0 ? (
           <p className="mt-4 text-sm text-muted-foreground">{t('characters.empty')}</p>
         ) : null}
-      </div>
+      </PageSection>
     </section>
   )
 }

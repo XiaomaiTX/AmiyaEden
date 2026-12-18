@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -349,17 +350,17 @@ export function OperationFleetDetailPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={() => navigate('/operation/fleets')}>
             {t('common.back')}
           </Button>
-          <div>
-            <h1 className="text-xl font-semibold">{fleet?.title || t('fleet.detail.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('fleet.detail.subtitle')}</p>
-          </div>
+          <PageHeader
+            title={fleet?.title || t('fleet.detail.title')}
+            description={t('fleet.detail.subtitle')}
+          />
         </div>
-      </div>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -367,7 +368,7 @@ export function OperationFleetDetailPage() {
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">{t('fleet.detail.basicInfo')}</h2>
@@ -414,11 +415,11 @@ export function OperationFleetDetailPage() {
               </div>
             </div>
           ) : null}
-        </div>
+        </PageSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <PageSection>
           <h2 className="text-lg font-semibold">{t('fleet.detail.actions')}</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <FilterActions className="mt-4 gap-2">
             <Button
               type="button"
               onClick={() => void handleSyncESI()}
@@ -458,12 +459,12 @@ export function OperationFleetDetailPage() {
             >
               {t('fleet.invite.create')}
             </Button>
-          </div>
+          </FilterActions>
           <div className="mt-4 space-y-2 text-sm text-muted-foreground">
             <div>{t('fleet.detail.memberCount', { count: memberTotal })}</div>
             <div>{t('fleet.detail.inviteCount', { count: invites.length })}</div>
           </div>
-        </div>
+        </PageSection>
       </div>
 
       <DataTable

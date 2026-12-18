@@ -53,7 +53,7 @@ export function DashboardConsolePage() {
 
   if (error) {
     return (
-      <section className="rounded-lg border bg-card p-5">
+      <section className="min-w-0 border bg-card p-4">
         <p className="text-sm text-destructive">{error}</p>
       </section>
     )

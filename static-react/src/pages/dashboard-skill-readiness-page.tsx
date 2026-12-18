@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -123,11 +125,7 @@ export function DashboardSkillReadinessPage() {
       } catch (caughtError) {
         if (mounted.current && sequence === querySequence.current) {
           setResult(null)
-          setError(
-            caughtError instanceof Error
-              ? caughtError.message
-              : t('dashboardSkillReadiness.queryFailed')
-          )
+          setError(getErrorMessage(caughtError, t('dashboardSkillReadiness.queryFailed')))
         }
       } finally {
         if (mounted.current && sequence === querySequence.current) setLoading(false)
@@ -184,12 +182,7 @@ export function DashboardSkillReadinessPage() {
         if (active) setOptions(data)
       })
       .catch((caughtError: unknown) => {
-        if (active)
-          setError(
-            caughtError instanceof Error
-              ? caughtError.message
-              : t('dashboardSkillReadiness.loadFailed')
-          )
+        if (active) setError(getErrorMessage(caughtError, t('dashboardSkillReadiness.loadFailed')))
       })
       .finally(() => {
         if (active) setLoadingOptions(false)
@@ -239,11 +232,7 @@ export function DashboardSkillReadinessPage() {
         if (mounted.current && sequence === userSequence.current) setCharacters(rows)
       } catch (caughtError) {
         if (mounted.current && sequence === userSequence.current) {
-          setCharactersError(
-            caughtError instanceof Error
-              ? caughtError.message
-              : t('dashboardSkillReadiness.loadFailed')
-          )
+          setCharactersError(getErrorMessage(caughtError, t('dashboardSkillReadiness.loadFailed')))
         }
       } finally {
         if (mounted.current && sequence === userSequence.current) setCharactersLoading(false)
@@ -269,11 +258,7 @@ export function DashboardSkillReadinessPage() {
       if (mounted.current && sequence === detailSequence.current) setDetail(data)
     } catch (caughtError) {
       if (mounted.current && sequence === detailSequence.current) {
-        setDetailError(
-          caughtError instanceof Error
-            ? caughtError.message
-            : t('dashboardSkillReadiness.loadFailed')
-        )
+        setDetailError(getErrorMessage(caughtError, t('dashboardSkillReadiness.loadFailed')))
       }
     } finally {
       if (mounted.current && sequence === detailSequence.current) setDetailLoading(false)
@@ -335,17 +320,17 @@ export function DashboardSkillReadinessPage() {
 
   const summary = result?.summary
   const plans = options?.plans ?? []
-  const pages = Math.max(1, Math.ceil((result?.total ?? 0) / filters.pageSize))
+
   const statusKey = detail?.character.status ?? 'unknown'
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">{t('dashboardSkillReadiness.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('dashboardSkillReadiness.subtitle')}</p>
-        </div>
-        <div className="mt-5 grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)_auto_auto]">
+      <PageHeader
+        title={t('dashboardSkillReadiness.title')}
+        description={t('dashboardSkillReadiness.subtitle')}
+      />
+      <PageSection className="@container">
+        <div className="grid grid-cols-1 items-end gap-3 @md:grid-cols-2 @3xl:grid-cols-[1fr_1fr_auto_auto] [&>label]:min-w-0">
           <label className="space-y-1 text-sm">
             <span className="text-muted-foreground">
               {t('dashboardSkillReadiness.filters.corporations')}
@@ -377,6 +362,7 @@ export function DashboardSkillReadinessPage() {
               {t('dashboardSkillReadiness.filters.plan')}
             </span>
             <Select
+              className="w-full"
               aria-label={t('dashboardSkillReadiness.filters.plan')}
               selectedKey={filters.planId ? String(filters.planId) : null}
               onSelectionChange={(key) => {
@@ -418,7 +404,7 @@ export function DashboardSkillReadinessPage() {
             {t('dashboardSkillReadiness.noPlans')}
           </p>
         ) : null}
-      </div>
+      </PageSection>
 
       {summary ? (
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
@@ -431,17 +417,17 @@ export function DashboardSkillReadinessPage() {
               ['unknownCharacters', summary.unknown_character_count],
             ] as const
           ).map(([key, value]) => (
-            <div key={key} className="rounded-lg border bg-card p-4">
+            <PageSection key={key}>
               <div className="text-sm text-muted-foreground">
                 {t(`dashboardSkillReadiness.stats.${key}`)}
               </div>
               <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-            </div>
+            </PageSection>
           ))}
         </div>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-4">
+      <PageSection>
         <DataTable
           columns={columns}
           data={result?.list ?? []}
@@ -476,12 +462,7 @@ export function DashboardSkillReadinessPage() {
               : undefined
           }
         />
-        {result ? (
-          <p className="mt-2 text-right text-xs text-muted-foreground">
-            {t('dashboardSkillReadiness.page', { page: filters.page, pages })}
-          </p>
-        ) : null}
-      </div>
+      </PageSection>
 
       <Dialog
         isOpen={userOpen}

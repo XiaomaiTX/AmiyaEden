@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui/page-layout'
 import { useEffect, useState } from 'react'
 import { getSalarySettings, updateSalarySettings } from '@/api/generated/client'
 import { unwrapContract } from '@/api/response'
@@ -76,21 +77,23 @@ export function SystemSalaryPage() {
   )
   return (
     <section className="min-w-0 space-y-4">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('salaryManagement.title')}</h1>
-        <Button
-          variant="outline"
-          isDisabled={loading || saving}
-          onClick={() => {
-            setLoading(true)
-            setForm(null)
-            setError('')
-            setRevision((v) => v + 1)
-          }}
-        >
-          {t('salaryManagement.refresh')}
-        </Button>
-      </header>
+      <PageHeader
+        title={t('salaryManagement.title')}
+        actions={
+          <Button
+            variant="outline"
+            isDisabled={loading || saving}
+            onClick={() => {
+              setLoading(true)
+              setForm(null)
+              setError('')
+              setRevision((v) => v + 1)
+            }}
+          >
+            {t('salaryManagement.refresh')}
+          </Button>
+        }
+      />
       <p className="text-sm text-muted-foreground">{t('salaryManagement.description')}</p>
       {loading && <p role="status">{t('salaryManagement.loading')}</p>}
       {error && (

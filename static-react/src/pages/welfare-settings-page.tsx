@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Tabs, TabsContent, TabsTrigger, TabsList } from '@/components/ui/tabs'
 import { DataTable } from '@/components/ui/data-table'
@@ -32,10 +34,6 @@ import type {
   WelfareCreateInput as CreateParams,
 } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 export function WelfareSettingsPage() {
   const { t } = useI18n()
@@ -224,17 +222,15 @@ export function WelfareSettingsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold">{t('welfareSettings.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('welfareSettings.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('welfareSettings.title')}
+        description={t('welfareSettings.subtitle')}
+        actions={
           <Button type="button" onClick={openCreate}>
             {t('welfareSettings.create')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <Tabs
@@ -305,7 +301,7 @@ export function WelfareSettingsPage() {
                 id: 'actions',
                 header: t('welfareSettings.columns.actions'),
                 cell: ({ row: { original: item, index } }) => (
-                  <div className="flex flex-wrap gap-2">
+                  <FilterActions className="gap-2">
                     <Button
                       type="button"
                       size="sm"
@@ -340,7 +336,7 @@ export function WelfareSettingsPage() {
                     >
                       {t('common.delete')}
                     </Button>
-                  </div>
+                  </FilterActions>
                 ),
               },
             ]}
@@ -423,7 +419,7 @@ export function WelfareSettingsPage() {
                       })))(String(key))
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -446,7 +442,7 @@ export function WelfareSettingsPage() {
                     )
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -522,14 +518,14 @@ export function WelfareSettingsPage() {
                 ) : null}
               </label>
             </div>
-            <div className="flex justify-end gap-3">
+            <FilterActions className="justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setDialogVisible(false)}>
                 {t('common.cancel')}
               </Button>
               <Button type="button" onClick={() => void save()} isDisabled={saving}>
                 {saving ? t('welfareSettings.saving') : t('common.confirm')}
               </Button>
-            </div>
+            </FilterActions>
           </div>
         </FormDialog>
       ) : null}

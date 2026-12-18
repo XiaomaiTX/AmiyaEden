@@ -65,9 +65,11 @@ function MultiSelect({
               {value.map((item) => (
                 <span
                   key={item}
-                  className="flex h-[calc(--spacing(5.25))] w-fit items-center gap-1 rounded-sm bg-muted px-1.5 text-xs font-medium text-foreground"
+                  className="flex h-[calc(--spacing(5.25))] min-w-0 max-w-full items-center gap-1 rounded-none bg-muted px-1.5 text-xs font-medium text-foreground"
                 >
-                  {options.find((option) => option.value === item)?.label ?? item}
+                  <span className="truncate">
+                    {options.find((option) => option.value === item)?.label ?? item}
+                  </span>
                   <Button
                     type="button"
                     size="icon-xs"

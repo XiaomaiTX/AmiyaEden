@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
@@ -135,10 +136,7 @@ export function SystemAuditPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('auditAdmin.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('auditAdmin.subtitle')}</p>
-      </div>
+      <PageHeader title={t('auditAdmin.title')} description={t('auditAdmin.subtitle')} />
 
       <Tabs
         selectedKey={activeTab}
@@ -156,7 +154,7 @@ export function SystemAuditPage() {
         <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
           {activeTab === 'events' ? (
             <div className="space-y-4">
-              <div className="rounded-lg border bg-card p-4">
+              <PageSection>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                   <label className="space-y-2">
                     <span className="text-sm text-muted-foreground">
@@ -190,6 +188,7 @@ export function SystemAuditPage() {
                       {t('auditAdmin.filters.category')}
                     </span>
                     <Select
+                      className="w-full"
                       selectedKey={String(searchDraft.category ?? '')}
                       onSelectionChange={(key) =>
                         ((value) => setSearchDraft((current) => ({ ...current, category: value })))(
@@ -215,6 +214,7 @@ export function SystemAuditPage() {
                       {t('auditAdmin.filters.result')}
                     </span>
                     <Select
+                      className="w-full"
                       selectedKey={String(searchDraft.result ?? '')}
                       onSelectionChange={(key) =>
                         ((value) =>
@@ -322,17 +322,19 @@ export function SystemAuditPage() {
                   </label>
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <FilterActions className="mt-4 gap-2">
                   <Button type="button" onClick={applySearch}>
                     {t('common.search')}
                   </Button>
                   <Button type="button" variant="outline" onClick={resetSearch}>
                     {t('common.reset')}
                   </Button>
-                </div>
-              </div>
+                </FilterActions>
+              </PageSection>
 
               <DataTable
+                enableColumnSettings
+                onRefresh={loadData}
                 variant="ledger"
                 ariaLabel={t('auditAdmin.tabs.events')}
                 data={rows}
@@ -420,7 +422,7 @@ export function SystemAuditPage() {
               />
             </div>
           ) : (
-            <div className="rounded-lg border bg-card p-5">
+            <PageSection>
               <h2 className="text-base font-semibold">{t('auditAdmin.tabs.exports')}</h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 {t('auditAdmin.export.unavailableDescription')}
@@ -430,7 +432,7 @@ export function SystemAuditPage() {
                   {t('auditAdmin.export.capabilityRequiredDescription')}
                 </p>
               ) : null}
-            </div>
+            </PageSection>
           )}
         </TabsContent>
       </Tabs>

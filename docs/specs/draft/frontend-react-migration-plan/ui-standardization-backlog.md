@@ -15,7 +15,7 @@ source_of_truth:
 
 - `static-react/src/components/ui/` 中从 shadcn/ui 上游导入的组件必须保持上游实现原样；默认不得直接修改。确有必要偏离时，须先获得明确同意，并在同一变更中记录组件、原因、上游版本和后续重新导入策略。
 - 对上游组件的视觉或业务定制应优先放在调用处、共享组合组件或全局主题令牌中；不得把本地业务逻辑、文案或页面状态混入上游组件文件。
-- React UI 基元统一使用 shadcn/ui 的 React Aria（`aria-nova`）基座，以使用其状态属性和进入/退出动画；不得混用 Radix UI 或 Base UI 基元。
+- React UI 基元统一使用 shadcn/ui 的 React Aria（`aria-lyra`）基座，以使用其状态属性和进入/退出动画；不得混用 Radix UI 或 Base UI 基元。
 - 页面不得新建原生 `button`、`input`、`select`、`textarea`、`table` 或手写遮罩；使用 shadcn/ui 基元及共享 `DataTable`。
 - 单选下拉使用 `Select`；可搜索或多选使用 `Combobox`。业务页面不得使用原生 `select` 或已移除的 `NativeSelect`。
 - 分页表格使用 `DataTable`；详情子表、树形表和临时预览可使用 `Table` 基元，不直接书写 HTML table。
@@ -30,6 +30,13 @@ source_of_truth:
 - `combobox.tsx`、`sidebar.tsx`、`tabs.tsx` 与 `use-mobile.ts`：仅补齐本仓库 ESLint/Fast Refresh 约束及避免 effect 内同步状态更新，不改变上游视觉、状态或 API 行为。
 
 上游基线为 2026 年 7 月 shadcn/ui React Aria (`aria-nova`) CLI 输出；后续升级应先重新导入，再逐项复核上述例外。
+
+## 2026-12-18 Lyra 视觉迁移
+
+当前基线为 shadcn/ui React Aria 的 `aria-lyra` 注册表样式（项目 CLI 4.6.0）。本次按全端改版要求迁移样式，沿用上述本地交互适配。重新导入时先与 Lyra 上游比较，再复核以下差异：
+
+- Table、Input、Textarea、Select、Tabs、Card、Dialog 的正文按中文后台可读性调整到 14px，表格行高至少 40px。Tabs 允许换行，Card 不通过隐藏溢出裁剪内容，Dialog 仍限高并内部滚动。Checkbox、Badge、InputGroup 使用直角与轻量焦点样式。
+- 页面标题与筛选、分页、列显隐及表单使用项目组合组件维护，不从注册表覆盖。升级需回归窄屏、深浅主题、中文标题和列切换后的行头关系。
 
 ## 已完成的共享基元
 

@@ -111,10 +111,10 @@ export function FleetQQPingPanel({ fleetId }: { fleetId: string }) {
   return (
     <section
       aria-label={t('fleet.qqPing.results')}
-      className="space-y-3 rounded-lg border bg-card p-5"
+      className="space-y-3 min-w-0 border bg-card p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t('fleet.qqPing.results')}</h2>
+        <h2 className="text-base font-semibold">{t('fleet.qqPing.results')}</h2>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

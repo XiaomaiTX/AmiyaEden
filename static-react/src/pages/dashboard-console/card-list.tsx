@@ -1,3 +1,4 @@
+import { StatCard } from '@/components/ui/page-layout'
 import { useI18n } from '@/i18n'
 import { formatIskSmart } from '@/lib/isk'
 import { humanizeNumber } from '@/lib/format'
@@ -61,18 +62,12 @@ export function DashboardCardList({ cards }: DashboardCardListProps) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((item) => (
-        <article
+        <StatCard
           key={item.key}
-          className="flex flex-col justify-center rounded-lg border bg-card p-5"
-        >
-          <p className="text-sm text-muted-foreground">{item.label}</p>
-          <p className="mt-2 text-2xl font-semibold">
-            {formatCardValue(item.value, item.decimals)}
-          </p>
-          {item.description ? (
-            <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
-          ) : null}
-        </article>
+          label={item.label}
+          value={formatCardValue(item.value, item.decimals)}
+          description={item.description}
+        />
       ))}
     </div>
   )

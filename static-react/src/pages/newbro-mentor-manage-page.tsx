@@ -1,4 +1,5 @@
-import { BusinessPager } from './info-business-pager'
+import { PageHeader, PageSection } from '@/components/ui/page-layout'
+import { BusinessPager } from '@/components/ui/business-pager'
 import { useBusinessPage } from '@/hooks/use-business-page'
 import { useCallback, useState } from 'react'
 import {
@@ -80,17 +81,15 @@ export function NewbroMentorManagePage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('newbroMentorManage.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('newbroMentorManage.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('newbroMentorManage.title')}
+        description={t('newbroMentorManage.subtitle')}
+        actions={
           <Button type="button" variant="outline" onClick={refresh}>
             {t('common.refresh')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {stageList.failed && <p role="alert">{t('newbroMentorManage.messages.loadFailed')}</p>}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -100,7 +99,7 @@ export function NewbroMentorManagePage() {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_0.9fr]">
         <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
                 {t('newbroMentorManage.relationshipsSection')}
@@ -157,9 +156,9 @@ export function NewbroMentorManagePage() {
                 onPage={setRelationshipsPage}
               />
             </div>
-          </div>
+          </PageSection>
 
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">{t('newbroMentorManage.rewardsSection')}</h2>
               <span className="text-sm text-muted-foreground">
@@ -201,11 +200,11 @@ export function NewbroMentorManagePage() {
                 onPage={setRewardsPage}
               />
             </div>
-          </div>
+          </PageSection>
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
                 {t('newbroMentorManage.rewardStagesSection')}
@@ -245,7 +244,7 @@ export function NewbroMentorManagePage() {
                   : t('newbroMentorManage.processRewards')}
               </Button>
             </div>
-          </div>
+          </PageSection>
         </div>
       </div>
     </section>

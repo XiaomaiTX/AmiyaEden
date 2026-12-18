@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, PageSection, FilterBar } from '@/components/ui/page-layout'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
@@ -27,7 +29,14 @@ import type {
   ShopWallet as Wallet,
 } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
-import { formatCoin, formatDateTime, getErrorMessage, getLimitPeriodLabel, orderStatusVariant, productStatusVariant } from './shop-page-utils'
+import {
+  formatCoin,
+  formatDateTime,
+  getErrorMessage,
+  getLimitPeriodLabel,
+  orderStatusVariant,
+  productStatusVariant,
+} from './shop-page-utils'
 
 type ActiveTab = 'products' | 'orders'
 
@@ -200,20 +209,11 @@ export function ShopBrowsePage() {
     }
   }
 
-  const pageCount = Math.max(1, Math.ceil(productTotal / productPageSize) || 1)
-
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('shopBrowse.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('shopBrowse.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title={t('shopBrowse.title')} description={t('shopBrowse.subtitle')} />
 
-      <div className="rounded-lg border bg-card p-5">
+      <PageSection>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-muted-foreground">{t('shop.myBalance')}</p>
@@ -235,7 +235,7 @@ export function ShopBrowsePage() {
             {t('common.refresh')}
           </Button>
         </div>
-      </div>
+      </PageSection>
 
       <Tabs
         selectedKey={activeTab}
@@ -258,7 +258,7 @@ export function ShopBrowsePage() {
 
           {activeTab === 'products' ? (
             <div className="space-y-4">
-              <div className="rounded-lg border bg-card p-4">
+              <PageSection>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     type="button"
@@ -272,7 +272,7 @@ export function ShopBrowsePage() {
                     {t('shopBrowse.productCount', { count: productTotal })}
                   </span>
                 </div>
-              </div>
+              </PageSection>
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {products.map((item) => (
@@ -346,69 +346,26 @@ export function ShopBrowsePage() {
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span>
-                  {productPage}/{pageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const next = Math.max(1, productPage - 1)
-                    setProductPage(next)
-                  }}
-                  isDisabled={productPage <= 1}
-                >
-                  {t('welfareMy.pagination.prev')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const next = productPage + 1
-                    setProductPage(next)
-                  }}
-                  isDisabled={
-                    products.length < productPageSize ||
-                    productPage * productPageSize >= productTotal
-                  }
-                >
-                  {t('welfareMy.pagination.next')}
-                </Button>
-                <label className="flex items-center gap-2">
-                  <span>{t('welfareMy.pageSize')}</span>
-                  <Select
-                    selectedKey={String(productPageSize ?? '')}
-                    onSelectionChange={(key) =>
-                      ((value) => {
-                        const nextSize = Number(value)
-                        setProductPageSize(nextSize)
-                        setProductPage(1)
-                      })(String(key))
-                    }
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[12, 24, 36, 48].map((size) => (
-                        <SelectItem key={size} id={String(size ?? '')}>
-                          {size}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-              </div>
+              <TablePagination
+                page={productPage}
+                pageSize={productPageSize}
+                total={productTotal}
+                loading={productLoading}
+                hasNextPage={products.length >= productPageSize}
+                onPageChange={setProductPage}
+                pageSizeOptions={[12, 24, 36, 48]}
+                onPageSizeChange={(size) => {
+                  setProductPageSize(size)
+                  setProductPage(1)
+                }}
+              />
             </div>
           ) : null}
 
           {activeTab === 'orders' ? (
             <div className="space-y-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex flex-wrap items-end gap-3">
+              <PageSection>
+                <FilterBar>
                   <label className="space-y-1">
                     <span className="text-sm text-muted-foreground">{t('shop.allStatuses')}</span>
                     <Select
@@ -439,8 +396,8 @@ export function ShopBrowsePage() {
                   >
                     {t('common.refresh')}
                   </Button>
-                </div>
-              </div>
+                </FilterBar>
+              </PageSection>
 
               <DataTable
                 variant="ledger"

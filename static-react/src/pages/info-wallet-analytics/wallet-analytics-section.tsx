@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/ui-error'
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { getWalletAnalytics } from '@/api/generated/client'
@@ -47,10 +48,6 @@ const DAILY_FLOW_COLORS = {
   income: '#16a34a',
   expense: '#ef4444',
 } as const
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 interface WalletAnalyticsSectionProps {
   /** 当前人物 ID，由页面的人物切换器提供 */

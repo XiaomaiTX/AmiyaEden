@@ -1,3 +1,4 @@
+import { StatCard, PageHeader } from '@/components/ui/page-layout'
 import { Badge } from '@/components/ui/badge'
 import { walletReason } from '@/lib/wallet-reason'
 import { DataTable, DEFAULT_LEDGER_PAGE_SIZE } from '@/components/ui/data-table'
@@ -77,12 +78,10 @@ export function ShopWalletPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('shopWallet.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('shopWallet.subtitle')}</p>
-          </div>
+      <PageHeader
+        title={t('shopWallet.title')}
+        description={t('shopWallet.subtitle')}
+        actions={
           <Button
             type="button"
             variant="outline"
@@ -91,26 +90,24 @@ export function ShopWalletPage() {
           >
             {t('common.refresh')}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground">{t('shop.myBalance')}</p>
-            <p
-              className={`mt-1 text-3xl font-semibold ${wallet && wallet.balance < 0 ? 'text-destructive' : 'text-success'}`}
-            >
-              {wallet ? `${formatCoin(wallet.balance)} ${t('shop.currency')}` : '-'}
-            </p>
-            {wallet?.updated_at ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('common.updatedAt')}: {formatDateTime(wallet.updated_at)}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      <StatCard
+        label={t('shop.myBalance')}
+        value={
+          <span className={wallet && wallet.balance < 0 ? 'text-destructive' : 'text-success'}>
+            {wallet ? `${formatCoin(wallet.balance)} ${t('shop.currency')}` : '-'}
+          </span>
+        }
+        description={
+          wallet?.updated_at ? (
+            <>
+              {t('common.updatedAt')}: {formatDateTime(wallet.updated_at)}
+            </>
+          ) : null
+        }
+      />
 
       <h2 className="font-medium">{t('shopWallet.transactionsTitle')}</h2>
       <DataTable

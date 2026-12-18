@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'react'
+import { I18nProvider as AriaI18nProvider } from 'react-aria-components'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ensureLocaleLoaded,
@@ -42,5 +43,9 @@ export function I18nProvider({ children }: PropsWithChildren) {
     }
   }, [locale, loadedVersion, siteConfig])
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+  return (
+    <AriaI18nProvider locale={locale}>
+      <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+    </AriaI18nProvider>
+  )
 }

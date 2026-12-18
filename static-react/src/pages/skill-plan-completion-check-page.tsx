@@ -1,3 +1,4 @@
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { Badge } from '@/components/ui/badge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { listMyEveCharacters } from '@/api/generated/client'
@@ -22,7 +23,7 @@ import type {
 } from '@/api/generated/client'
 import { FormDialog } from '@/components/ui/form-dialog'
 import { Input } from '@/components/ui/input'
-import { BusinessPager } from './info-business-pager'
+import { BusinessPager } from '@/components/ui/business-pager'
 import { getErrorMessage } from './shop-page-utils'
 
 function scopeLabel(t: ReturnType<typeof useI18n>['t'], scope: 'corp' | 'personal') {
@@ -224,33 +225,33 @@ export function SkillPlanCompletionCheckPage() {
   )
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('skillPlanCheck.title')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('skillPlanCheck.subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" isDisabled={!ready} onClick={openPlanDialog}>
-              {t('skillPlanCheck.selectPlans')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              isDisabled={!ready}
-              onClick={openCharacterDialog}
-            >
-              {t('skillPlanCheck.selectCharacters')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void runCheck()}
-              isDisabled={!ready || running || !selectedCharacterIds.length}
-            >
-              {t('skillPlanCheck.startCheck')}
-            </Button>
-          </div>
-        </div>
+      <PageSection>
+        <PageHeader
+          title={t('skillPlanCheck.title')}
+          description={t('skillPlanCheck.subtitle')}
+          actions={
+            <FilterActions className="gap-2">
+              <Button type="button" variant="outline" isDisabled={!ready} onClick={openPlanDialog}>
+                {t('skillPlanCheck.selectPlans')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                isDisabled={!ready}
+                onClick={openCharacterDialog}
+              >
+                {t('skillPlanCheck.selectCharacters')}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void runCheck()}
+                isDisabled={!ready || running || !selectedCharacterIds.length}
+              >
+                {t('skillPlanCheck.startCheck')}
+              </Button>
+            </FilterActions>
+          }
+        />
 
         <div className="mt-4 flex flex-wrap gap-2">
           {selectedCharacters.length ? (
@@ -279,7 +280,7 @@ export function SkillPlanCompletionCheckPage() {
             <p className="text-sm text-muted-foreground">{t('skillPlanCheck.noPlansSelected')}</p>
           )}
         </div>
-      </div>
+      </PageSection>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {!ready && !loading && (
@@ -289,7 +290,7 @@ export function SkillPlanCompletionCheckPage() {
         <p className="text-sm text-muted-foreground">{t('businessList.verifying')}</p>
       ) : null}
 
-      <div className="rounded-lg border bg-card p-4">
+      <PageSection>
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{t('skillPlanCheck.resultTitle')}</h2>
@@ -402,7 +403,7 @@ export function SkillPlanCompletionCheckPage() {
             <p className="text-sm text-muted-foreground">{t('skillPlanCheck.emptyResult')}</p>
           )}
         </div>
-      </div>
+      </PageSection>
 
       <FormDialog
         open={characterDialogOpen}

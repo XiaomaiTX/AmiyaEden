@@ -242,7 +242,7 @@ export function FuxiHallCardEditor({
                 update({ avatar_shape: String(key) as FuxiHallCardForm['avatar_shape'] })
               }
             >
-              <SelectTrigger className="h-10 w-full">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

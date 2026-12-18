@@ -1,3 +1,13 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import {
+  AdvancedFilters,
+  EmptyState,
+  FilterBar,
+  FilterActions,
+  PageHeader,
+  PageSection,
+  StatCard,
+} from '@/components/ui/page-layout'
 import {
   Select,
   SelectContent,
@@ -61,19 +71,6 @@ function buildNpcKillFilterPayload(filters: FilterState) {
     min_amount: Number.isFinite(minAmount) ? minAmount : undefined,
     max_amount: Number.isFinite(maxAmount) ? maxAmount : undefined,
   }
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
-
-function SummaryCard({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <article className="rounded-lg border bg-card p-4 text-center">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-xl font-semibold ${tone}`}>{value}</p>
-    </article>
-  )
 }
 
 export function InfoNpcKillsPage() {
@@ -222,74 +219,66 @@ export function InfoNpcKillsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold">{t('nav.info.npcKills')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('nav.group.info')}</p>
-          </div>
+      <PageHeader title={t('nav.info.npcKills')} />
+      <PageSection className="@container space-y-3">
+        <FilterBar className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3">
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('npcKill.selectCharacter')}</span>
+            <Select
+              aria-label={t('npcKill.selectCharacter')}
+              className="w-full"
+              selectedKey={String(selectedCharacterId ?? '')}
+              onSelectionChange={(key) =>
+                ((value) => setSelectedCharacterId(Number(value)))(String(key))
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem id={String(0)}>{t('npcKill.allCharacters')}</SelectItem>
+                {characters.map((character) => (
+                  <SelectItem
+                    key={character.character_id}
+                    id={String(character.character_id ?? '')}
+                  >
+                    {character.character_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
 
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('npcKill.selectCharacter')}</span>
-              <Select
-                selectedKey={String(selectedCharacterId ?? '')}
-                onSelectionChange={(key) =>
-                  ((value) => setSelectedCharacterId(Number(value)))(String(key))
-                }
-              >
-                <SelectTrigger className="h-10">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem id={String(0)}>{t('npcKill.allCharacters')}</SelectItem>
-                  {characters.map((character) => (
-                    <SelectItem
-                      key={character.character_id}
-                      id={String(character.character_id ?? '')}
-                    >
-                      {character.character_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('npcKill.startDate')}</span>
+            <Input
+              type="date"
+              value={draftDateRange.startDate}
+              onChange={(event) =>
+                setDraftDateRange((current) => ({ ...current, startDate: event.target.value }))
+              }
+            />
+          </label>
 
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('npcKill.startDate')}</span>
-              <Input
-                type="date"
-                value={draftDateRange.startDate}
-                onChange={(event) =>
-                  setDraftDateRange((current) => ({ ...current, startDate: event.target.value }))
-                }
-              />
-            </label>
-
-            <label className="space-y-1">
-              <span className="text-sm text-muted-foreground">{t('npcKill.endDate')}</span>
-              <Input
-                type="date"
-                value={draftDateRange.endDate}
-                onChange={(event) =>
-                  setDraftDateRange((current) => ({ ...current, endDate: event.target.value }))
-                }
-              />
-            </label>
-
-            <Button type="button" onClick={handleSearch}>
-              {t('npcKill.search')}
-            </Button>
-            <Button type="button" variant="outline" onClick={handleReset}>
-              {t('npcKill.reset')}
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
+          <label className="space-y-1">
+            <span className="text-sm text-muted-foreground">{t('npcKill.endDate')}</span>
+            <Input
+              type="date"
+              value={draftDateRange.endDate}
+              onChange={(event) =>
+                setDraftDateRange((current) => ({ ...current, endDate: event.target.value }))
+              }
+            />
+          </label>
+        </FilterBar>
+        <AdvancedFilters
+          count={Object.values(draftFilters).filter((value) => value.length > 0).length}
+        >
+          <FilterBar className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3">
             <label className="space-y-1">
               <span className="text-sm text-muted-foreground">{t('npcKill.filters.refTypes')}</span>
               <MultiSelect
-                className="min-w-48"
+                className="w-full min-w-0"
                 placeholder={t('npcKill.filters.refTypes')}
                 value={draftFilters.refTypes}
                 onValueChange={(value) =>
@@ -358,46 +347,54 @@ export function InfoNpcKillsPage() {
                 }
               />
             </label>
-          </div>
-        </div>
-      </div>
+          </FilterBar>
+        </AdvancedFilters>
+        <FilterActions className="justify-end border-t pt-3">
+          <Button type="button" variant="outline" onClick={handleReset}>
+            {t('npcKill.reset')}
+          </Button>
+          <Button type="button" onClick={handleSearch}>
+            {t('npcKill.search')}
+          </Button>
+        </FilterActions>
+      </PageSection>
 
       {loading ? <p className="text-sm text-muted-foreground">{t('npcKill.loading')}</p> : null}
       {characterError ? <p className="text-sm text-destructive">{characterError}</p> : null}
       {reportError ? <p className="text-sm text-destructive">{reportError}</p> : null}
       {!loading && !reportError && !reportData ? (
-        <p className="text-sm text-muted-foreground">{t('npcKill.noData')}</p>
+        <EmptyState>{t('npcKill.noData')}</EmptyState>
       ) : null}
 
       {reportData ? (
         <>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard
+            <StatCard
               label={t('npcKill.totalBounty')}
               value={formatIskPlain(reportData.summary.total_bounty)}
-              tone="text-emerald-600"
+              className="text-success"
             />
-            <SummaryCard
+            <StatCard
               label={t('npcKill.totalTax')}
               value={formatIskPlain(reportData.summary.total_tax)}
-              tone="text-destructive"
+              className="text-destructive"
             />
-            <SummaryCard
+            <StatCard
               label={t('npcKill.actualIncome')}
               value={formatIskPlain(reportData.summary.actual_income)}
-              tone="text-emerald-600"
+              className="text-success"
             />
-            <SummaryCard
+            <StatCard
               label={t('npcKill.totalRecords')}
               value={String(reportData.summary.total_records)}
-              tone="text-foreground"
+              className="text-foreground"
             />
           </div>
 
-          <section className="overflow-hidden rounded-lg border bg-card">
+          <section className="min-w-0 border bg-card">
             <div className="border-b px-4 py-3 text-sm font-medium">{t('npcKill.byNpc')}</div>
             <div className="overflow-x-auto">
-              <Table className="min-w-full text-sm">
+              <Table aria-label={t('npcKill.byNpc')} className="min-w-full text-sm">
                 <TableHeader>
                   <TableRow className="border-b bg-muted/40 text-left">
                     <TableHead className="px-3 py-2">#</TableHead>
@@ -419,10 +416,10 @@ export function InfoNpcKillsPage() {
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="overflow-hidden rounded-lg border bg-card">
+            <section className="min-w-0 border bg-card">
               <div className="border-b px-4 py-3 text-sm font-medium">{t('npcKill.bySystem')}</div>
               <div className="overflow-x-auto">
-                <Table className="min-w-full text-sm">
+                <Table aria-label={t('npcKill.bySystem')} className="min-w-full text-sm">
                   <TableHeader>
                     <TableRow className="border-b bg-muted/40 text-left">
                       <TableHead className="px-3 py-2">#</TableHead>
@@ -443,7 +440,7 @@ export function InfoNpcKillsPage() {
                         </TableCell>
                         <TableCell className="px-3 py-2">{system.solar_system_name}</TableCell>
                         <TableCell className="px-3 py-2 text-right">{system.count}</TableCell>
-                        <TableCell className="px-3 py-2 text-right text-emerald-600">
+                        <TableCell className="px-3 py-2 text-right text-success">
                           {formatIskPlain(system.amount)}
                         </TableCell>
                       </TableRow>
@@ -453,10 +450,10 @@ export function InfoNpcKillsPage() {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-lg border bg-card">
+            <section className="min-w-0 border bg-card">
               <div className="border-b px-4 py-3 text-sm font-medium">{t('npcKill.trend')}</div>
               <div className="overflow-x-auto">
-                <Table className="min-w-full text-sm">
+                <Table aria-label={t('npcKill.trend')} className="min-w-full text-sm">
                   <TableHeader>
                     <TableRow className="border-b bg-muted/40 text-left">
                       <TableHead className="px-3 py-2">{t('npcKill.trendDate')}</TableHead>
@@ -472,7 +469,7 @@ export function InfoNpcKillsPage() {
                     {reportData.trend.map((item) => (
                       <TableRow key={item.date} className="border-b">
                         <TableCell className="px-3 py-2">{item.date}</TableCell>
-                        <TableCell className="px-3 py-2 text-right text-emerald-600">
+                        <TableCell className="px-3 py-2 text-right text-success">
                           {formatIskPlain(item.amount)}
                         </TableCell>
                         <TableCell className="px-3 py-2 text-right">{item.count}</TableCell>
@@ -484,10 +481,10 @@ export function InfoNpcKillsPage() {
             </section>
           </div>
 
-          <section className="overflow-hidden rounded-lg border bg-card">
+          <section className="min-w-0 border bg-card">
             <div className="border-b px-4 py-3 text-sm font-medium">{t('npcKill.journals')}</div>
             <div className="overflow-x-auto">
-              <Table className="min-w-full text-sm">
+              <Table aria-label={t('npcKill.journals')} className="min-w-full text-sm">
                 <TableHeader>
                   <TableRow className="border-b bg-muted/40 text-left">
                     <TableHead className="px-3 py-2">{t('npcKill.journalDate')}</TableHead>
@@ -513,9 +510,7 @@ export function InfoNpcKillsPage() {
                         </span>
                       </TableCell>
                       <TableCell className="px-3 py-2 text-right">
-                        <span
-                          className={journal.amount >= 0 ? 'text-emerald-600' : 'text-destructive'}
-                        >
+                        <span className={journal.amount >= 0 ? 'text-success' : 'text-destructive'}>
                           {journal.amount >= 0 ? '+' : ''}
                           {formatIskPlain(journal.amount)}
                         </span>

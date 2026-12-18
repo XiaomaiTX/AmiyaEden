@@ -129,7 +129,8 @@ test('shop delivery dialog shows one order salary and cancellation does not deli
   open(<ShopOrderManagePage />)
   fireEvent.click(await screen.findByRole('button', { name: '发放' }))
   await screen.findByText(/6.50 余额工资/)
-  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  // React Aria also localizes the visually hidden dismiss control to “取消”.
+  fireEvent.click(screen.getByText('取消', { selector: 'button' }))
   expect(adminDeliverShopOrder).not.toHaveBeenCalled()
 })
 

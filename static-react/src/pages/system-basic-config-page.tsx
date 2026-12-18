@@ -1,3 +1,4 @@
+import { PageHeader, FormSection } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Textarea } from '@/components/ui/textarea'
 import { useCallback, useEffect, useState } from 'react'
@@ -214,10 +215,10 @@ export function SystemBasicConfigPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <h1 className="text-xl font-semibold">{t('systemBasicConfig.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('systemBasicConfig.subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('systemBasicConfig.title')}
+        description={t('systemBasicConfig.subtitle')}
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? (
@@ -225,7 +226,7 @@ export function SystemBasicConfigPage() {
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-lg border bg-card p-5">
+        <FormSection>
           <h2 className="text-base font-semibold">{t('systemBasicConfig.basicInfo.title')}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <InfoCard
@@ -237,9 +238,9 @@ export function SystemBasicConfigPage() {
               value={basicConfig?.site_title || '-'}
             />
           </div>
-        </div>
+        </FormSection>
 
-        <div className="rounded-lg border bg-card p-5">
+        <FormSection>
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold">
@@ -287,10 +288,10 @@ export function SystemBasicConfigPage() {
               })}
             </p>
           </div>
-        </div>
+        </FormSection>
       </div>
 
-      <div className="rounded-lg border bg-card p-5">
+      <FormSection>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{t('systemBasicConfig.displayLabels.title')}</h2>
           <Button
@@ -321,9 +322,9 @@ export function SystemBasicConfigPage() {
             </label>
           ))}
         </div>
-      </div>
+      </FormSection>
 
-      <div className="rounded-lg border bg-card p-5">
+      <FormSection>
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{t('systemBasicConfig.mumble.title')}</h2>
@@ -464,9 +465,9 @@ export function SystemBasicConfigPage() {
             />
           </label>
         </div>
-      </div>
+      </FormSection>
 
-      <div className="rounded-lg border bg-card p-5">
+      <FormSection>
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{t('systemBasicConfig.sdeConfig.title')}</h2>
@@ -518,7 +519,7 @@ export function SystemBasicConfigPage() {
             />
           </label>
         </div>
-      </div>
+      </FormSection>
     </section>
   )
 }

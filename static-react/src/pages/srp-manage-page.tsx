@@ -1,3 +1,5 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { PageHeader, FilterBar, FilterActions, PageSection } from '@/components/ui/page-layout'
 import { confirmAction, notifyWarning, notifySuccess } from '@/feedback/service'
 import { FormDialog } from '@/components/ui/form-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -31,10 +33,6 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { operationSalaryMessage } from '@/lib/operation-salary'
 import type { SrpApplication as Application } from '@/api/generated/client'
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
 
 export function SrpManagePage() {
   const { t } = useI18n()
@@ -201,8 +199,7 @@ export function SrpManagePage() {
   }
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('srpManage.title')}</h1>
-      <p>{t('srpManage.subtitle')}</p>
+      <PageHeader title={t('srpManage.title')} description={t('srpManage.subtitle')} />
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) => setActiveTab(key === 'history' ? 'history' : 'pending')}
@@ -212,7 +209,7 @@ export function SrpManagePage() {
           <TabsTrigger id="history">{t('srpManage.historyTab')}</TabsTrigger>
         </TabsList>
         <TabsContent key={activeTab} id={activeTab} className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <FilterBar>
             <Input
               className="sm:max-w-xs"
               aria-label={t('srpManage.keywordPlaceholder')}
@@ -234,9 +231,7 @@ export function SrpManagePage() {
                 {t('common.clearFilters')}
               </Button>
             )}
-            <Button variant="outline" onPress={refresh}>
-              {t('common.refresh')}
-            </Button>
+
             {activeTab === 'pending' && (
               <>
                 <Button
@@ -258,13 +253,15 @@ export function SrpManagePage() {
                 </Button>
               </>
             )}
-          </div>
+          </FilterBar>
           {error && (
             <p role="alert" className="text-destructive">
               {error}
             </p>
           )}
           <DataTable
+            enableColumnSettings
+            onRefresh={refresh}
             variant="ledger"
             ariaLabel={t('srpManage.title')}
             data={items}
@@ -332,7 +329,7 @@ export function SrpManagePage() {
                 header: t('srpManage.columns.actions'),
                 cell: ({ row: { original: item } }) =>
                   item.review_status === 'submitted' ? (
-                    <div className="flex flex-wrap gap-2">
+                    <FilterActions className="gap-2">
                       <Button
                         type="button"
                         size="sm"
@@ -350,7 +347,7 @@ export function SrpManagePage() {
                       >
                         {t('srpManage.rejectBtn')}
                       </Button>
-                    </div>
+                    </FilterActions>
                   ) : item.review_status === 'approved' && item.payout_status === 'notpaid' ? (
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -368,7 +365,7 @@ export function SrpManagePage() {
             ]}
           />
           {activeTab === 'pending' && (
-            <div className="rounded-lg border bg-card p-5">
+            <PageSection>
               {summary.failed && (
                 <p role="alert">
                   {t('srpManage.loadFailed')}
@@ -410,7 +407,7 @@ export function SrpManagePage() {
                   </TableBody>
                 </Table>
               </div>
-            </div>
+            </PageSection>
           )}
         </TabsContent>
       </Tabs>

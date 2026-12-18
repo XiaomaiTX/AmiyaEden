@@ -72,7 +72,7 @@ export function DashboardSrpList({ list, className }: DashboardSrpListProps) {
     PAYOUT_STATUS_KEYS.has(status) ? t(`dashboardConsole.srpList.payoutStatus.${status}`) : status
 
   return (
-    <section className={cn('rounded-lg border bg-card p-5', className)}>
+    <section className={cn('min-w-0 border bg-card p-4', className)}>
       <header className="mb-4 flex items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold">{t('dashboardConsole.srpList.title')}</h4>

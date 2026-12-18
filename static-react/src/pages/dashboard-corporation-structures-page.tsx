@@ -1,3 +1,6 @@
+import { getErrorMessage } from '@/lib/ui-error'
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, PageSection, FilterBar, FilterActions } from '@/components/ui/page-layout'
 import {
   Select,
   SelectContent,
@@ -60,10 +63,6 @@ const DEFAULT_FILTERS = {
   service_names: [] as string[],
   service_match_mode: 'and' as const,
   timer_bucket: 'all' as CorporationStructureListRequest['timer_bucket'],
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
 }
 
 function normalizeTab(value: string | null): ActiveTab {
@@ -175,7 +174,7 @@ function formatFuelEstimate(
       return (
         <>
           {value}
-          <span className="ml-1.5 inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="ml-1.5 inline-flex items-center rounded-none bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
             +{monthOffset}
           </span>
         </>
@@ -301,8 +300,8 @@ export function DashboardCorporationStructuresPage() {
     setSettingsError(null)
     try {
       const [data, catalog] = await Promise.all([
-        unwrapContract(getCorpStructureSettings(), 'fetch corporation structure settings failed'),
-        unwrapContract(getCorpStructureServiceCatalog(), 'fetch structure service catalog failed'),
+        unwrapContract(getCorpStructureSettings(), t('common.fetchFail')),
+        unwrapContract(getCorpStructureServiceCatalog(), t('common.fetchFail')),
       ])
       setSettings(data)
       setNoticeThresholds({
@@ -335,7 +334,7 @@ export function DashboardCorporationStructuresPage() {
       getCorpStructureFilterOptions(
         corporationId > 0 ? { corporation_id: corporationId } : undefined
       ),
-      'fetch corporation structure filter options failed'
+      t('common.fetchFail')
     )
     setFilterOptions(data)
   }
@@ -349,15 +348,9 @@ export function DashboardCorporationStructuresPage() {
 
       try {
         const [settingsData, filterData, catalogData] = await Promise.all([
-          unwrapContract(getCorpStructureSettings(), 'fetch corporation structure settings failed'),
-          unwrapContract(
-            getCorpStructureFilterOptions(),
-            'fetch corporation structure filter options failed'
-          ),
-          unwrapContract(
-            getCorpStructureServiceCatalog(),
-            'fetch structure service catalog failed'
-          ),
+          unwrapContract(getCorpStructureSettings(), t('common.fetchFail')),
+          unwrapContract(getCorpStructureFilterOptions(), t('common.fetchFail')),
+          unwrapContract(getCorpStructureServiceCatalog(), t('common.fetchFail')),
         ])
 
         if (cancelled) {
@@ -461,7 +454,7 @@ export function DashboardCorporationStructuresPage() {
             page,
             page_size: pageSize,
           }),
-          'fetch corporation structure list failed'
+          t('common.fetchFail')
         )
 
         if (cancelled) {
@@ -540,7 +533,7 @@ export function DashboardCorporationStructuresPage() {
           fuel_notice_threshold_days: noticeThresholds.fuel_notice_threshold_days,
           timer_notice_threshold_days: noticeThresholds.timer_notice_threshold_days,
         }),
-        'update corporation structure authorizations failed'
+        t('common.operationFailed')
       )
       await loadSettings()
     } finally {
@@ -560,7 +553,7 @@ export function DashboardCorporationStructuresPage() {
     try {
       await unwrapContract(
         updateCorpStructureServiceCatalog({ modules: [], activities }),
-        'update structure service catalog failed'
+        t('common.operationFailed')
       )
       await loadSettings()
     } finally {
@@ -573,7 +566,7 @@ export function DashboardCorporationStructuresPage() {
     try {
       await unwrapContract(
         runCorpStructureTask({ corporation_id: corporationId }),
-        'run corporation structures task failed'
+        t('common.operationFailed')
       )
     } finally {
       setRunningTaskCorpId(0)
@@ -590,12 +583,10 @@ export function DashboardCorporationStructuresPage() {
 
   return (
     <section className="space-y-4">
-      <div className="rounded-lg border bg-card p-5">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold">{t('corporationStructures.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('corporationStructures.subtitle')}</p>
-        </div>
-      </div>
+      <PageHeader
+        title={t('corporationStructures.title')}
+        description={t('corporationStructures.subtitle')}
+      />
 
       <Tabs
         selectedKey={activeTab}
@@ -609,7 +600,7 @@ export function DashboardCorporationStructuresPage() {
 
       {activeTab === 'list' ? (
         <>
-          <div className="rounded-lg border bg-card p-5">
+          <PageSection>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               <label className="space-y-1">
                 <span className="text-sm text-muted-foreground">
@@ -625,7 +616,7 @@ export function DashboardCorporationStructuresPage() {
                     })(String(key))
                   }
                 >
-                  <SelectTrigger className="h-10 w-full">
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -780,7 +771,7 @@ export function DashboardCorporationStructuresPage() {
                 <span className="text-sm text-muted-foreground">
                   {t('corporationStructures.filters.security')}
                 </span>
-                <div className="flex flex-wrap items-center gap-2">
+                <FilterBar>
                   {[
                     ['highsec', t('corporationStructures.securityBands.highsec')],
                     ['lowsec', t('corporationStructures.securityBands.lowsec')],
@@ -834,7 +825,7 @@ export function DashboardCorporationStructuresPage() {
                     }
                     placeholder="1.0"
                   />
-                </div>
+                </FilterBar>
               </label>
 
               <label className="space-y-1">
@@ -857,7 +848,7 @@ export function DashboardCorporationStructuresPage() {
                 <span className="text-sm text-muted-foreground">
                   {t('corporationStructures.filters.services')}
                 </span>
-                <div className="flex flex-wrap items-center gap-2">
+                <FilterBar>
                   <MultiSelect
                     className="w-full md:w-[360px]"
                     placeholder={t('corporationStructures.filters.services')}
@@ -892,7 +883,7 @@ export function DashboardCorporationStructuresPage() {
                       </Button>
                     ))}
                   </div>
-                </div>
+                </FilterBar>
               </label>
 
               <label className="space-y-1 md:col-span-2 xl:col-span-3">
@@ -946,7 +937,7 @@ export function DashboardCorporationStructuresPage() {
               </label>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+            <FilterActions className="mt-4 gap-3">
               <Button type="button" onClick={applySearch} isDisabled={loading}>
                 {t('corporationStructures.actions.search')}
               </Button>
@@ -963,11 +954,11 @@ export function DashboardCorporationStructuresPage() {
               >
                 {t('corporationStructures.actions.refreshSelected')}
               </Button>
-            </div>
-          </div>
+            </FilterActions>
+          </PageSection>
 
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          {loading ? <p className="text-sm text-muted-foreground">{t('common.refresh')}</p> : null}
+          {loading ? <p className="text-sm text-muted-foreground">{t('common.loading')}</p> : null}
 
           <div className="overflow-hidden rounded-lg border bg-card">
             <div className="border-b px-4 py-3 text-sm font-medium">
@@ -1074,13 +1065,15 @@ export function DashboardCorporationStructuresPage() {
                       <TableCell className="px-3 py-2">{row.type_name}</TableCell>
                       <TableCell className="px-3 py-2">
                         {row.services.length > 0 ? (
-                          <button
+                          <Button
+                            variant="link"
+                            size="sm"
                             type="button"
                             className="font-medium text-primary underline-offset-2 hover:underline"
                             onClick={() => setServicesDialogRow(row)}
                           >
                             {row.services.length}
-                          </button>
+                          </Button>
                         ) : (
                           t('corporationStructures.noServices')
                         )}
@@ -1108,45 +1101,19 @@ export function DashboardCorporationStructuresPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span>{page}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              isDisabled={page <= 1}
-            >
-              -
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((current) => current + 1)}
-              isDisabled={tableData.length < pageSize || page * pageSize >= total}
-            >
-              +
-            </Button>
-            <label className="flex items-center gap-2">
-              <span>{t('common.refresh')}</span>
-              <Select
-                selectedKey={String(pageSize ?? '')}
-                onSelectionChange={(key) => ((value) => setPageSize(Number(value)))(String(key))}
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[10, 20, 50].map((size) => (
-                    <SelectItem key={size} id={String(size ?? '')}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            loading={loading}
+            hasNextPage={tableData.length >= pageSize}
+            onPageChange={setPage}
+            pageSizeOptions={[10, 20, 50]}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
 
           <Dialog
             isOpen={servicesDialogRow !== null}
@@ -1194,7 +1161,7 @@ export function DashboardCorporationStructuresPage() {
       ) : null}
 
       {activeTab === 'settings' ? (
-        <div className="space-y-4 rounded-lg border bg-card p-5">
+        <PageSection className="space-y-4">
           <div>
             <h2 className="text-lg font-semibold">
               {t('corporationStructures.settings.noticeThresholds')}
@@ -1210,7 +1177,7 @@ export function DashboardCorporationStructuresPage() {
           ) : null}
 
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
+            <FilterBar>
               <span className="text-sm text-muted-foreground">
                 {t('corporationStructures.settings.fuelNoticeThreshold')}
               </span>
@@ -1228,9 +1195,9 @@ export function DashboardCorporationStructuresPage() {
               <span className="text-sm text-muted-foreground">
                 {t('corporationStructures.settings.daysUnit')}
               </span>
-            </div>
+            </FilterBar>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <FilterBar>
               <span className="text-sm text-muted-foreground">
                 {t('corporationStructures.settings.timerNoticeThreshold')}
               </span>
@@ -1248,10 +1215,10 @@ export function DashboardCorporationStructuresPage() {
               <span className="text-sm text-muted-foreground">
                 {t('corporationStructures.settings.daysUnit')}
               </span>
-            </div>
+            </FilterBar>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <FilterActions className="gap-3">
             <Button
               type="button"
               variant="outline"
@@ -1267,7 +1234,7 @@ export function DashboardCorporationStructuresPage() {
             >
               {t('corporationStructures.actions.save')}
             </Button>
-          </div>
+          </FilterActions>
 
           <div className="overflow-hidden rounded-lg border">
             <Table className="min-w-full text-sm">
@@ -1299,7 +1266,7 @@ export function DashboardCorporationStructuresPage() {
                             })))(String(key))
                         }
                       >
-                        <SelectTrigger className="h-10 w-full">
+                        <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1474,7 +1441,7 @@ export function DashboardCorporationStructuresPage() {
               {t('corporationStructures.empty.settings')}
             </p>
           ) : null}
-        </div>
+        </PageSection>
       ) : null}
     </section>
   )

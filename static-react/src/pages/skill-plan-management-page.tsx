@@ -1,3 +1,5 @@
+import { TablePagination } from '@/components/ui/table-pagination'
+import { PageHeader, PageSection, FilterActions } from '@/components/ui/page-layout'
 import { confirmAction } from '@/feedback/service'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,7 +11,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   listSkillPlans,
   getSkillPlan,
@@ -111,8 +113,6 @@ export function SkillPlanManagementPage({
   const [reorderSaving, setReorderSaving] = useState(false)
   const [form, setForm] = useState<SkillPlanFormState>(emptyForm)
   const selectedPlanIdRef = useRef<number | null>(null)
-
-  const pageCount = useMemo(() => Math.max(1, Math.ceil(total / pageSize) || 1), [pageSize, total])
 
   const loadDetail = useCallback(
     async (id: number) => {
@@ -300,18 +300,18 @@ export function SkillPlanManagementPage({
 
   return (
     <section className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <div className="flex flex-col rounded-lg border bg-card p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold">{t(titleKey)}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t(subtitleKey)}</p>
-          </div>
-          {canManage ? (
-            <Button type="button" onClick={openCreate}>
-              {t('skillPlan.create')}
-            </Button>
-          ) : null}
-        </div>
+      <PageSection className="flex flex-col">
+        <PageHeader
+          title={t(titleKey)}
+          description={t(subtitleKey)}
+          actions={
+            canManage ? (
+              <Button type="button" onClick={openCreate}>
+                {t('skillPlan.create')}
+              </Button>
+            ) : null
+          }
+        />
 
         <div className="mt-4 flex gap-2">
           <Input
@@ -404,36 +404,19 @@ export function SkillPlanManagementPage({
           ) : null}
         </div>
 
-        <div className="mt-3 flex shrink-0 items-center gap-2 text-sm">
-          <span>
-            {page}/{pageCount}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setPage((current) => Math.max(1, current - 1))
-            }}
-            isDisabled={page <= 1}
-          >
-            {t('welfareMy.pagination.prev')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setPage((current) => current + 1)
-            }}
-            isDisabled={plans.length < pageSize || page * pageSize >= total}
-          >
-            {t('welfareMy.pagination.next')}
-          </Button>
+        <div className="mt-4">
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            loading={loading}
+            hasNextPage={plans.length >= pageSize}
+            onPageChange={setPage}
+          />
         </div>
-      </div>
+      </PageSection>
 
-      <div className="rounded-lg border bg-card p-4">
+      <PageSection>
         {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
         {detailLoading ? (
           <p className="mb-4 text-sm text-muted-foreground">{t('skillPlan.loading')}</p>
@@ -448,7 +431,7 @@ export function SkillPlanManagementPage({
                 </p>
               </div>
               {canManage ? (
-                <div className="flex gap-2">
+                <FilterActions className="gap-2">
                   <Button type="button" variant="outline" onClick={openEdit}>
                     {t('common.edit')}
                   </Button>
@@ -460,7 +443,7 @@ export function SkillPlanManagementPage({
                   >
                     {t('common.delete')}
                   </Button>
-                </div>
+                </FilterActions>
               ) : null}
             </div>
 
@@ -516,7 +499,7 @@ export function SkillPlanManagementPage({
         ) : (
           <p className="text-sm text-muted-foreground">{t('skillPlan.emptyDetail')}</p>
         )}
-      </div>
+      </PageSection>
 
       <FormDialog
         open={dialogOpen}
