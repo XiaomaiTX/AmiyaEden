@@ -38,7 +38,8 @@ source_of_truth:
 - 当前不会在启动时或 cron 中自动检查并导入 SDE
 - **配置来源**：`system_config` 表（键：`sde.api_key`、`sde.proxy`、`sde.download_url`）；缺失时写入系统内置默认值。
 - **API Key 用途**：
-  - `sde.api_key` 是用于访问上游 GitHub SDE 下载时的标识符
+  - 在基础配置的 SDE API Key 中填写 GitHub 个人访问令牌（只需公共仓库只读权限），不要添加 `Bearer ` 前缀。留空或保留默认占位值时匿名访问。
+  - 仅查询 `https://api.github.com` 的 Release 信息时发送 Bearer 令牌，每次重定向重新校验目标，避免将令牌泄露给镜像或子域。资源下载不带令牌。
   - 不是用于保护当前应用的 SDE 查询接口
 - **代理配置**：
   - 若配置了代理但代理不可达，下载器会自动回退为直连
