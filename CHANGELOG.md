@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-12-18
+
+### Fixed
+
+- 修复 SDE 检查和更新忽略已配置的 GitHub 令牌、仍受匿名请求配额限制的问题。基础配置中的 SDE API Key 留空或保留默认值时仍匿名访问；令牌仅发往 GitHub 官方 HTTPS API，不随资源下载或跨站重定向发送。
+- 修复 Vue 和 React 切换人物、筛选或翻页后仍显示旧数据，以及资产和技能计划候选项只加载首页的问题。补齐列表重试入口，改善窄屏表格、弹窗和键盘操作。
+
+<!-- 0b685872..2834e38a：2834e38a（release-worthy）见 SDE 修复；93a47671（release-worthy）见双端修复；a92120c6、1b45a3e5（release-worthy）已在 3.0.0 记录军团图标和设计体系，不重复列出；f6afc968（docs-only）仅补录 3.0.0。 -->
+
 ## [3.0.0] - 2026-12-13
 
 3.0.0 是通用化版本：同一套系统支持任意独立军团 / 联盟实例，组织身份、外部来源和汇率由安装配置指定，余额与大厅名称、工资等业务参数由后台明确设置。保留旧实例数据的升级由维护者按 [3.0.0 手动升级指南](docs/guides/generalization-upgrade.md)在停机窗口手动执行；新部署直接使用空数据库和空数据目录。
