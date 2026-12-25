@@ -63,7 +63,7 @@
     "@vueuse/core": "^13.9.0",
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "next",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "crypto-js": "^4.2.0",
     "echarts": "^6.1.0",
     "element-plus": "^2.11.2",
